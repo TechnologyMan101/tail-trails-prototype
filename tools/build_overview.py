@@ -143,8 +143,11 @@ pdfmetrics.registerFontFamily(
 )
 for name, style in styles.items():
     style.fontName = {
-        "title": "OverviewBold", "h1": "OverviewBold",
-        "h2": "OverviewBold", "th": "OverviewBold", "code": "OverviewMono",
+        "title": "OverviewBold",
+        "h1": "OverviewBold",
+        "h2": "OverviewBold",
+        "th": "OverviewBold",
+        "code": "OverviewMono",
     }.get(name, "OverviewSans")
 story = []
 
@@ -163,13 +166,17 @@ def para(text, style="body"):
 def panel(content):
     # Cell padding contributes to layout height; Paragraph borderPadding does not.
     box = Table([[content]], colWidths=[518], hAlign="LEFT")
-    box.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), PALE),
-        ("LEFTPADDING", (0, 0), (-1, -1), 10),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-        ("TOPPADDING", (0, 0), (-1, -1), 10),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-    ]))
+    box.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), PALE),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, -1), 10),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+            ]
+        )
+    )
     box.spaceBefore = 8
     box.spaceAfter = 12
     return box
@@ -357,6 +364,9 @@ code("""tail-trails/
 ├── shelter/
 │   ├── models.py            Domain entities and permanent-status rules
 │   ├── forms.py             Validation and unsigned number inputs
+│   ├── history.py           Read-only per-animal change records
+│   ├── listing.py           Shared search scope and filters
+│   ├── svg.py               Restricted static-logo rasterization
 │   ├── views.py             Roles, workflows, downloads and SSE
 │   ├── photo_batches.py     Pending uploads, deadlines and finalization
 │   ├── images.py            Animal originals and web-JPG generation
@@ -373,7 +383,7 @@ code("""tail-trails/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── VERSION
-├── README.md, GIT_WORKFLOW.md, CONTRIBUTING.md
+├── AGENTS.md, README.md, GIT_WORKFLOW.md, CONTRIBUTING.md
 ├── requirements.in, requirements.lock
 └── apache.example.conf, nginx.example.conf""")
 table(
@@ -381,15 +391,15 @@ table(
         ["Role", "Capabilities"],
         [
             "Public",
-            "View/search available, non-archived adoption profiles and photo galleries.",
+            "Filter available, non-archived profiles; switch cards/rows and browse the same results between profiles.",
         ],
         [
             "Volunteer",
-            "View accessible profiles, submit observations/photos for review, track own submission outcomes, and see own accumulated hours.",
+            "View accessible profiles, submit checkbox-based observations/photos, see own contributions without review details, and see own hours.",
         ],
         [
             "Employee",
-            "Create/edit/archive profiles, confirm Deceased, manage official photos/download originals, review submissions, and manage volunteer activities.",
+            "Create/edit/archive profiles, confirm Deceased, manage official photos/download originals, review submissions, view read-only animal history, and manage volunteer activities.",
         ],
         [
             "Administrator",
@@ -404,7 +414,7 @@ para(
 )
 head("Primary entities")
 para(
-    "User, Organization and Animal supply identity, branding and records. AnimalPhoto stores the ordered official gallery. Submission and SubmissionPhoto store volunteer proposals. PhotoUploadBatch and PendingPhoto support temporary cropping. VolunteerHour stores individual activities; User.manual_adjustment supplies the total offset."
+    "User, Organization and Animal supply identity, branding and records. AnimalPhoto stores the ordered official gallery. Submission and SubmissionPhoto store volunteer proposals. PhotoUploadBatch and PendingPhoto support temporary cropping. AnimalChange records staff-only per-animal history. VolunteerHour stores activities; User.manual_adjustment supplies the total offset."
 )
 
 # 4
@@ -425,7 +435,7 @@ table(
         ],
         [
             "Held at",
-            "Kennel requires location and ID. Foster Home requires phone and address; caregiver name is optional. Contact details remain restricted.",
+            "Separate conditional tables group Kennel location/ID and Foster name/phone/email. Foster phone/email are required; name is optional. Contact details remain staff-only.",
         ],
         [
             "Has Microchip",
@@ -433,11 +443,11 @@ table(
         ],
         [
             "Spay/neuter",
-            "Spayed/Neutered, Not Spayed/Neutered, Nursing, Unknown. Nursing requires litter size and date of birth.",
+            "Spayed/Neutered, Not Spayed/Neutered, Nursing, Unknown. Nursing opens a separate Litter Information table: litter size is required; estimated DOB and weaning date are optional.",
         ],
         [
             "Coat / breed",
-            "Multiple breed/pattern suggestion chips with custom values, match counts and empty states. Eight coat-color checkboxes. Coat length: Short/Medium/Long or blank.",
+            "Multiple breed/pattern suggestion chips with custom values, match counts and empty states. Eight coat-color checkboxes. Coat length: Hairless/Short/Medium/Long or blank.",
         ],
         [
             "Other medical / behavior",
@@ -445,6 +455,10 @@ table(
         ],
     ],
     [1.35, 5.75],
+)
+head("Browsing and staff history")
+para(
+    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Employees and Administrators can view a read-only animal timeline. Vaccination notes and deceased confirmation details stay staff-only."
 )
 head("Quantity inputs")
 para(
@@ -502,7 +516,11 @@ head("Organization assets")
 table(
     [
         ["Asset", "Input / crop", "Generated output"],
-        ["Logo", "JPG/PNG; square selection", "512 x 512 PNG, preserving transparency"],
+        [
+            "Logo",
+            "JPG/PNG/static SVG; square crop",
+            "512 x 512 PNG, preserving transparency",
+        ],
         [
             "Banner",
             "JPG/PNG/HEIC/HEIF; configured ratio",
@@ -513,7 +531,7 @@ table(
     [0.85, 2.65, 3.6],
 )
 para(
-    "Branding uses the same fixed-image 3 x 3 selector without stretching non-square sources. Preview uploads report progress per image. Final save progress appears beside Save settings and scrolls into view. Image selection and deliberate crop changes start the configured timer. Page layout, resizing and name/color-only changes do not. The notice separates the countdown and a distinct discard button. Preview responses create no pending stored files. Discard releases browser selections. Successful saves navigate to freshly initialized settings; failed saves retain browser selections and crops for retry. Favicon fallback is dedicated icon, then logo, then a color-matched heart.",
+    "Branding uses the same fixed-image 3 x 3 selector without stretching non-square sources. Preview uploads report progress per image. Final save progress appears beside Save settings and scrolls into view. Image selection and deliberate crop changes start the configured timer. Page layout, resizing and name/color-only changes do not. The notice separates the countdown and a distinct discard button. The preview includes sample navigation/cards and a general Cancel action. Static SVG logos are rasterized without external resources (512 KiB limit). Preview responses create no pending stored files. Discard releases browser selections. Successful saves navigate to freshly initialized settings; failed saves retain browser selections and crops for retry. Favicon fallback is dedicated icon, then logo, then a color-matched heart.",
     "small",
 )
 
@@ -521,7 +539,7 @@ para(
 page("5. Volunteer contributions and hours")
 head("Submission and review")
 para(
-    "Volunteers submit observations, temperament/good-with suggestions, notes and candidate photos. My submissions shows Pending, Approved and Rejected tabs scoped to the signed-in account, including previews and review outcomes."
+    "Volunteers submit observations, temperament/good-with suggestions, notes and candidate photos. My contributions shows only the signed-in volunteer's text/photos, without status, reviewer identity or rejection reasons. Staff filter the review queue by animal and status. Temperament and Good With use multiple checkboxes, with Unknown exclusive in each group."
 )
 bullets(
     [
@@ -547,7 +565,11 @@ table(
     [3.05, 1.15, 1.45, 1.45],
 )
 para(
-    "Activity and replacement-total inputs reject negative numbers. The stored adjustment is intentionally signed: replacing 5 recorded hours with a total of 2 stores -3. Later activity changes preserve that adjustment, so calculated totals are not silently clamped."
+    "Staff can search volunteers by name/ID, sort columns, paginate and see last activity. Activity types are fixed. Activity and replacement-total inputs reject negative numbers. The stored adjustment is intentionally signed: replacing 5 recorded hours with a total of 2 stores -3. Later activity changes preserve that adjustment, so calculated totals are not silently clamped."
+)
+head("Account controls")
+para(
+    "User management supports name/email search, role/status filters, sortable columns and pagination. Activation requires confirmation. Phones require exactly 10 digits; passwords require matching confirmation plus a letter, number and symbol. Password visibility controls are provided. Logout returns to sign-in."
 )
 head("Role changes preserve volunteer records")
 para(
@@ -662,6 +684,7 @@ para(
 )
 code("""# Automated checks (Python environment + locked dependencies)
 DB_ENGINE=sqlite python manage.py test
+node tests/test_common_controls.js
 node tests/test_branding_ui.js
 node tests/test_unsigned_inputs.js  # Optional; requires Node.js
 

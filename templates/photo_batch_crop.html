@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-head"><div><span class="eyebrow">Upload complete</span><h1>Crop {{ batch.photos.count }} photo{{ batch.photos.count|pluralize }}</h1><p>The originals are private and retained only while this crop session is active.</p></div><div class="crop-deadline" data-batch-countdown data-server-now="{{ server_now }}" data-expires-at="{{ batch.expires_at.isoformat }}"><span>Time remaining</span><strong data-countdown-time>--:--</strong><small data-countdown-status aria-live="polite"></small></div></div>
+<div class="page-head"><div><span class="eyebrow">Upload complete</span><h1>Crop {{ batch.photos.count }} photo{{ batch.photos.count|pluralize }}</h1><p>These uploads are temporary until all crops are saved. Saved originals remain private.</p></div><div class="crop-deadline" data-batch-countdown data-server-now="{{ server_now }}" data-expires-at="{{ batch.expires_at.isoformat }}"><span>Time remaining</span><strong data-countdown-time>--:--</strong><small data-countdown-status aria-live="polite"></small></div></div>
+{% if batch.workflow == 'staff' %}<div class="flash"><strong>{{ batch.animal.name }}’s profile is already saved.</strong> Canceling this step discards only the uploaded photos. It does not remove or undo the animal profile.</div>{% endif %}
 <form method="post" class="photo-crop-form" data-photo-crop-form data-landscape-ratio="{{ landscape_ratio }}">
   {% csrf_token %}
   <div class="batch-crop-list">

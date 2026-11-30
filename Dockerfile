@@ -2,6 +2,8 @@ FROM python:3.14.10-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libcairo2 \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG APP_UID=1000
 ARG APP_GID=1000

@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import UploadedFile
 from .models import Animal, Organization, Submission, User, VolunteerHour
 from .images import PHOTO_ACCEPT, validate_photo_upload
 from .branding_images import BRANDING_ACCEPT, validate_branding_upload
-from .animal_options import BREEDS, PATTERNS, COLORS
+from .animal_options import BREEDS, PATTERNS, COLORS, TEMPERAMENTS, GOOD_WITH
 
 
 def unsigned_number_input(precision):
@@ -117,6 +117,11 @@ class AnimalForm(forms.ModelForm):
             "coat_pattern"
         ].help_text = "Choose multiple patterns or add your own, separated by commas."
         self.fields["kennel_location"].label = "Kennel location"
+        self.fields["kennel_id"].label = "Kennel / Room / Unit ID"
+        self.fields["foster_caregiver"].label = "Foster name"
+        self.fields["foster_email"].label = "Foster email address"
+        self.fields["litter_dob"].label = "Estimated date of birth"
+        self.fields["litter_weaning_date"].label = "Estimated weaning date"
         self.fields["intake_location"].label = "Intake location (strays only)"
         self.fields["has_microchip"].label = "Has Microchip"
         self.fields["microchip"].label = "Microchip ID"
@@ -142,12 +147,13 @@ class AnimalForm(forms.ModelForm):
             "kennel_id": value("held_at") == "Kennel",
             "foster_caregiver": value("held_at") == "Foster Home",
             "foster_phone": value("held_at") == "Foster Home",
-            "foster_address": value("held_at") == "Foster Home",
+            "foster_email": value("held_at") == "Foster Home",
             "microchip": forms.BooleanField(required=False).clean(
                 value("has_microchip")
             ),
             "litter_size": value("spay_status") == "Nursing",
             "litter_dob": value("spay_status") == "Nursing",
+            "litter_weaning_date": value("spay_status") == "Nursing",
             "leash_skills": value("species") in ("Dog", "Cat"),
         }
         for name, active in conditions.items():
@@ -159,9 +165,8 @@ class AnimalForm(forms.ModelForm):
             "kennel_location",
             "kennel_id",
             "foster_phone",
-            "foster_address",
+            "foster_email",
             "litter_size",
-            "litter_dob",
         ):
             self.fields[name].required = conditions[name]
         self.order_fields(
@@ -183,7 +188,7 @@ class AnimalForm(forms.ModelForm):
                 "kennel_id",
                 "foster_caregiver",
                 "foster_phone",
-                "foster_address",
+                "foster_email",
                 "placed_date",
                 "expected_stay",
                 "transfer_date",
@@ -202,6 +207,7 @@ class AnimalForm(forms.ModelForm):
                 "spay_status",
                 "litter_size",
                 "litter_dob",
+                "litter_weaning_date",
                 "temperament",
                 "good_with",
                 "house_trained",
@@ -214,6 +220,43 @@ class AnimalForm(forms.ModelForm):
             ]
         )
         self.was_deceased = self.instance.status == "Deceased"
+        self.placement_groups = [
+            {
+                "key": "kennel",
+                "title": "Kennel information",
+                "active": value("held_at") == "Kennel",
+                "fields": [self[name] for name in ("kennel_location", "kennel_id")],
+            },
+            {
+                "key": "foster",
+                "title": "Foster contact information",
+                "active": value("held_at") == "Foster Home",
+                "fields": [
+                    self[name]
+                    for name in ("foster_caregiver", "foster_phone", "foster_email")
+                ],
+            },
+        ]
+        self.litter_group = {
+            "key": "litter",
+            "title": "Litter information",
+            "active": value("spay_status") == "Nursing",
+            "fields": [
+                self[name]
+                for name in ("litter_size", "litter_dob", "litter_weaning_date")
+            ],
+        }
+        self.context_field_names = {
+            "placed_date",
+            "kennel_location",
+            "kennel_id",
+            "foster_caregiver",
+            "foster_phone",
+            "foster_email",
+            "litter_size",
+            "litter_dob",
+            "litter_weaning_date",
+        }
         if self.instance.status == "Deceased":
             self.fields["status"].disabled = True
             self.fields["status"].help_text = "This confirmed status is permanent."
@@ -261,7 +304,6 @@ class AnimalForm(forms.ModelForm):
                 "previous_owner",
                 "public_description",
                 "general_notes",
-                "foster_address",
                 "vaccination_notes",
             )
         }
@@ -273,6 +315,7 @@ class AnimalForm(forms.ModelForm):
                     "placed_date",
                     "transfer_date",
                     "litter_dob",
+                    "litter_weaning_date",
                 )
             }
         )
@@ -302,6 +345,16 @@ class AnimalForm(forms.ModelForm):
 
 
 class SubmissionForm(forms.ModelForm):
+    temperament = forms.MultipleChoiceField(
+        required=False,
+        choices=[(v, v) for v in TEMPERAMENTS],
+        widget=forms.CheckboxSelectMultiple(attrs={"data-exclusive-unknown": ""}),
+    )
+    good_with = forms.MultipleChoiceField(
+        required=False,
+        choices=[(v, v) for v in GOOD_WITH],
+        widget=forms.CheckboxSelectMultiple(attrs={"data-exclusive-unknown": ""}),
+    )
     photos = MultipleFileField(
         required=False,
         help_text=f"Up to five JPG, PNG, HEIC, or HEIF files, {settings.MAX_PHOTO_SIZE_MB} MiB each.",
@@ -331,6 +384,12 @@ class SubmissionForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        for name in ("temperament", "good_with"):
+            values = cleaned.get(name, [])
+            if "Unknown" in values and len(values) > 1:
+                self.add_error(name, "Select Unknown alone, or choose known values.")
+            else:
+                cleaned[name] = ", ".join(values)
         if not any(
             cleaned.get(x)
             for x in ("observations", "temperament", "good_with", "notes")
@@ -352,7 +411,7 @@ class OrganizationForm(forms.ModelForm):
     logo_upload = forms.FileField(
         required=False,
         label="Logo",
-        help_text=f"JPG or PNG, up to {settings.BRANDING_MAX_SIZE_MB} MiB. Select a square crop; transparency is preserved.",
+        help_text=f"JPG, PNG, or static SVG (SVG up to 512 KiB), up to {settings.BRANDING_MAX_SIZE_MB} MiB. Select a square crop; transparency is preserved.",
         widget=forms.FileInput(attrs={"accept": BRANDING_ACCEPT["logo"]}),
     )
     banner_upload = forms.FileField(
@@ -439,6 +498,7 @@ class OrganizationForm(forms.ModelForm):
 
 class UserManageForm(forms.ModelForm):
     password = forms.CharField(widget=forms.PasswordInput, required=False)
+    confirm_password = forms.CharField(widget=forms.PasswordInput, required=False)
     total_volunteer_hours = forms.DecimalField(
         label="Total Hours",
         min_value=0,
@@ -451,6 +511,19 @@ class UserManageForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["phone"].widget.attrs.update(
+            {"inputmode": "tel", "pattern": "[0-9]{10}"}
+        )
+        self.fields[
+            "phone"
+        ].help_text = "Exactly 10 digits, without spaces or punctuation."
+        self.fields["password"].required = not self.instance.pk
+        self.fields["confirm_password"].required = not self.instance.pk or bool(
+            self.data.get("password")
+        )
+        self.fields[
+            "password"
+        ].help_text = "Use at least 8 characters including a letter, a number, and a symbol. Leave blank to keep an existing password."
         if self.instance.pk:
             self.initial["total_volunteer_hours"] = self.instance.total_hours
         role = self.data.get("role") if self.is_bound else self.instance.role
@@ -468,11 +541,31 @@ class UserManageForm(forms.ModelForm):
             validate_password(password, self.instance)
         return password
 
+    def clean(self):
+        data = super().clean()
+        if data.get("password") != data.get("confirm_password"):
+            self.add_error("confirm_password", "Passwords do not match.")
+        return data
+
 
 class AccountForm(forms.ModelForm):
     current_password = forms.CharField(widget=forms.PasswordInput, required=False)
     new_password = forms.CharField(widget=forms.PasswordInput, required=False)
     confirm_password = forms.CharField(widget=forms.PasswordInput, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["phone"].widget.attrs.update(
+            {"inputmode": "tel", "pattern": "[0-9]{10}"}
+        )
+        self.fields[
+            "phone"
+        ].help_text = "Exactly 10 digits, without spaces or punctuation."
+        self.fields[
+            "new_password"
+        ].help_text = (
+            "Use at least 8 characters including a letter, a number, and a symbol."
+        )
 
     class Meta:
         model = User
@@ -490,4 +583,6 @@ class AccountForm(forms.ModelForm):
                 self.add_error("confirm_password", "Passwords do not match.")
             if data.get("new_password"):
                 validate_password(data["new_password"], self.instance)
+            else:
+                self.add_error("new_password", "Enter a new password to change it.")
         return data

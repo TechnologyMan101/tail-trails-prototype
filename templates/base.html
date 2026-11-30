@@ -40,7 +40,7 @@
     {% if user.is_authenticated %}
       <aside class="sidebar">
         <a class="nav-link {% if request.resolver_match.url_name == 'animals' or request.resolver_match.url_name == 'animal_profile' %}active{% endif %}" href="{% url 'animals' %}">⌕ Animal search</a>
-        {% if user.role == 'Volunteer' %}<a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ My submissions</a>{% endif %}
+        {% if user.role == 'Volunteer' %}<a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ My contributions</a>{% endif %}
         {% if user.role == 'Employee' or user.role == 'Administrator' %}
           <a class="nav-link {% if request.resolver_match.url_name == 'animal_new' %}active{% endif %}" href="{% url 'animal_new' %}">＋ Add animal</a>
           <a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ Submissions</a>

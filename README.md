@@ -47,7 +47,7 @@ Demo animals use current choices, metric values and complete required medical fi
 
 ## Roles and animal records
 
-Public visitors can search available, non-archived profiles and browse galleries. Volunteers submit observations and candidate photos for staff review and track their own submissions. Employees and Administrators maintain official records and volunteer activities. Administrators additionally manage users, branding, total-hour adjustments, system information and permanent animal deletion.
+Public visitors can search available, non-archived profiles and browse galleries. Volunteers submit observations and candidate photos for staff review and see their own contributions without review status, reviewer identities or internal rejection reasons. Employees and Administrators maintain official records and volunteer activities. Administrators additionally manage users, branding, total-hour adjustments, system information and permanent animal deletion.
 
 Animal forms enforce these rules in both the browser and server:
 
@@ -56,15 +56,15 @@ Animal forms enforce these rules in both the browser and server:
 | Stray intake | Show and require Intake location |
 | Owner Surrender intake | Show Previous owner |
 | Kennel | Require Kennel location and Kennel ID |
-| Foster Home | Require foster phone and address; caregiver name is optional |
+| Foster Home | Show a Foster Contact table; require foster phone and email; foster name is optional |
 | Has Microchip | Require the ID when checked; otherwise gray/disable only the ID area |
-| Nursing | Require litter size and date of birth |
+| Nursing | Show a Litter Information table; require litter size; estimated DOB and estimated weaning date are optional |
 | Dog or Cat | Show optional Yes/No/Unknown leash skills |
 | Fleas | Required Positive/Negative selection; initially blank |
 | Heartworm | Required Positive/Negative/Unknown selection; initially blank |
 | Vaccination status | Required Up to Date/In Progress/Unvaccinated selection; initially blank; optional notes |
 
-Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and Other. Spay/neuter choices are Spayed/Neutered, Not Spayed/Neutered, Nursing and Unknown. Vaccination status requires Up to Date/In Progress/Unvaccinated, with optional notes and no preselected value. House trained offers Yes/No/Unknown or blank. Breed and coat pattern support multiple suggestion chips and custom values, with counts and an explicit no-match state. Color checkboxes are Black, White, Blue/Gray, Red/Orange, Tan, Cream, Brown and Silver. Coat length is Short/Medium/Long or blank.
+Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and Other. Spay/neuter choices are Spayed/Neutered, Not Spayed/Neutered, Nursing and Unknown. Vaccination status requires Up to Date/In Progress/Unvaccinated, with optional notes and no preselected value. House trained offers Yes/No/Unknown or blank. Breed and coat pattern support multiple suggestion chips and custom values, with counts and an explicit no-match state. Color checkboxes are Black, White, Blue/Gray, Red/Orange, Tan, Cream, Brown and Silver. Coat length is Hairless/Short/Medium/Long or blank.
 
 Age uses Weeks/Months/Years with one decimal place. Weight is kg to 0.001 and height is cm to 0.1. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; an activity must be at least 0.01 hours. The stored manual hour adjustment remains signed to support downward total corrections.
 
@@ -94,11 +94,21 @@ docker compose exec app python manage.py cleanup_photo_batches
 
 ## Volunteer submissions and hours
 
-Candidate photos do not reserve official gallery slots. Volunteers can submit up to five candidates and see Pending/Approved/Rejected outcomes, previews and rejection reasons in **My submissions**. Staff review displays candidates beside current official photos. Reviewers choose candidates to add and official photos to replace. Approval locks/rechecks the current animal gallery inside a transaction, preventing multiple submissions from exceeding five official photos.
+Candidate photos do not reserve official gallery slots. Volunteers can submit up to five candidates and see their own text/photos in **My contributions**. Review status, reviewer names and internal rejection reasons are shown only to staff. Staff review displays candidates beside current official photos. Reviewers choose candidates to add and official photos to replace. Approval locks/rechecks the current animal gallery inside a transaction, preventing multiple submissions from exceeding five official photos.
 
 **Displayed Total Hours = recorded activity sum + manual adjustment.** Administrators replace Total Hours in **Manage users → Edit**; the adjustment becomes entered total minus recorded sum. Activity entries remain unchanged. Employees and Administrators can add/edit/delete activities; deletion has a separate acknowledgement page. Later activity changes preserve the adjustment. Consequently, deleting activities after a downward adjustment can yield a negative calculated total; the system does not silently rewrite the adjustment or clamp the calculation.
 
 Changing Volunteer to Employee/Administrator preserves entries and adjustment but hides Volunteer Hours for that account. Restoring Volunteer reveals the preserved total. Total replacement is enabled only for Volunteer accounts.
+
+Kennel, Foster Contact and Litter Information each appear in their own titled field table below the relevant selector, with matching read-only profile tables. Tables stack on narrow screens; inactive sections occupy no space. Foster contact details remain staff-only.
+
+## Search, history and account controls
+
+Animal search supports age range in years, size, coat color, spay/neuter status and the existing name/breed/species/sex filters. Signed-in users can filter holding location. Staff can filter status and include archived records. Cards and compact rows share filters, sorting and pagination. Profile Back/Previous/Next actions preserve the same query and result position.
+
+Employees and Administrators can open View Animal History for a read-only timeline of profile and gallery changes, including approved contributions. Vaccination notes and deceased confirmation details are restricted to staff. Contribution photos and originals remain stored while referenced even after removal from the official gallery; contribution previews are restricted to their submitter and staff unless also present in a publicly visible gallery.
+
+Volunteer hours lists support name/ID search, sortable columns, pagination, stable V- prefixed IDs and last activity dates. Activity types are General Support, Dog Walking, Kennel Cleaning and Event Support. User management supports name/email search, role/status filters, sortable columns and pagination. Activation changes require confirmation. User phone numbers contain exactly 10 digits. Password changes require a matching confirmation and at least a letter, a number and a symbol, in addition to Django's password checks. Password fields offer visibility toggles. Logout returns to sign-in.
 
 ## Organization branding
 
@@ -109,6 +119,8 @@ Branding uses synchronized color pickers/hex values and the shared fixed-image c
 | Logo | JPG/PNG | 512×512 PNG with transparency |
 | Banner | JPG/PNG/HEIC/HEIF | 1920×640 progressive JPG by default |
 | Favicon | JPG/PNG | 32×32 and 180×180 PNG variants |
+
+Static SVG logos are accepted up to 512 KiB and rasterized before cropping. SVG support is limited to self-contained shapes, gradients and text: scripts, animation, embedded images, use references and external resources are rejected. Docker includes Cairo; native local application tests also require Cairo installed on the host. The live preview includes sample navigation and animal cards. Cancel changes abandons the unsaved form and returns to animal search.
 
 Preview uploads show progress per image. Final upload/save progress appears immediately above Save settings and scrolls into view when saving. Selecting an image or moving/resizing its crop starts the configured crop-session timer; opening the page, resizing the window and name/color-only edits do not. The unsaved-image notice separates the countdown from its explanatory text and provides a distinct discard button. Preview responses create no stored pending assets. Discard drops browser selections; saved settings change only after Save succeeds. A successful save navigates to freshly initialized settings with the saved crops. Validation or connection errors preserve browser selections and crops for retry. Originals are retained privately when saved. Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage banner has a dark overlay for text readability.
 
@@ -156,6 +168,7 @@ Checks:
 DB_ENGINE=sqlite python manage.py test
 DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
 node tests/test_branding_ui.js
+node tests/test_common_controls.js
 node tests/test_unsigned_inputs.js  # Optional; requires Node.js
 ```
 

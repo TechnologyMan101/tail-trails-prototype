@@ -22,7 +22,8 @@ const settle = () => new Promise(setImmediate);
 function setup({cached = true, hasImage = true} = {}) {
   const form = new Element();
   form.dataset.previewUrlTemplate = '/branding-preview/ASSET_KIND';
-  const names = ['branding-session', 'branding-session-status', 'branding-countdown', 'branding-discard', 'branding-errors', 'branding-save-status', 'branding-save-message', 'branding-save-progress'];
+  form.dataset.cancelUrl = '/animals';
+  const names = ['branding-cancel', 'branding-session', 'branding-session-status', 'branding-countdown', 'branding-discard', 'branding-errors', 'branding-save-status', 'branding-save-message', 'branding-save-progress'];
   const nodes = Object.fromEntries(names.map((name) => [name, new Element()]));
   for (const [name, node] of Object.entries(nodes)) form.nodes[`[data-${name}]`] = node;
   nodes['branding-save-status'].nodes.label = new Element();
@@ -132,5 +133,10 @@ function setup({cached = true, hasImage = true} = {}) {
   retry.form.dispatchEvent(event('submit'));
   retry.requests[2].complete(200, {redirect_url: '/organization'});
   assert.deepEqual(retry.navigations, ['/organization']);
+  const canceled = setup();
+  canceled.nodes['branding-cancel'].dispatchEvent(event('click'));
+  await settle();
+  assert.deepEqual(canceled.navigations, ['/animals']);
+  assert.equal(canceled.fetches.length, 1);
   console.log('Branding UI checks passed: crop readiness, silent layout, timer, save navigation, progress and retry.');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

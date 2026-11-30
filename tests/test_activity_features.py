@@ -56,7 +56,7 @@ class ActivityFeaturesTests(TestCase):
             user=self.volunteer,
             activity_date=date.today(),
             hours=hours,
-            activity_type="Walking",
+            activity_type="Dog Walking",
         )
 
     def test_total_replacement_and_activity_edit_delete_preserve_adjustment(self):
@@ -81,7 +81,7 @@ class ActivityFeaturesTests(TestCase):
                     "hour_id": first.pk,
                     "activity_date": date.today(),
                     "hours": "7",
-                    "activity_type": "Walking",
+                    "activity_type": "Dog Walking",
                 },
             ).status_code,
             302,
@@ -98,7 +98,7 @@ class ActivityFeaturesTests(TestCase):
                 "user_id": self.volunteer.pk,
                 "activity_date": date.today(),
                 "hours": "2",
-                "activity_type": "Feeding",
+                "activity_type": "General Support",
             },
         )
         self.volunteer.refresh_from_db()
@@ -229,7 +229,7 @@ class ActivityFeaturesTests(TestCase):
                         "hour_id": hour_id,
                         "activity_date": date.today(),
                         "hours": value,
-                        "activity_type": "Walking",
+                        "activity_type": "Dog Walking",
                     },
                 )
                 self.assertEqual(response.status_code, 200)
@@ -266,7 +266,7 @@ class ActivityFeaturesTests(TestCase):
                 "user_id": self.volunteer.pk,
                 "activity_date": date.today(),
                 "hours": "0.01",
-                "activity_type": "Feeding",
+                "activity_type": "General Support",
             },
         )
         self.assertEqual(response.status_code, 302)

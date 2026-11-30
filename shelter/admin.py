@@ -11,6 +11,7 @@ from .models import (
     User,
     VolunteerHour,
 )
+from .history import record_change, snapshot
 
 
 @admin.register(User)
@@ -51,6 +52,33 @@ class PhotoInline(admin.TabularInline):
 
 @admin.register(Animal)
 class AnimalAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        before = snapshot(Animal.objects.get(pk=obj.pk)) if change else {}
+        super().save_model(request, obj, form, change)
+        record_change(
+            obj,
+            request.user,
+            before=before,
+            action="Profile updated" if change else "Profile created",
+        )
+
+    def save_formset(self, request, form, formset, change):
+        changed = formset.has_changed()
+        super().save_formset(request, form, formset, change)
+        if changed:
+            record_change(
+                form.instance,
+                request.user,
+                action="Gallery updated",
+                details=[
+                    {
+                        "field": "Gallery",
+                        "before": "",
+                        "after": "Staff updated gallery metadata or removed gallery entries.",
+                    }
+                ],
+            )
+
     def has_delete_permission(self, request, obj=None):
         return False
 

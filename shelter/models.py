@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
 from .animal_options import INTAKES, YES_NO_UNKNOWN
+from .validators import ten_digit_phone
 from django.utils import timezone
 
 
@@ -28,11 +29,15 @@ class User(AbstractUser):
 
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=160)
-    phone = models.CharField(max_length=20)
+    phone = models.CharField(max_length=10, validators=[ten_digit_phone])
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.VOLUNTEER)
     manual_adjustment = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     join_date = models.DateField(auto_now_add=True)
     REQUIRED_FIELDS = ["email", "full_name", "phone"]
+
+    @property
+    def volunteer_id(self):
+        return f"V-{self.pk:06d}"
 
     @property
     def total_hours(self):
@@ -76,7 +81,7 @@ class Organization(models.Model):
 
 
 class Animal(models.Model):
-    SPECIES = [(x, x) for x in ("Dog", "Cat", "Rabbit", "Other")]
+    SPECIES = [(x, x) for x in ("Dog", "Cat", "Other")]
     STATUSES = [
         (x, x) for x in ("Available", "Pending Adoption", "Not Available", "Deceased")
     ]
@@ -107,7 +112,7 @@ class Animal(models.Model):
     kennel_id = models.CharField(max_length=50, blank=True)
     foster_caregiver = models.CharField(max_length=160, blank=True)
     foster_phone = models.CharField(max_length=40, blank=True)
-    foster_address = models.TextField(blank=True)
+    foster_email = models.EmailField("foster email address", blank=True)
     placed_date = models.DateField()
     expected_stay = models.CharField(max_length=50, blank=True)
     transfer_date = models.DateField(null=True, blank=True)
@@ -115,7 +120,9 @@ class Animal(models.Model):
     coat_pattern = models.TextField(blank=True)
     coat_type = models.CharField(max_length=50, blank=True)
     coat_length = models.CharField(
-        max_length=30, blank=True, choices=[(s, s) for s in ("Short", "Medium", "Long")]
+        max_length=30,
+        blank=True,
+        choices=[(s, s) for s in ("Hairless", "Short", "Medium", "Long")],
     )
     weight = models.DecimalField(
         "weight (kg)",
@@ -148,7 +155,10 @@ class Animal(models.Model):
     )
     spay_status = models.CharField(max_length=20, choices=SPAY)
     litter_size = models.PositiveIntegerField(null=True, blank=True)
-    litter_dob = models.DateField(null=True, blank=True)
+    litter_dob = models.DateField("estimated date of birth", null=True, blank=True)
+    litter_weaning_date = models.DateField(
+        "estimated weaning date", null=True, blank=True
+    )
     temperament = models.CharField(max_length=200, blank=True)
     good_with = models.CharField(max_length=200, blank=True)
     house_trained = models.CharField(
@@ -212,8 +222,8 @@ class Animal(models.Model):
         if self.held_at == "Foster Home":
             if not self.foster_phone.strip():
                 errors["foster_phone"] = "Foster phone number is required."
-            if not self.foster_address.strip():
-                errors["foster_address"] = "Foster address is required."
+            if not self.foster_email.strip():
+                errors["foster_email"] = "Foster email address is required."
         if self.intake_type == "Stray" and not self.intake_location.strip():
             errors["intake_location"] = "Intake location is required for a stray."
         if self.has_microchip and not self.microchip.strip():
@@ -222,9 +232,14 @@ class Animal(models.Model):
             )
         if self.spay_status == "Nursing" and not self.litter_size:
             errors["litter_size"] = "Litter size is required for a nursing animal."
-        if self.spay_status == "Nursing" and not self.litter_dob:
-            errors["litter_dob"] = (
-                "Litter date of birth is required for a nursing animal."
+        if (
+            self.spay_status == "Nursing"
+            and isinstance(self.litter_dob, date)
+            and isinstance(self.litter_weaning_date, date)
+            and self.litter_weaning_date < self.litter_dob
+        ):
+            errors["litter_weaning_date"] = (
+                "Estimated weaning date must be on or after estimated date of birth."
             )
         if errors:
             raise ValidationError(errors)
@@ -254,6 +269,19 @@ class Animal(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.animal_id})"
+
+
+class AnimalChange(models.Model):
+    animal = models.ForeignKey(Animal, related_name="changes", on_delete=models.CASCADE)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL
+    )
+    action = models.CharField(max_length=100)
+    details = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
 
 
 class AnimalPhoto(models.Model):
@@ -383,7 +411,18 @@ class VolunteerHour(models.Model):
     hours = models.DecimalField(
         max_digits=6, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
     )
-    activity_type = models.CharField(max_length=60)
+    activity_type = models.CharField(
+        max_length=60,
+        choices=[
+            (s, s)
+            for s in (
+                "General Support",
+                "Dog Walking",
+                "Kennel Cleaning",
+                "Event Support",
+            )
+        ],
+    )
     notes = models.CharField(max_length=250, blank=True)
 
     class Meta:

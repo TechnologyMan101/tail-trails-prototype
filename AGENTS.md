@@ -1,0 +1,52 @@
+# Working on Tail Trails Prototype
+
+## Project and scope
+
+Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-rendered templates and vanilla JavaScript. Read README.md, CONTRIBUTING.md and GIT_WORKFLOW.md before editing. User instructions take precedence over this file. The project supports fresh installations with one initial application schema, not upgrades from earlier schemas.
+
+## Implementing changes
+
+- Trace affected forms, views, templates, JavaScript, models and tests together. Enforce permissions and validation in Python; browser behavior supplements them.
+- Employees and Administrators maintain animal records and see read-only per-animal history. Do not introduce a global admin activity log.
+- Keep Kennel, Foster Contact and Litter Information in their own responsive conditional sections. Foster uses name/phone/email, with phone/email required and contact details staff-only. Nursing requires litter size; estimated DOB and estimated weaning date are optional. Keep browser and server rules synchronized.
+- Volunteers see only their own contributions, without review status, reviewer identity or internal rejection reasons. Staff-only notes, deceased confirmation details and original downloads must stay restricted, including direct media URLs.
+- Gallery removal must preserve image/original files still referenced by a contribution. Delete unreferenced files after the database transaction commits.
+- Keep Docker Compose folder bind mounts beside the Compose file. Do not add named volumes. Publish the application port only on IPv4/IPv6 loopback using TAILTRAILS_PORT from .env; leave HTTPS/HSTS to the reverse proxy.
+- For schema changes, regenerate shelter/migrations/0001_initial.py and retain the permanent deceased-status database triggers. Do not add incremental migrations, data conversion, prior-version detection or compatibility branches. Test against an empty database.
+- Use locked, hashed dependencies from requirements.lock. When adding dependencies, update requirements.in and regenerate the lock, preserving unrelated pins unless explicitly updating them. SVG logo rendering requires Cairo, which Docker installs.
+- Keep uploaded originals private. Rasterize supported static SVG logos; never serve uploaded SVG markup directly or permit external resource fetching.
+
+## Verification
+
+Run checks appropriate to the change in an environment with the locked application dependencies:
+
+```sh
+DB_ENGINE=sqlite python manage.py test
+DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
+node --check static/app.js
+node tests/test_unsigned_inputs.js
+node tests/test_branding_ui.js
+node tests/test_common_controls.js
+```
+
+DB_ENGINE=sqlite selects an isolated local test database; it is optional when merely importing/committing packaged source. Node checks use built-in modules. Test role boundaries, validation failures and retries, filtering/pagination/context preservation, retained photo references, and permanent-status rules when touched. Docker/PostgreSQL and browser smoke tests are separate; state which were actually run. Never claim unrun checks passed.
+
+## Staging and releases
+
+- If the user requests staging or discussion before packaging, finish and verify the staged code, but do not regenerate the release ZIP or overview PDF until that discussion is complete and the user authorizes packaging.
+- VERSION is the single runtime/PDF build identifier. At release, use the user's local release date in YYYY.MM.DD.N form and increment N for each package that day, including documentation-only packages. Update example version literals in GIT_WORKFLOW.md consistently.
+- Update README.md and the narrative in tools/build_overview.py to describe the final implementation and its limitations. Keep Linux/macOS and Windows Git instructions and task-specific dependency lists.
+- Package the source under exactly one top-level tail-trails/ folder, including this file, the PDF generator, its fonts/licenses, the initial schema and both HTTPS reverse-proxy examples. Exclude .env, real database/upload contents, virtual environments, caches, collected static files and test output. Keep only .gitkeep in data/, uploads/ and postgres-data/.
+
+## Overview PDF for each requested version
+
+The generator reads VERSION, Dockerfile and requirements.lock. ReportLab is an optional documentation dependency, not an application runtime dependency.
+
+```sh
+python -m pip install reportlab
+python tools/build_overview.py --output Tail_Trails_Architecture_Overview.pdf --verified-tests N
+```
+
+Use --verified-tests only for a test count actually verified for the implementation; otherwise omit it. The requested typography is embedded Liberation Sans regular/bold for body/headings and DejaVu Sans Mono for code and the source tree. Fonts and licenses are in tools/fonts/. Preserve tree branch glyphs and actual monospace alignment. Background callouts/code panels must use layout-aware padded containers so they cannot overlap preceding text. Keep headings and content together and prevent orphaned blocks.
+
+Render every PDF page, inspect the rendered output, and verify page count, build identifier, tree glyphs and embedded fonts before delivery. Fix clipping, overlap, missing glyphs and accidental blank/orphan pages. Update the reusable generator, not only the emitted PDF. Deliver the release ZIP and requested overview PDF, preserving existing file identities when updating shared artifacts.

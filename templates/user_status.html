@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block content %}
+<a class="back-link" href="{% url 'users' %}">← Manage users</a>
+<form class="panel confirmation-panel" method="post">{% csrf_token %}<h1>{% if target.is_active %}Deactivate{% else %}Reactivate{% endif %} account</h1><p>{{ target.full_name }} · {{ target.email }}</p>
+{% if target.pk == user.pk %}<p>You cannot deactivate your own account.</p>{% else %}<p>{% if target.is_active %}This user will no longer be able to sign in. Their records and volunteer hours will be preserved.{% else %}This user will be able to sign in again.{% endif %}</p><label class="confirmation-choice"><input type="checkbox" name="confirm" required> I confirm this account status change.</label><div class="form-footer"><a class="button ghost" href="{% url 'users' %}">Cancel</a><button class="button {% if target.is_active %}danger{% else %}primary{% endif %}">Confirm {% if target.is_active %}deactivation{% else %}reactivation{% endif %}</button></div>{% endif %}</form>
+{% endblock %}

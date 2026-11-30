@@ -74,6 +74,7 @@ else:
 
 AUTH_USER_MODEL = "shelter.User"
 AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "shelter.validators.PasswordCompositionValidator"},
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"
     },

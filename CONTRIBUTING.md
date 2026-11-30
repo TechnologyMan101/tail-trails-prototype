@@ -20,7 +20,7 @@ Tail Trails uses Django models and an initial database schema that includes perm
 1. Branch from the team's current base using `GIT_WORKFLOW.md`.
 2. State the intended behavior and roles affected before changing shared workflows.
 3. Put authoritative validation/permissions on the server. Browser controls improve usability but do not replace server checks.
-4. Review model/schema changes together and commit the Django migration files with the model code.
+4. Review schema changes together and regenerate the single 0001_initial application schema. Preserve its permanent-status triggers; fresh installation is the only supported schema workflow.
 5. Run checks appropriate to the change, including a new empty-database install for schema/startup changes. Keep permanent deceased-status protection covered at model and database levels.
 6. Update README/PDF narrative when behavior changes. Bump `VERSION` for a release, then tag the reviewed commit.
 
@@ -31,6 +31,7 @@ DB_ENGINE=sqlite python manage.py test
 DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
 node --check static/app.js
 node tests/test_branding_ui.js
+node tests/test_common_controls.js
 node tests/test_unsigned_inputs.js
 ```
 

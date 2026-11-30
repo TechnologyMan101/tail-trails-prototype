@@ -24,9 +24,9 @@ class Command(BaseCommand):
             return
         Organization.current()
         for email, name, role, phone in [
-            ("admin@tailtrails.test", "Alex Morgan", "Administrator", "(619) 555-0100"),
-            ("employee@tailtrails.test", "Jordan Lee", "Employee", "(619) 555-0101"),
-            ("volunteer@tailtrails.test", "Sam Rivera", "Volunteer", "(619) 555-0102"),
+            ("admin@tailtrails.test", "Alex Morgan", "Administrator", "6195550100"),
+            ("employee@tailtrails.test", "Jordan Lee", "Employee", "6195550101"),
+            ("volunteer@tailtrails.test", "Sam Rivera", "Volunteer", "6195550102"),
         ]:
             User.objects.create_user(
                 username=email,
@@ -95,13 +95,13 @@ class Command(BaseCommand):
                 "leash_skills": "",
                 "fleas_status": "Negative",
                 "foster_phone": "(619) 555-0123",
-                "foster_address": "123 Example Lane, San Diego, CA (demo)",
+                "foster_email": "foster@example.test",
             },
             {
                 "animal_id": "TT-1003",
                 "name": "Hazel",
-                "species": "Rabbit",
-                "breed": "Mini Lop",
+                "species": "Cat",
+                "breed": "Domestic Longhair",
                 "age": 14,
                 "age_unit": "Months",
                 "sex": "Female",
@@ -110,14 +110,14 @@ class Command(BaseCommand):
                 "spay_status": "Unknown",
                 "status": "Pending Adoption",
                 "held_at": "Kennel",
-                "kennel_location": "Small Animal Wing",
-                "kennel_id": "R-04",
+                "kennel_location": "Cat Wing",
+                "kennel_id": "C-04",
                 "intake_date": date(2026, 10, 3),
                 "placed_date": date(2026, 10, 3),
                 "intake_type": "Transfer",
                 "temperament": "Shy",
                 "good_with": "Children",
-                "behavior_notes": "Enjoys leafy greens and cardboard tunnels.",
+                "behavior_notes": "Enjoys quiet corners and gentle brushing.",
                 "general_notes": "Transfer paperwork verified.",
                 "vaccination_status": "Unvaccinated",
                 "leash_skills": "",
@@ -154,7 +154,7 @@ class Command(BaseCommand):
                 "general_notes": "Medical hold through next evaluation.",
                 "fleas_status": "Negative",
                 "foster_phone": "(619) 555-0123",
-                "foster_address": "123 Example Lane, San Diego, CA (demo)",
+                "foster_email": "foster@example.test",
                 "coat_pattern": "Brindle",
             },
         ]
@@ -169,7 +169,7 @@ class Command(BaseCommand):
                 "https://images.unsplash.com/photo-1495360010541-f48722b34f7d?auto=format&fit=crop&w=1200&q=85",
             ],
             "TT-1003": [
-                "https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?auto=format&fit=crop&w=1200&q=85"
+                "https://images.unsplash.com/photo-1495360010541-f48722b34f7d?auto=format&fit=crop&w=1200&q=85"
             ],
             "TT-1004": [
                 "https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=1200&q=85"

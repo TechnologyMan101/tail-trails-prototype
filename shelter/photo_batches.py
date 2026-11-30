@@ -108,6 +108,9 @@ def _read_pending(photo):
 
 
 def finalize_photo_batch(batch_id, user, crop_payload):
+    from .images import delete_photo_files
+    from .history import record_change
+
     pending_files = []
     with transaction.atomic():
         batch = (
@@ -152,10 +155,7 @@ def finalize_photo_batch(batch_id, user, crop_payload):
                     "The gallery changed while you were cropping. Remove enough existing photos before finalizing this batch."
                 )
             for old_photo in official.filter(pk__in=valid_remove_ids):
-                for field_name in ("image", "original_image"):
-                    field = getattr(old_photo, field_name, None)
-                    if field:
-                        field.delete(save=False)
+                delete_photo_files(old_photo)
                 old_photo.delete()
             start = animal.photos.count()
             created = []
@@ -188,6 +188,18 @@ def finalize_photo_batch(batch_id, user, crop_payload):
             for position, photo in enumerate(ordered):
                 photo.position = position
             AnimalPhoto.objects.bulk_update(ordered, ["position"])
+            record_change(
+                animal,
+                user,
+                action="Photos added",
+                details=[
+                    {
+                        "field": "Gallery",
+                        "before": "",
+                        "after": f"Added {len(created)} cropped photo(s); removed {len(valid_remove_ids)} photo(s).",
+                    }
+                ],
+            )
             result = ("animal", animal.pk)
         else:
             data = batch.submission_data

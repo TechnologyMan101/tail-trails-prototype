@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import json
-import re
+from decimal import Decimal
 from functools import wraps
 from pathlib import Path
 from asgiref.sync import sync_to_async
@@ -10,10 +10,11 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Q, Sum, Case, When, F, FloatField
-from django.db.models.functions import Lower
+from django.db.models import Q, Sum, Max, Value, DecimalField, F
+from django.db.models.functions import Coalesce
 from django.http import (
     FileResponse,
     Http404,
@@ -25,7 +26,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_GET
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from .forms import (
     AccountForm,
@@ -54,6 +56,8 @@ from .models import (
     VolunteerHour,
 )
 from .images import delete_photo_files
+from .listing import animal_results, staff_user
+from .history import record_change, snapshot
 from .photo_batches import (
     cancel_photo_batch,
     create_photo_batch,
@@ -95,8 +99,31 @@ def healthz(request):
 
 
 def media_file(request, path):
+    # Authorize the exact storage key; never let static.serve normalize a path
+    # from a public directory into private originals after our checks.
+    if (
+        path.startswith("/")
+        or "\\" in path
+        or any(part in {".", ".."} for part in path.split("/"))
+    ):
+        raise Http404
     if path.startswith("private-originals/"):
         raise Http404
+    if not path.startswith("branding/"):
+        visible = AnimalPhoto.objects.filter(image=path)
+        if not staff_user(request.user):
+            visible = visible.filter(animal__is_archived=False)
+            if not request.user.is_authenticated:
+                visible = visible.filter(animal__status="Available")
+        contributed = SubmissionPhoto.objects.filter(image=path)
+        if not staff_user(request.user):
+            contributed = (
+                contributed.filter(submission__user=request.user)
+                if request.user.is_authenticated
+                else contributed.none()
+            )
+        if not visible.exists() and not contributed.exists():
+            raise Http404
     from django.views.static import serve
 
     return serve(request, path, document_root=settings.MEDIA_ROOT)
@@ -133,7 +160,16 @@ def sign_in(request):
         if user and user.is_active:
             login(request, user)
             messages.success(request, f"Welcome back, {user.full_name.split()[0]}!")
-            return redirect(request.GET.get("next") or "animals")
+            destination = request.GET.get("next", "")
+            return redirect(
+                destination
+                if url_has_allowed_host_and_scheme(
+                    destination,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                )
+                else "animals"
+            )
         messages.error(
             request, "Email or password is incorrect, or the account is inactive."
         )
@@ -144,80 +180,75 @@ def sign_in(request):
 def sign_out(request):
     logout(request)
     messages.success(request, "You have been signed out.")
-    return redirect("home")
+    return redirect("login")
 
 
 def animals(request):
-    qs = Animal.objects.prefetch_related("photos")
-    public = not request.user.is_authenticated
-    can_archive = request.user.is_authenticated and (
-        request.user.is_superuser or request.user.role in ("Administrator", "Employee")
-    )
-    include_archived = can_archive and request.GET.get("include_archived") == "1"
-    if not include_archived:
-        qs = qs.filter(is_archived=False)
-    if public:
-        qs = qs.filter(status="Available")
-    q = request.GET.get("q", "").strip()
-    if q:
-        qs = qs.filter(Q(name__icontains=q) | Q(animal_id__icontains=q))
-    for field in ("species", "sex", "status", "held_at", "spay_status"):
-        if request.GET.get(field):
-            qs = qs.filter(**{field: request.GET[field]})
-    if request.GET.get("color"):
-        qs = qs.filter(
-            color__iregex=r"(^|,\s*)" + re.escape(request.GET["color"]) + r"(\s*,|$)"
-        )
-    if request.GET.get("breed"):
-        qs = qs.filter(breed__icontains=request.GET["breed"])
-    sort = request.GET.get("sort", "name_asc")
-    qs = qs.annotate(
-        age_days=Case(
-            When(age_unit="Weeks", then=F("age") * 7),
-            When(age_unit="Months", then=F("age") * 30.4375),
-            default=F("age") * 365.25,
-            output_field=FloatField(),
-        )
-    )
-    order = {
-        "name_asc": (Lower("name").asc(), "id"),
-        "name_desc": (Lower("name").desc(), "id"),
-        "age_asc": ("age_days", "id"),
-        "age_desc": ("-age_days", "id"),
-        "id_asc": ("animal_id",),
-        "id_desc": ("-animal_id",),
-    }.get(sort, (Lower("name").asc(), "id"))
+    qs, form = animal_results(request.GET, request.user)
+    page = Paginator(qs, 12).get_page(request.GET.get("page"))
     return render(
         request,
         "animals.html",
         {
-            "animals": qs.order_by(*order),
-            "public": public,
-            "sort": sort,
-            "can_archive": can_archive,
-            "include_archived": include_archived,
+            "animals": page.object_list,
+            "page_obj": page,
+            "filter_form": form,
+            "public": not request.user.is_authenticated,
+            "can_archive": staff_user(request.user),
+            "include_archived": staff_user(request.user)
+            and request.GET.get("include_archived") == "1",
+            "sort": request.GET.get("sort", "name_asc"),
+            "result_view": "rows" if request.GET.get("view") == "rows" else "cards",
         },
     )
 
 
 def animal_profile(request, pk):
     animal = get_object_or_404(Animal.objects.prefetch_related("photos"), pk=pk)
-    if animal.is_archived and not (
-        request.user.is_authenticated
-        and (
-            request.user.is_superuser
-            or request.user.role in ("Administrator", "Employee")
-        )
-    ):
+    if animal.is_archived and not staff_user(request.user):
         raise Http404
     if not request.user.is_authenticated and animal.status != "Available":
         raise Http404
-    return render(request, "animal_profile.html", {"animal": animal})
+    qs, _ = animal_results(request.GET, request.user)
+    ids = list(qs.values_list("pk", flat=True))
+    position = ids.index(animal.pk) if animal.pk in ids else None
+    return render(
+        request,
+        "animal_profile.html",
+        {
+            "animal": animal,
+            "staff_view": staff_user(request.user),
+            "result_position": position + 1 if position is not None else None,
+            "result_total": len(ids),
+            "previous_animal": ids[position - 1]
+            if position is not None and position > 0
+            else None,
+            "next_animal": ids[position + 1]
+            if position is not None and position + 1 < len(ids)
+            else None,
+        },
+    )
+
+
+@roles("Administrator", "Employee")
+@require_GET
+def animal_history(request, pk):
+    animal = get_object_or_404(Animal, pk=pk)
+    entries = animal.changes.select_related("actor")
+    return render(
+        request,
+        "animal_history.html",
+        {
+            "animal": animal,
+            "page_obj": Paginator(entries, 25).get_page(request.GET.get("page")),
+        },
+    )
 
 
 @roles("Administrator", "Employee")
 def animal_edit(request, pk=None):
     animal = get_object_or_404(Animal, pk=pk) if pk else None
+    before = snapshot(animal) if animal else {}
     if request.method == "POST":
         form = AnimalForm(
             request.POST, request.FILES, instance=animal, user=request.user
@@ -255,6 +286,7 @@ def animal_edit(request, pk=None):
                     if animal:
                         # Recheck under lock after validation to reject stale editor saves.
                         locked = Animal.objects.select_for_update().get(pk=animal.pk)
+                        before = snapshot(locked)
                         if (
                             locked.status == "Deceased"
                             and form.cleaned_data.get("status") != "Deceased"
@@ -278,8 +310,19 @@ def animal_edit(request, pk=None):
                             number += 1
                         obj.animal_id = f"TT-{number}"
                     obj.save()
+                    record_change(
+                        obj,
+                        request.user,
+                        before=before,
+                        action="Profile updated" if pk else "Profile created",
+                    )
                     form.save_m2m()
                     if not uploads:
+                        before_gallery = list(
+                            obj.photos.order_by("position", "id").values_list(
+                                "pk", flat=True
+                            )
+                        )
                         if remove_ids:
                             for photo in obj.photos.filter(id__in=remove_ids):
                                 delete_photo_files(photo)
@@ -291,6 +334,20 @@ def animal_edit(request, pk=None):
                         for position, photo in enumerate(photos):
                             photo.position = position
                         AnimalPhoto.objects.bulk_update(photos, ["position"])
+                        after_gallery = [photo.pk for photo in photos]
+                        if before_gallery != after_gallery:
+                            record_change(
+                                obj,
+                                request.user,
+                                action="Gallery updated",
+                                details=[
+                                    {
+                                        "field": "Official photo IDs (cover first)",
+                                        "before": ", ".join(map(str, before_gallery)),
+                                        "after": ", ".join(map(str, after_gallery)),
+                                    }
+                                ],
+                            )
                     batch = (
                         create_photo_batch(
                             user=request.user,
@@ -309,7 +366,7 @@ def animal_edit(request, pk=None):
                 if batch:
                     messages.success(
                         request,
-                        "Upload complete. Crop each photo before it is added to the gallery.",
+                        f"{obj.name}’s profile is saved. Crop the uploaded photos next. Canceling discards only these uploads, not the saved profile.",
                     )
                     return redirect("photo_batch_crop", batch_id=batch.pk)
                 messages.success(request, f"Animal profile {obj.animal_id} saved.")
@@ -532,7 +589,12 @@ def photo_batch_cancel(request, batch_id):
     animal_id = batch.animal_id
     workflow = batch.workflow
     cancel_photo_batch(batch)
-    messages.success(request, "The unfinished photo upload was discarded.")
+    messages.success(
+        request,
+        "The unfinished photo upload was discarded. The saved animal profile was kept."
+        if workflow == PhotoUploadBatch.Workflow.STAFF
+        else "The unfinished photo submission was discarded.",
+    )
     return (
         redirect("animal_edit", pk=animal_id)
         if workflow == PhotoUploadBatch.Workflow.STAFF
@@ -542,29 +604,38 @@ def photo_batch_cancel(request, batch_id):
 
 @roles("Administrator", "Employee", "Volunteer")
 def submissions(request):
-    status = request.GET.get("status", "Pending")
-    if status not in {"Pending", "Approved", "Rejected"}:
-        status = "Pending"
-    base = Submission.objects.all()
     volunteer_view = request.user.role == "Volunteer" and not request.user.is_superuser
+    base = Submission.objects.select_related(
+        "animal", "user", "reviewed_by"
+    ).prefetch_related("photos", "animal__photos")
     if volunteer_view:
-        base = base.filter(user=request.user)
-    data = (
-        base.filter(status=status)
-        .select_related("animal", "user", "reviewed_by")
-        .prefetch_related("photos", "animal__photos")
-    )
-    counts = {
-        x: base.filter(status=x).count() for x in ("Pending", "Approved", "Rejected")
-    }
+        data = base.filter(user=request.user)
+        counts, status = {}, ""
+    else:
+        animal_id = request.GET.get("animal", "")
+        if animal_id.isdigit():
+            base = base.filter(animal_id=animal_id)
+        status = request.GET.get("status", "Pending")
+        if status not in {"Pending", "Approved", "Rejected"}:
+            status = "Pending"
+        counts = {
+            value: base.filter(status=value).count()
+            for value in ("Pending", "Approved", "Rejected")
+        }
+        data = base.filter(status=status)
+    page = Paginator(data, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "submissions.html",
         {
-            "submissions": data,
+            "submissions": page.object_list,
+            "page_obj": page,
             "status": status,
             "counts": counts,
             "volunteer_view": volunteer_view,
+            "queue_animals": Animal.objects.filter(submissions__isnull=False).distinct()
+            if not volunteer_view
+            else [],
         },
     )
 
@@ -607,6 +678,7 @@ def review_submission(request, pk, action):
                 additions.append(
                     f"Observed: {submission.temperament}; Good with: {submission.good_with}"
                 )
+            before = snapshot(animal)
             animal.behavior_notes = "\n".join(
                 x for x in [animal.behavior_notes, *additions] if x
             )
@@ -623,6 +695,19 @@ def review_submission(request, pk, action):
                     original_filename=photo.original_filename,
                     position=start + offset,
                 )
+            record_change(
+                animal,
+                request.user,
+                before=before,
+                action="Volunteer contribution approved",
+                details=[
+                    {
+                        "field": "Gallery",
+                        "before": "",
+                        "after": f"Added {len(selected_photos)} contributed photo(s); removed {len(valid_remove_ids)} official photo(s).",
+                    }
+                ],
+            )
             submission.status = "Approved"
         elif action == "reject":
             submission.status = "Rejected"
@@ -641,13 +726,45 @@ def review_submission(request, pk, action):
 @roles("Administrator", "Employee")
 @transaction.atomic
 def volunteer_hours(request):
-    volunteers = User.objects.filter(role="Volunteer").order_by("full_name")
+    volunteers = (
+        User.objects.filter(role="Volunteer")
+        .annotate(
+            last_activity=Max("hour_entries__activity_date"),
+            recorded_total=Coalesce(
+                Sum("hour_entries__hours"),
+                Value(Decimal("0")),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            ),
+        )
+        .annotate(hours_total=F("recorded_total") + F("manual_adjustment"))
+    )
+    q = request.GET.get("q", "").strip()
+    if q:
+        id_text = q.upper().removeprefix("V-")
+        match = Q(full_name__icontains=q)
+        if id_text.isdigit():
+            match |= Q(pk=int(id_text))
+        volunteers = volunteers.filter(match)
+    sort = request.GET.get("sort", "name")
+    orders = {
+        "name": "full_name",
+        "id": "pk",
+        "hours": "hours_total",
+        "last": "last_activity",
+    }
+    key = orders.get(sort.lstrip("-"), "full_name")
+    volunteers = volunteers.order_by(("-" if sort.startswith("-") else "") + key, "pk")
+    page = Paginator(volunteers, 20).get_page(request.GET.get("page"))
     selected_id = (
         request.POST.get("user_id")
         or request.GET.get("user_id")
-        or volunteers.values_list("pk", flat=True).first()
+        or (page.object_list[0].pk if page.object_list else None)
     )
-    selected = get_object_or_404(volunteers, pk=selected_id) if selected_id else None
+    selected = (
+        get_object_or_404(User, role="Volunteer", pk=selected_id)
+        if selected_id
+        else None
+    )
     if request.method == "POST" and selected:
         selected = get_object_or_404(
             User.objects.select_for_update(), pk=selected.pk, role="Volunteer"
@@ -675,7 +792,18 @@ def volunteer_hours(request):
         request,
         "hours.html",
         {
-            "volunteers": volunteers,
+            "volunteers": page.object_list,
+            "page_obj": page,
+            "sort": sort,
+            "columns": [
+                {"label": label, "next_sort": "-" + key if sort == key else key}
+                for key, label in [
+                    ("name", "Volunteer"),
+                    ("id", "Volunteer ID"),
+                    ("hours", "Total Hours"),
+                    ("last", "Last Activity"),
+                ]
+            ],
             "selected": selected,
             "entries": selected.hour_entries.all() if selected else [],
             "form": form,
@@ -713,14 +841,63 @@ def manage_users(request):
             user.save(update_fields=["manual_adjustment"])
         messages.success(request, "User account saved.")
         return redirect("users")
+    users = User.objects.annotate(
+        recorded_total=Coalesce(
+            Sum("hour_entries__hours"),
+            Value(Decimal("0")),
+            output_field=DecimalField(max_digits=12, decimal_places=2),
+        )
+    ).annotate(hours_total=F("recorded_total") + F("manual_adjustment"))
+    q = request.GET.get("q", "").strip()
+    if q:
+        users = users.filter(Q(full_name__icontains=q) | Q(email__icontains=q))
+    role = request.GET.get("role", "")
+    if role in User.Role.values:
+        users = users.filter(role=role)
+    status = request.GET.get("status", "")
+    if status in {"active", "inactive"}:
+        users = users.filter(is_active=status == "active")
+    sort = request.GET.get("sort", "name")
+    orders = {
+        "name": "full_name",
+        "email": "email",
+        "role": "role",
+        "status": "is_active",
+        "hours": "hours_total",
+    }
+    key = orders.get(sort.lstrip("-"), "full_name")
+    users = users.order_by(("-" if sort.startswith("-") else "") + key, "pk")
+    page = Paginator(users, 20).get_page(request.GET.get("page"))
     return render(
         request,
         "users.html",
         {
-            "users": User.objects.all().order_by("full_name"),
+            "users": page.object_list,
+            "page_obj": page,
+            "sort": sort,
+            "roles": User.Role.values,
+            "columns": [
+                {"label": label, "next_sort": "-" + key if sort == key else key}
+                for key, label in [
+                    ("name", "Name"),
+                    ("email", "Email"),
+                    ("role", "Role"),
+                    ("status", "Status"),
+                    ("hours", "Volunteer hours"),
+                ]
+            ],
             "form": form,
             "editing_user": instance,
         },
+    )
+
+
+@roles("Administrator")
+def user_status(request, pk):
+    if request.method == "POST":
+        return user_toggle(request, pk)
+    return render(
+        request, "user_status.html", {"target": get_object_or_404(User, pk=pk)}
     )
 
 
@@ -730,6 +907,8 @@ def user_toggle(request, pk):
     target = get_object_or_404(User, pk=pk)
     if target == request.user:
         messages.error(request, "You cannot deactivate your own account.")
+    elif request.POST.get("confirm") != "on":
+        messages.error(request, "Confirm the account status change before continuing.")
     else:
         target.is_active = not target.is_active
         target.save(update_fields=["is_active"])
@@ -748,6 +927,9 @@ def organization(request):
         / settings.BRANDING_BANNER_SIZE[1],
         "branding_max_size": settings.BRANDING_MAX_SIZE_MB,
         "branding_timeout_seconds": max(1, settings.PHOTO_BATCH_TTL_MINUTES) * 60,
+        "preview_animals": Animal.objects.filter(
+            status="Available", is_archived=False
+        ).prefetch_related("photos")[:2],
     }
 
     def invalid_response():

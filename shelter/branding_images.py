@@ -8,20 +8,21 @@ from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .images import validate_source_image
+from .svg import branding_raster_bytes, rasterize_svg
 
 
 BRANDING_ACCEPT = {
-    "logo": "image/jpeg,image/png,.jpg,.jpeg,.png",
+    "logo": "image/jpeg,image/png,image/svg+xml,.jpg,.jpeg,.png,.svg",
     "favicon": "image/jpeg,image/png,.jpg,.jpeg,.png",
     "banner": "image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif",
 }
 BRANDING_EXTENSIONS = {
-    "logo": {".jpg", ".jpeg", ".png"},
+    "logo": {".jpg", ".jpeg", ".png", ".svg"},
     "favicon": {".jpg", ".jpeg", ".png"},
     "banner": {".jpg", ".jpeg", ".png", ".heic", ".heif"},
 }
 BRANDING_TYPES = {
-    "logo": {"image/jpeg", "image/png"},
+    "logo": {"image/jpeg", "image/png", "image/svg+xml"},
     "favicon": {"image/jpeg", "image/png"},
     "banner": {"image/jpeg", "image/png", "image/heic", "image/heif"},
 }
@@ -30,7 +31,11 @@ BRANDING_TYPES = {
 def validate_branding_upload(upload, kind):
     suffix = Path(str(upload.name).replace("\\", "/")).suffix.lower()
     allowed_label = (
-        "JPG or PNG" if kind in {"logo", "favicon"} else "JPG, PNG, HEIC, or HEIF"
+        "JPG, PNG, or SVG"
+        if kind == "logo"
+        else "JPG or PNG"
+        if kind == "favicon"
+        else "JPG, PNG, HEIC, or HEIF"
     )
     if suffix not in BRANDING_EXTENSIONS[kind]:
         raise ValidationError(f"{upload.name} must be {allowed_label}.")
@@ -45,7 +50,12 @@ def validate_branding_upload(upload, kind):
         raise ValidationError(
             f"{upload.name} is larger than {settings.BRANDING_MAX_SIZE_MB} MiB."
         )
-    validate_source_image(upload)
+    if suffix == ".svg":
+        upload.seek(0)
+        rasterize_svg(upload.read())
+        upload.seek(0)
+    else:
+        validate_source_image(upload)
 
 
 def _source_bytes(field):
@@ -88,6 +98,7 @@ def _crop_box(image, crop, target_size):
 
 
 def _render(raw, kind, crop):
+    raw = branding_raster_bytes(raw)
     try:
         with Image.open(io.BytesIO(raw)) as opened:
             image = ImageOps.exif_transpose(opened)
@@ -121,6 +132,7 @@ def _render(raw, kind, crop):
 
 
 def branding_preview_bytes(raw):
+    raw = branding_raster_bytes(raw)
     try:
         with Image.open(io.BytesIO(raw)) as opened:
             image = ImageOps.exif_transpose(opened).convert("RGBA")

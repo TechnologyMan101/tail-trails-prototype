@@ -54,7 +54,7 @@ class TailTrailsTests(TestCase):
             email="admin@test.com",
             password="Trail123!",
             full_name="Admin User",
-            phone="(555) 555-0100",
+            phone="5555550100",
             role="Administrator",
         )
         cls.employee = User.objects.create_user(
@@ -62,7 +62,7 @@ class TailTrailsTests(TestCase):
             email="employee@test.com",
             password="Trail123!",
             full_name="Employee User",
-            phone="(555) 555-0101",
+            phone="5555550101",
             role="Employee",
         )
         cls.volunteer = User.objects.create_user(
@@ -70,7 +70,7 @@ class TailTrailsTests(TestCase):
             email="volunteer@test.com",
             password="Trail123!",
             full_name="Volunteer User",
-            phone="(555) 555-0102",
+            phone="5555550102",
             role="Volunteer",
         )
         cls.available = Animal.objects.create(
@@ -317,10 +317,14 @@ class TailTrailsTests(TestCase):
 
     def test_blank_vaccination_status_cannot_be_saved_on_edit(self):
         self.login(self.employee)
-        Animal.objects.filter(pk=self.available.pk).update(vaccination_status="In Progress")
+        Animal.objects.filter(pk=self.available.pk).update(
+            vaccination_status="In Progress"
+        )
         response = self.client.post(
             reverse("animal_edit", args=[self.available.pk]),
-            self.animal_form_data(animal_id=self.available.animal_id, vaccination_status=""),
+            self.animal_form_data(
+                animal_id=self.available.animal_id, vaccination_status=""
+            ),
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("vaccination_status", response.context["form"].errors)
@@ -396,14 +400,14 @@ class TailTrailsTests(TestCase):
         )
         self.assertFalse(invalid.is_valid())
         self.assertIn("foster_phone", invalid.errors)
-        self.assertIn("foster_address", invalid.errors)
+        self.assertIn("foster_email", invalid.errors)
         valid = AnimalForm(
             data=self.animal_form_data(
                 held_at="Foster Home",
                 kennel_location="",
                 kennel_id="",
                 foster_phone="(619) 555-0100",
-                foster_address="1 Example Street",
+                foster_email="foster@example.test",
             ),
             user=self.employee,
         )
@@ -411,13 +415,15 @@ class TailTrailsTests(TestCase):
         self.assertTrue(valid.fields["kennel_id"].disabled)
         self.assertEqual(valid.fields["kennel_location"].label, "Kennel location")
 
-    def test_nursing_requires_litter_size_and_dob_only_when_selected(self):
+    def test_nursing_requires_litter_size_with_optional_dates(self):
         invalid = AnimalForm(
             data=self.animal_form_data(spay_status="Nursing"), user=self.employee
         )
         self.assertFalse(invalid.is_valid())
         self.assertIn("litter_size", invalid.errors)
-        self.assertIn("litter_dob", invalid.errors)
+        self.assertNotIn("litter_dob", invalid.errors)
+        self.assertFalse(invalid.fields["litter_dob"].required)
+        self.assertFalse(invalid.fields["litter_weaning_date"].required)
         valid = AnimalForm(
             data=self.animal_form_data(
                 spay_status="Nursing", litter_size="3", litter_dob="2026-11-01"
@@ -480,14 +486,14 @@ class TailTrailsTests(TestCase):
             "coat_length",
         ):
             self.assertIn(("", "---------"), list(form.fields[name].choices))
-        rabbit = AnimalForm(
+        other_species = AnimalForm(
             data=self.animal_form_data(
-                species="Rabbit", leash_skills="invalid", age_unit="Weeks"
+                species="Other", leash_skills="invalid", age_unit="Weeks"
             ),
             user=self.employee,
         )
-        self.assertTrue(rabbit.is_valid(), rabbit.errors)
-        self.assertTrue(rabbit.fields["leash_skills"].disabled)
+        self.assertTrue(other_species.is_valid(), other_species.errors)
+        self.assertTrue(other_species.fields["leash_skills"].disabled)
         invalid = AnimalForm(
             data=self.animal_form_data(
                 vaccination_status="anything",
@@ -526,7 +532,7 @@ class TailTrailsTests(TestCase):
         )
         self.assertEqual(
             [value for value, label in form.fields["coat_length"].choices],
-            ["", "Short", "Medium", "Long"],
+            ["", "Hairless", "Short", "Medium", "Long"],
         )
         data = self.animal_form_data(
             color=["Blue/Gray", "Red/Orange"],
@@ -578,16 +584,16 @@ class TailTrailsTests(TestCase):
         Animal.objects.filter(pk=self.available.pk).update(
             held_at="Foster Home",
             foster_phone="619-555-0199",
-            foster_address="Private Foster Address",
+            foster_email="private-foster@example.test",
         )
         url = reverse("animal_profile", args=[self.available.pk])
         public = self.client.get(url)
         self.assertNotContains(public, "619-555-0199")
-        self.assertNotContains(public, "Private Foster Address")
+        self.assertNotContains(public, "private-foster@example.test")
         self.login(self.volunteer)
-        self.assertNotContains(self.client.get(url), "Private Foster Address")
+        self.assertNotContains(self.client.get(url), "private-foster@example.test")
         self.login(self.employee)
-        self.assertContains(self.client.get(url), "Private Foster Address")
+        self.assertContains(self.client.get(url), "private-foster@example.test")
 
     def finalize_latest_batch(self, user, orientation="landscape", crop=None):
         batch = PhotoUploadBatch.objects.filter(user=user).latest("created_at")
@@ -727,7 +733,9 @@ class TailTrailsTests(TestCase):
 
     def test_branding_ajax_save_navigates_to_clean_saved_settings(self):
         self.login(self.admin)
-        self.client.post(reverse("branding_preview", args=["logo"]), {"action": "start"})
+        self.client.post(
+            reverse("branding_preview", args=["logo"]), {"action": "start"}
+        )
         response = self.client.post(
             reverse("organization"),
             {
@@ -736,7 +744,8 @@ class TailTrailsTests(TestCase):
                 "secondary_color": "#D47A45",
                 **{
                     f"{kind}_upload": SimpleUploadedFile(
-                        f"{kind}.png", make_png((600, 300), (20, 140, 90)),
+                        f"{kind}.png",
+                        make_png((600, 300), (20, 140, 90)),
                         content_type="image/png",
                     )
                     for kind in ("logo", "banner", "favicon")
@@ -787,7 +796,9 @@ class TailTrailsTests(TestCase):
                 "name": "Must not save",
                 "primary_color": "#245C4A",
                 "secondary_color": "#D47A45",
-                "logo_upload": SimpleUploadedFile("logo.png", PNG_BYTES, content_type="image/png"),
+                "logo_upload": SimpleUploadedFile(
+                    "logo.png", PNG_BYTES, content_type="image/png"
+                ),
             },
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
@@ -1166,7 +1177,7 @@ class TailTrailsTests(TestCase):
         self.assertTrue(photo.original_image.name.endswith(".png"))
         self.assertTrue(photo.image.name.endswith(".jpg"))
 
-    def test_volunteer_can_track_only_their_own_submission_statuses(self):
+    def test_volunteer_contributions_hide_staff_review_details(self):
         approved = Submission.objects.create(
             animal=self.available,
             user=self.volunteer,
@@ -1185,7 +1196,7 @@ class TailTrailsTests(TestCase):
             email="other@test.com",
             password="Trail123!",
             full_name="Other Volunteer",
-            phone="555-0199",
+            phone="5555550199",
             role="Volunteer",
         )
         Submission.objects.create(
@@ -1195,13 +1206,15 @@ class TailTrailsTests(TestCase):
         )
         self.login(self.volunteer)
         pending_page = self.client.get(reverse("submissions"))
-        self.assertContains(pending_page, "My submissions")
-        self.assertContains(pending_page, "Pending <b>0</b>", html=True)
+        self.assertContains(pending_page, "My contributions")
+        self.assertNotContains(pending_page, 'aria-label="Submission status"')
         self.assertNotContains(pending_page, "Must remain private")
         approved_page = self.client.get(reverse("submissions"), {"status": "Approved"})
         self.assertContains(approved_page, approved.observations)
         rejected_page = self.client.get(reverse("submissions"), {"status": "Rejected"})
-        self.assertContains(rejected_page, rejected.rejection_reason)
+        self.assertContains(rejected_page, rejected.observations)
+        self.assertNotContains(rejected_page, rejected.rejection_reason)
+        self.assertNotContains(rejected_page, "Reviewed by")
 
     def test_volunteer_upload_has_editor_progress_and_capacity_guidance(self):
         self.login(self.volunteer)

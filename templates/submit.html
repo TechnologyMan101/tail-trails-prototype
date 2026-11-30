@@ -15,7 +15,7 @@
     <h2>Submit an update</h2>
     {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}{% if field.name != 'photos' %}
-      <div class="field-row compact-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <div class="field-row compact-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.name == 'temperament' or field.name == 'good_with' %}<small>Select multiple known values, or Unknown alone.</small>{% endif %}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
     {% endif %}{% endfor %}
     <section class="candidate-upload">
       <h3>Candidate photos</h3>

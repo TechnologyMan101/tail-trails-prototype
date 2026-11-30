@@ -1,6 +1,37 @@
 const $ = (selector, context = document) => context.querySelector(selector);
 const $$ = (selector, context = document) => [...context.querySelectorAll(selector)];
 
+// Delegate to the live document so validation responses keep common controls.
+document.addEventListener('pointerdown', (event) => {
+  $$('.user-menu[open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') $$('.user-menu[open]').forEach((menu) => { menu.open = false; $('summary', menu)?.focus(); });
+});
+document.addEventListener('change', (event) => {
+  const group = event.target.closest('[data-exclusive-unknown]');
+  if (!group || event.target.type !== 'checkbox' || !event.target.checked) return;
+  $$('input[type=checkbox]', group).forEach((input) => {
+    if (input !== event.target && (event.target.value === 'Unknown' || input.value === 'Unknown')) input.checked = false;
+  });
+});
+const initializePasswordControls = () => $$('input[type=password]').forEach((input) => {
+  if (input.dataset.passwordEnhanced) return;
+  input.dataset.passwordEnhanced = 'true';
+  const wrapper = document.createElement('span'); wrapper.className = 'password-control';
+  input.before(wrapper); wrapper.append(input);
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'password-toggle';
+  const label = input.labels?.[0]?.textContent.replace(/:$/, '') || 'password';
+  button.textContent = 'Show'; button.setAttribute('aria-label', `Show ${label}`); button.setAttribute('aria-pressed', 'false');
+  button.addEventListener('click', () => {
+    const reveal = input.type === 'password'; input.type = reveal ? 'text' : 'password';
+    button.textContent = reveal ? 'Hide' : 'Show'; button.setAttribute('aria-label', `${reveal ? 'Hide' : 'Show'} ${label}`);
+    button.setAttribute('aria-pressed', String(reveal));
+  });
+  wrapper.append(button);
+});
+initializePasswordControls();
+
 const userEditor = $('[data-user-editor]');
 if (userEditor) {
   const role = $('[name="role"]', userEditor);
@@ -145,10 +176,16 @@ const initializePhotoEditor = (photoEditor) => {
     const kennel = animalValue('held_at') === 'Kennel';
     const foster = animalValue('held_at') === 'Foster Home';
     ['kennel_location', 'kennel_id'].forEach((name) => setAnimalField(name, kennel, {required: true}));
-    ['foster_phone', 'foster_address'].forEach((name) => setAnimalField(name, foster, {required: true}));
+    ['foster_phone', 'foster_email'].forEach((name) => setAnimalField(name, foster, {required: true}));
     setAnimalField('foster_caregiver', foster);
     setAnimalField('microchip', Boolean(animalValue('has_microchip')), {grey: true, required: true});
-    ['litter_size', 'litter_dob'].forEach((name) => setAnimalField(name, animalValue('spay_status') === 'Nursing', {required: true}));
+    const nursing = animalValue('spay_status') === 'Nursing';
+    setAnimalField('litter_size', nursing, {required: true});
+    ['litter_dob', 'litter_weaning_date'].forEach((name) => setAnimalField(name, nursing));
+    for (const [name, active] of [['kennel', kennel], ['foster', foster], ['litter', nursing]]) {
+      const section = $(`[data-animal-section="${name}"]`, photoEditor);
+      if (section) section.hidden = !active;
+    }
     setAnimalField('leash_skills', ['Dog', 'Cat'].includes(animalValue('species')));
   };
   ['intake_type', 'held_at', 'has_microchip', 'spay_status', 'species'].forEach((name) => {
@@ -325,7 +362,7 @@ const initializePhotoEditor = (photoEditor) => {
   });
 };
 
-const initializePhotoEditors = () => $$('[data-photo-editor]').forEach(initializePhotoEditor);
+const initializePhotoEditors = () => { initializePasswordControls(); $$('[data-photo-editor]').forEach(initializePhotoEditor); };
 initializePhotoEditors();
 
 const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxWidth = 900, maxHeight = 680}) => {
@@ -557,6 +594,15 @@ if (brandingForm) {
     }
     return startingSession;
   };
+  $('[data-branding-cancel]', brandingForm)?.addEventListener('click', async (event) => {
+    event.target.disabled = true;
+    try {
+      const data = new FormData(); data.append('action', 'discard');
+      const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:{'X-CSRFToken':csrfToken}, body:data});
+      if (!response.ok) throw new Error('Changes could not be canceled. Try again.');
+      window.location.assign(brandingForm.dataset.cancelUrl);
+    } catch (error) { showSaveErrors({__all__:[{message:error.message}]}); event.target.disabled = false; }
+  });
   const discardButton = $('[data-branding-discard]', brandingForm);
   discardButton?.addEventListener('click', async () => {
     discardButton.disabled = true;
@@ -714,7 +760,10 @@ if (brandingForm) {
             imageReady(false);
             status.textContent = 'Move or resize the 3×3 selection. The image remains fixed.';
             if (kind === 'banner') $('[data-live-banner]', brandingForm)?.style.setProperty('background-image', `linear-gradient(#173d32b8,#173d32b8),url("${objectUrl}")`);
-            if (kind === 'logo') $('[data-live-logo]', brandingForm)?.setAttribute('src', objectUrl);
+            if (kind === 'logo') {
+              const logo = $('[data-live-logo]', brandingForm); if (logo) { logo.src = objectUrl; logo.hidden = false; }
+              const fallback = $('[data-live-logo-fallback]', brandingForm); if (fallback) fallback.hidden = true;
+            }
             if (kind === 'favicon') $('[data-live-favicon]', brandingForm)?.setAttribute('src', objectUrl);
             resolve();
           };

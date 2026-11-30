@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block content %}
+<a class="back-link" href="{% url 'animal_profile' animal.pk %}">← Back to {{ animal.name }}</a>
+<div class="page-head"><div><span class="eyebrow">Staff record</span><h1>Animal history</h1><p>{{ animal.name }} · {{ animal.animal_id }}. Read-only changes recorded for this animal.</p></div></div>
+<div class="stack">{% for entry in page_obj %}<article class="panel"><h2>{{ entry.action }}</h2><p>{{ entry.created_at }} · {{ entry.actor.full_name|default:'Staff account unavailable' }}</p><dl class="history-details">{% for change in entry.details %}<dt>{{ change.field }}</dt><dd>{% if change.before %}<span class="muted-note">Previous: {{ change.before }}</span><br>{% endif %}{{ change.after|default:'Cleared'|linebreaksbr }}</dd>{% endfor %}</dl></article>{% empty %}<div class="empty"><p>No recorded changes yet.</p></div>{% endfor %}</div>
+{% include '_pagination.html' %}
+{% endblock %}
