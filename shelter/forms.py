@@ -433,6 +433,9 @@ class OrganizationForm(forms.ModelForm):
     logo_crop = forms.CharField(required=False, widget=forms.HiddenInput)
     banner_crop = forms.CharField(required=False, widget=forms.HiddenInput)
     favicon_crop = forms.CharField(required=False, widget=forms.HiddenInput)
+    logo_pending_token = forms.UUIDField(required=False, widget=forms.HiddenInput)
+    banner_pending_token = forms.UUIDField(required=False, widget=forms.HiddenInput)
+    favicon_pending_token = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -470,6 +473,14 @@ class OrganizationForm(forms.ModelForm):
             for key in ("x", "y", "width", "height"):
                 if key in crop and not 0 <= float(crop[key]) <= 1:
                     raise ValueError
+            if crop and (
+                set(crop) != {"x", "y", "width", "height"}
+                or float(crop["width"]) <= 0
+                or float(crop["height"]) <= 0
+                or float(crop["x"]) + float(crop["width"]) > 1.000001
+                or float(crop["y"]) + float(crop["height"]) > 1.000001
+            ):
+                raise ValueError
             return crop
         except (TypeError, ValueError, json.JSONDecodeError):
             raise forms.ValidationError("Choose a valid crop area.")
@@ -486,10 +497,17 @@ class OrganizationForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         for kind in ("logo", "banner", "favicon"):
-            if data.get(f"{kind}_upload") and data.get(f"{kind}_remove"):
+            if (
+                data.get(f"{kind}_upload") or data.get(f"{kind}_pending_token")
+            ) and data.get(f"{kind}_remove"):
                 self.add_error(
                     f"{kind}_upload",
                     "Choose a replacement or remove the existing image, not both.",
+                )
+            if data.get(f"{kind}_upload") and data.get(f"{kind}_pending_token"):
+                self.add_error(
+                    f"{kind}_upload",
+                    "Send the uploaded image reference without uploading the file again.",
                 )
         for key in ("primary_color", "secondary_color"):
             if not re.fullmatch(r"#[0-9A-Fa-f]{6}", data.get(key, "")):
@@ -546,7 +564,11 @@ class UserManageForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if data.get("password") != data.get("confirm_password"):
+        if (
+            "password" in data
+            and "confirm_password" in data
+            and data["password"] != data["confirm_password"]
+        ):
             self.add_error("confirm_password", "Passwords do not match.")
         return data
 
@@ -588,7 +610,11 @@ class AccountForm(forms.ModelForm):
         ):
             if not self.instance.check_password(data.get("current_password", "")):
                 self.add_error("current_password", "Current password is incorrect.")
-            if data.get("new_password") != data.get("confirm_password"):
+            if (
+                "new_password" in data
+                and "confirm_password" in data
+                and data["new_password"] != data["confirm_password"]
+            ):
                 self.add_error("confirm_password", "Passwords do not match.")
             if data.get("new_password"):
                 validate_password(data["new_password"], self.instance)

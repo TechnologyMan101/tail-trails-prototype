@@ -18,6 +18,7 @@ from shelter.diagnostics import format_bytes
 from shelter.forms import AnimalForm
 from shelter.images import store_cropped_photo
 from shelter.models import (
+    BrandingUploadSession,
     Animal,
     AnimalPhoto,
     Organization,
@@ -758,7 +759,8 @@ class TailTrailsTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"redirect_url": reverse("organization")})
-        self.assertNotIn("branding_image_deadline", self.client.session)
+        self.assertNotIn("branding_upload_session", self.client.session)
+        self.assertFalse(BrandingUploadSession.objects.exists())
         page = self.client.get(response.json()["redirect_url"])
         self.assertContains(page, "Organization settings saved.")
         self.assertContains(page, "Saved branding")
@@ -789,7 +791,10 @@ class TailTrailsTests(TestCase):
     def test_branding_ajax_expired_image_session_rejects_save(self):
         self.login(self.admin)
         session = self.client.session
-        session["branding_image_deadline"] = timezone.now().timestamp() - 1
+        draft = BrandingUploadSession.objects.create(
+            user=self.admin, expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        session["branding_upload_session"] = str(draft.pk)
         session.save()
         original_name = Organization.current().name
         response = self.client.post(
@@ -819,8 +824,9 @@ class TailTrailsTests(TestCase):
             },
         )
         self.assertEqual(response.status_code, 200)
+        response = self.client.get(response.json()["preview_url"])
         self.assertEqual(response["Content-Type"], "image/jpeg")
-        with Image.open(io.BytesIO(response.content)) as preview:
+        with Image.open(io.BytesIO(b"".join(response.streaming_content))) as preview:
             self.assertEqual(preview.format, "JPEG")
         self.client.force_login(self.employee)
         self.assertEqual(

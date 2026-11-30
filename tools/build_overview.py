@@ -374,6 +374,7 @@ code("""tail-trails/
 │   ├── photo_batches.py     Pending uploads, deadlines and finalization
 │   ├── images.py            Animal originals and web-JPG generation
 │   ├── branding_images.py   Branding previews, crops and variants
+│   ├── branding_uploads.py  Private single-upload staging and cleanup
 │   ├── diagnostics.py       Read-only system snapshots
 │   ├── migrations/          Initial Django database schema
 │   └── management/commands/ Demo seed and pending cleanup
@@ -417,7 +418,7 @@ para(
 )
 head("Primary entities")
 para(
-    "User, Organization and Animal supply identity, branding and records. AnimalPhoto stores the ordered official gallery. Submission and SubmissionPhoto store volunteer proposals. PhotoUploadBatch and PendingPhoto support temporary cropping. Installation records mode, setup progress and the first administrator. AnimalChange records staff-only per-animal history. VolunteerHour stores activities; User.manual_adjustment supplies the total offset."
+    "User, Organization and Animal supply identity, branding and records. AnimalPhoto stores the ordered official gallery. Submission and SubmissionPhoto store volunteer proposals. PhotoUploadBatch and PendingPhoto support animal cropping; BrandingUploadSession and PendingBrandingUpload retain private branding drafts until save, discard or expiry. Installation records mode, setup progress and the first administrator. AnimalChange records staff-only per-animal history. VolunteerHour stores activities; User.manual_adjustment supplies the total offset."
 )
 
 # 4
@@ -534,7 +535,7 @@ table(
     [0.85, 2.65, 3.6],
 )
 para(
-    "Branding uses the same fixed-image 3 x 3 selector without stretching non-square sources. Preview uploads report progress per image. Final save progress appears beside Save settings and scrolls into view. Image selection and deliberate crop changes start the configured timer. Page layout, resizing and name/color-only changes do not. The notice separates the countdown and a distinct discard button. The preview includes sample navigation/cards and a general Cancel action. Static SVG logos are rasterized without external resources (512 KiB limit). Preview responses create no pending stored files. Discard releases browser selections. Successful saves navigate to freshly initialized settings; failed saves retain browser selections and crops for retry. Favicon fallback is dedicated icon, then logo, then a color-matched heart.",
+    "Branding uses the same fixed-image 3 x 3 selector without stretching non-square sources. Each selected image uploads once with progress into a private temporary session. Save sends its reference and crop coordinates, with processing status beside Save settings. Image selection, removal and deliberate crop changes start the configured timer. Page layout, resizing and name/color-only changes do not. The notice separates the countdown and a distinct discard button. The preview includes sample navigation/cards and a general Cancel action. Static SVG logos are rasterized without external resources (512 KiB limit). References are restricted by administrator, asset type and expiry. Discard and successful saves remove temporary files. Abandoned sessions use the animal-upload expiry and cleanup schedule. Atomic saves apply all settings and crops; validation failures retain drafts for retry. Successful saves open freshly initialized settings. Favicon fallback is dedicated icon, then logo, then a color-matched heart.",
     "small",
 )
 
@@ -591,7 +592,7 @@ table(
         ],
         [
             "cleanup",
-            "Expired pending-photo cleanup loop",
+            "Expired animal/branding draft cleanup loop",
             "Same ./uploads folder and database; no published port",
         ],
         [
@@ -627,10 +628,10 @@ table(
             "MAX_PHOTO_SIZE_MB / MAX_REQUEST_SIZE_MB",
             "Per-file and complete request limits",
         ],
-        ["PHOTO_BATCH_TTL_MINUTES", "Pending crop lifetime (30 minutes by default)"],
+        ["PHOTO_BATCH_TTL_MINUTES", "Animal/branding crop lifetime (30 minutes by default)"],
         [
             "PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES",
-            "Expired-file cleanup interval (60 minutes by default)",
+            "Animal/branding cleanup interval (60 minutes by default)",
         ],
         [
             "BRANDING_LOGO_SIZE / BRANDING_BANNER_WIDTH / HEIGHT",
@@ -666,7 +667,7 @@ bullets(
 )
 head("Choose the instance type")
 para(
-    "Open the instance in a browser and enter its setup access code. Application pages remain gated until initialization is complete. Retrieve the code using:"
+    "Open the instance in a browser and enter its setup access code. Application pages remain gated until initialization is complete. Setup has no linked title, sidebar or login shortcut. Only Log out appears in the organization-step menu; signed-out administrators can log in to resume. Retrieve the code using:"
 )
 code("docker compose logs app")
 bullets(

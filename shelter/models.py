@@ -21,6 +21,11 @@ def pending_photo_path(instance, filename):
     return f"private-originals/pending/{instance.batch_id}/{uuid.uuid4().hex}.{suffix}"
 
 
+def pending_branding_path(instance, filename):
+    suffix = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+    return f"private-originals/branding/pending/{instance.session_id}/{uuid.uuid4().hex}.{suffix}"
+
+
 class User(AbstractUser):
     class Role(models.TextChoices):
         ADMIN = "Administrator"
@@ -113,6 +118,28 @@ class Installation(models.Model):
     @classmethod
     def current(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class BrandingUploadSession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="branding_upload_sessions"
+    )
+    expires_at = models.DateTimeField(default=default_photo_batch_expiry, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PendingBrandingUpload(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    session = models.ForeignKey(
+        BrandingUploadSession, on_delete=models.CASCADE, related_name="uploads"
+    )
+    kind = models.CharField(
+        max_length=10, choices=[(s, s) for s in ("logo", "banner", "favicon")]
+    )
+    original = models.FileField(upload_to=pending_branding_path)
+    preview = models.FileField(upload_to=pending_branding_path)
+    original_filename = models.CharField(max_length=255)
 
 
 class Animal(models.Model):

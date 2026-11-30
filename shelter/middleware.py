@@ -9,16 +9,15 @@ class SetupRequiredMiddleware:
 
     def __call__(self, request):
         request.installation = Installation.current()
-        if (
-            not request.installation.is_complete
-            and request.path_info
-            not in {
-                reverse("setup"),
-                reverse("login"),
-                reverse("logout"),
-                reverse("healthz"),
-            }
-            and not request.path_info.startswith("/static/")
-        ):
-            return redirect("setup")
+        if not request.installation.is_complete:
+            allowed = {reverse("setup"), reverse("logout"), reverse("healthz")}
+            if (
+                request.installation.first_admin_id
+                and not request.user.is_authenticated
+            ):
+                allowed.add(reverse("login"))
+            if request.path_info not in allowed and not request.path_info.startswith(
+                "/static/"
+            ):
+                return redirect("setup")
         return self.get_response(request)

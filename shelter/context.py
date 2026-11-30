@@ -11,6 +11,7 @@ def organization(request):
             "org": org,
             "app_version": settings.APP_VERSION,
             "is_demo": bool(installation and installation.mode == "demo"),
+            "setup_in_progress": bool(installation and not installation.is_complete),
             **(favicon_urls(org) if org else {}),
         }
     except Exception:

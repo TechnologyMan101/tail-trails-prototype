@@ -22,22 +22,22 @@
 <body data-build="{{ app_version }}">
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="{% url 'home' %}">
+      {% if setup_in_progress %}<div class="brand">{% else %}<a class="brand" href="{% url 'home' %}">{% endif %}
         {% if org.logo %}<img src="{{ org.logo.url }}" alt="">{% else %}<span class="brand-mark">♥</span>{% endif %}
         <span>{{ org.name|default:'Tail Trails' }}</span>
-      </a>
+      {% if setup_in_progress %}</div>{% else %}</a>{% endif %}
       <div class="top-actions">
         {% if user.is_authenticated %}
           <span class="role-pill">{{ user.role }}</span>
-          <details class="user-menu"><summary>{{ user.full_name }}</summary><div><a href="{% url 'account' %}">Account settings</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Log out</button></form></div></details>
-        {% else %}
+          <details class="user-menu"><summary>{{ user.full_name }}</summary><div>{% if not setup_in_progress %}<a href="{% url 'account' %}">Account settings</a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Log out</button></form></div></details>
+        {% elif not setup_in_progress %}
           <a class="button ghost compact" href="{% url 'login' %}">Staff / volunteer login</a>
         {% endif %}
       </div>
     </div>
   </header>
-  <div class="app-shell {% if not user.is_authenticated %}public-shell{% endif %}">
-    {% if user.is_authenticated %}
+  <div class="app-shell {% if not user.is_authenticated or setup_in_progress %}public-shell{% endif %}">
+    {% if user.is_authenticated and not setup_in_progress %}
       <aside class="sidebar">
         <a class="nav-link {% if request.resolver_match.url_name == 'animals' or request.resolver_match.url_name == 'animal_profile' %}active{% endif %}" href="{% url 'animals' %}">⌕ Animal search</a>
         {% if user.role == 'Volunteer' %}<a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ My contributions</a>{% endif %}

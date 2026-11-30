@@ -637,29 +637,27 @@ if (brandingForm) {
       showSaveErrors({__all__:[{message}]});
       return;
     }
-    // Capture enabled fields/files before temporarily disabling the controls.
+    // Capture enabled metadata, then omit files already held privately by the server.
     const data = new FormData(brandingForm);
+    const pendingKinds = ['logo', 'banner', 'favicon'].filter((kind) => $(`[name="${kind}_pending_token"]`, brandingForm)?.value);
+    pendingKinds.forEach((kind) => data.delete(`${kind}_upload`));
+    const hasFiles = ['logo', 'banner', 'favicon'].some((kind) => $(`[name="${kind}_upload"]`, brandingForm)?.files.length && !pendingKinds.includes(kind));
+    if (hasFiles) {
+      showSaveErrors({__all__:[{message:'Select the image again and wait for its crop preview before saving.'}]});
+      return;
+    }
     const controls = $$('input,select,textarea,button', brandingForm).map((control) => [control, control.disabled]);
     const restore = () => { saving = false; controls.forEach(([control, disabled]) => { control.disabled = disabled; }); };
     saving = true; controls.forEach(([control]) => { control.disabled = true; });
     errorBox.hidden = true;
-    const hasFiles = $$('input[type=file]', brandingForm).some((input) => input.files.length);
-    saveStatus.hidden = false; saveProgress.hidden = !hasFiles;
-    $('label', saveStatus).hidden = !hasFiles;
+    saveStatus.hidden = false; saveProgress.hidden = true;
+    $('label', saveStatus).hidden = true;
     saveProgress.value = 0;
-    saveMessage.textContent = hasFiles ? 'Uploading image changes…' : 'Saving settings…';
+    saveMessage.textContent = pendingKinds.length || imageSession ? 'Applying image crops and saving settings…' : 'Saving settings…';
     saveStatus.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     const request = new XMLHttpRequest(); request.open('POST', brandingForm.action || location.href);
     request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     request.setRequestHeader('Accept', 'application/json');
-    request.upload.onprogress = (progress) => {
-      if (!hasFiles) return;
-      if (progress.lengthComputable) {
-        const percent = Math.round(progress.loaded / progress.total * 100);
-        saveProgress.value = percent; saveMessage.textContent = `Uploading image changes: ${percent}%`;
-      } else saveMessage.textContent = 'Uploading image changes…';
-    };
-    request.upload.onload = () => { saveMessage.textContent = hasFiles ? 'Uploads complete. Processing images and saving settings…' : 'Saving settings…'; };
     request.onload = () => {
       try {
         const result = JSON.parse(request.responseText);
@@ -711,7 +709,10 @@ if (brandingForm) {
     const status = $('[data-crop-status]', cropper);
     const fileInput = $(`[name="${kind}_upload"]`, cropper);
     const cropInput = $(`[name="${kind}_crop"]`, cropper);
-    let objectUrl = null;
+    const pendingInput = $(`[name="${kind}_pending_token"]`, cropper);
+    let previewVersion = 0;
+    let previewRequest = null;
+    let cancelPreviewLoad = null;
     const controller = createSelectionCropper({
       stage,
       image,
@@ -729,51 +730,68 @@ if (brandingForm) {
       if (image.complete && image.naturalWidth) imageReady(true);
       else image.addEventListener('load', () => imageReady(true), {once: true});
     } else selection.hidden = true;
+    $(`[name="${kind}_remove"]`, cropper)?.addEventListener('change', () => { startImageSession().catch((error) => { status.textContent = error.message; }); });
     cropInput.addEventListener('cropchange', () => { startImageSession().catch((error) => { status.textContent = error.message; }); });
 
     fileInput?.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
       if (!file) { failedPreviews.delete(kind); return; }
+      const version = ++previewVersion;
+      previewRequest?.abort();
+      cancelPreviewLoad?.();
+      pendingInput.value = '';
       status.textContent = 'Preparing crop preview…';
       previewCount += 1;
       const formData = new FormData();
       formData.append('image', file);
       try {
         await startImageSession();
-        const blob = await new Promise((resolve, reject) => {
-          const request = new XMLHttpRequest();
+        if (version !== previewVersion) return;
+        const result = await new Promise((resolve, reject) => {
+          const request = new XMLHttpRequest(); previewRequest = request;
           request.open('POST', previewTemplate.replace('ASSET_KIND', kind));
           request.setRequestHeader('X-CSRFToken', csrfToken);
-          request.responseType = 'blob';
           request.upload.addEventListener('progress', (event) => {
+            if (version !== previewVersion) return;
             status.textContent = event.lengthComputable ? `Uploading image: ${Math.round(event.loaded / event.total * 100)}%` : 'Uploading image…';
           });
-          request.upload.addEventListener('load', () => { status.textContent = 'Upload complete. Preparing preview…'; });
-          request.onload = () => request.status >= 200 && request.status < 300 ? resolve(request.response) : reject(new Error('The image preview could not be generated. Check the format and size.'));
+          request.upload.addEventListener('load', () => { if (version === previewVersion) status.textContent = 'Upload complete. Preparing preview…'; });
+          request.onload = () => {
+            try {
+              const data = JSON.parse(request.responseText);
+              if (request.status < 200 || request.status >= 300 || !data.pending_token || !data.preview_url) throw new Error(data.error || 'The image preview could not be generated.');
+              resolve(data);
+            } catch (error) { reject(error); }
+          };
           request.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'));
+          request.onabort = () => reject(new Error('Image selection changed.'));
           request.send(formData);
         });
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-        objectUrl = URL.createObjectURL(blob);
+        if (version !== previewVersion) return;
+        previewRequest = null;
         await new Promise((resolve, reject) => {
+          const finish = () => { image.onload = null; image.onerror = null; cancelPreviewLoad = null; };
+          cancelPreviewLoad = () => { finish(); resolve(); };
           image.onload = () => {
+            finish();
+            if (version !== previewVersion) { resolve(); return; }
             imageReady(false);
-            status.textContent = 'Move or resize the 3×3 selection. The image remains fixed.';
-            if (kind === 'banner') $('[data-live-banner]', brandingForm)?.style.setProperty('background-image', `linear-gradient(#173d32b8,#173d32b8),url("${objectUrl}")`);
+            pendingInput.value = result.pending_token;
+            status.textContent = `Uploaded ${file.name}. Move or resize the 3×3 selection; saving will not upload this file again.`;
+            if (kind === 'banner') $('[data-live-banner]', brandingForm)?.style.setProperty('background-image', `linear-gradient(#173d32b8,#173d32b8),url("${result.preview_url}")`);
             if (kind === 'logo') {
-              const logo = $('[data-live-logo]', brandingForm); if (logo) { logo.src = objectUrl; logo.hidden = false; }
+              const logo = $('[data-live-logo]', brandingForm); if (logo) { logo.src = result.preview_url; logo.hidden = false; }
               const fallback = $('[data-live-logo-fallback]', brandingForm); if (fallback) fallback.hidden = true;
             }
-            if (kind === 'favicon') $('[data-live-favicon]', brandingForm)?.setAttribute('src', objectUrl);
+            if (kind === 'favicon') $('[data-live-favicon]', brandingForm)?.setAttribute('src', result.preview_url);
             resolve();
           };
-          image.onerror = () => reject(new Error('The image preview could not be loaded. Select the image again.'));
-          image.src = objectUrl;
+          image.onerror = () => { finish(); reject(new Error('The uploaded preview could not be loaded. Select the image again.')); };
+          image.src = result.preview_url;
         });
-        failedPreviews.delete(kind);
+        if (version === previewVersion) failedPreviews.delete(kind);
       } catch (error) {
-        status.textContent = error.message;
-        failedPreviews.add(kind);
+        if (version === previewVersion) { status.textContent = error.message; failedPreviews.add(kind); }
       } finally { previewCount -= 1; }
     });
   });

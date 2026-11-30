@@ -5,6 +5,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
+from django.db import transaction
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .images import validate_source_image
@@ -191,13 +192,13 @@ def process_branding_asset(organization, kind, upload=None, crop=None):
     current_original_name = getattr(organization, f"{kind}_original").name
     storage = getattr(organization, kind).storage
     if old_web_name and old_web_name not in {current_web_name, current_original_name}:
-        storage.delete(old_web_name)
+        transaction.on_commit(lambda: storage.delete(old_web_name))
     if (
         upload
         and old_original_name
         and old_original_name not in {current_original_name, current_web_name}
     ):
-        original_field.storage.delete(old_original_name)
+        transaction.on_commit(lambda: original_field.storage.delete(old_original_name))
     return True
 
 
@@ -222,5 +223,7 @@ def delete_branding_asset(organization, kind):
     deleted = set()
     for name, storage in files:
         if name not in deleted:
-            storage.delete(name)
+            transaction.on_commit(
+                lambda name=name, storage=storage: storage.delete(name)
+            )
             deleted.add(name)

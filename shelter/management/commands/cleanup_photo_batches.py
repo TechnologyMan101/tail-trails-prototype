@@ -1,13 +1,15 @@
 from django.core.management.base import BaseCommand
 
 from shelter.photo_batches import cleanup_expired_batches
+from shelter.branding_uploads import cleanup_expired_branding_sessions
 
 
 class Command(BaseCommand):
-    help = "Delete expired, unfinished animal-photo upload batches and their private files."
+    help = "Delete expired animal-photo and branding upload sessions and their private files."
 
     def handle(self, *args, **options):
         removed = cleanup_expired_batches()
+        branding_removed = cleanup_expired_branding_sessions()
         self.stdout.write(
-            f"Photo batch cleanup complete ({removed} expired batch(es) removed)"
+            f"Photo batch cleanup complete ({removed} expired batch(es), {branding_removed} branding session(s) removed)"
         )

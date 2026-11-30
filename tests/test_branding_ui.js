@@ -33,27 +33,33 @@ function setup({cached = true, hasImage = true} = {}) {
   const stage = new Element(); stage.parentElement = {clientWidth: 600};
   const image = new Element();
   Object.assign(image, {src: hasImage ? '/branding-preview/logo' : '', complete: cached, naturalWidth: cached && hasImage ? 1000 : 0, naturalHeight: cached && hasImage ? 500 : 0});
-  const selection = new Element(), cropInput = new Element(), fileInput = new Element();
+  const selection = new Element(), cropInput = new Element(), fileInput = new Element(), pendingInput = new Element();
+  csrf.name = "csrfmiddlewaretoken"; fileInput.name = "logo_upload"; cropInput.name = "logo_crop"; pendingInput.name = "logo_pending_token";
+  for (const control of [fileInput, cropInput, pendingInput]) form.nodes[`[name="${control.name}"]`] = control;
   for (const [selector, node] of Object.entries({
     '[data-crop-stage]': stage, '[data-crop-image]': image, '[data-crop-selection]': selection,
     '[data-crop-placeholder]': new Element(), '[data-crop-status]': new Element(),
-    '[name="logo_upload"]': fileInput, '[name="logo_crop"]': cropInput,
+    '[name="logo_upload"]': fileInput, '[name="logo_crop"]': cropInput, '[name="logo_pending_token"]': pendingInput,
   })) cropper.nodes[selector] = node;
   form.lists['[data-branding-cropper]'] = [cropper];
-  form.lists['input,select,textarea,button'] = [csrf, fileInput, cropInput, nodes['branding-discard']];
+  form.lists['input,select,textarea,button'] = [csrf, fileInput, cropInput, pendingInput, nodes['branding-discard']];
   form.lists['input[type=file]'] = [fileInput];
   const requests = [], fetches = [], captures = [], navigations = [];
   const window = new EventTarget();
   Object.assign(window, {innerHeight: 900, location: {href: '/organization', assign: (url) => navigations.push(url), reload: () => navigations.push('reload')}});
   class FormData {
-    constructor(target) { if (target) captures.push(target.querySelectorAll('input,select,textarea,button').map((control) => control.disabled)); }
-    append() {}
+    constructor(target) { this.values = new Map(); if (target) { captures.push(target.querySelectorAll('input,select,textarea,button').map((control) => control.disabled)); for (const control of target.querySelectorAll('input,select,textarea,button')) if (control.name && !control.disabled) this.values.set(control.name, control.files?.[0] || control.value); } }
+    append(name, value) { this.values.set(name, value); }
+    delete(name) { this.values.delete(name); }
+    get(name) { return this.values.get(name); }
+    has(name) { return this.values.has(name); }
   }
   class XMLHttpRequest {
     constructor() { this.upload = new EventTarget(); this.headers = {}; requests.push(this); }
     open(method, url) { Object.assign(this, {method, url}); }
     setRequestHeader(name, value) { this.headers[name] = value; }
     send(data) { this.data = data; }
+    abort() { this.aborted = true; this.onabort?.(); }
     complete(status, result) { this.status = status; this.responseText = JSON.stringify(result); this.onload(); }
   }
   const document = {createElement: () => new Element(), open: () => { throw new Error('Must navigate, never rewrite the document'); }};
@@ -65,7 +71,7 @@ function setup({cached = true, hasImage = true} = {}) {
     fetch: async (...args) => { fetches.push(args); return {ok: true, json: async () => ({remaining_seconds: 1800})}; },
     URL: {createObjectURL: () => 'blob:preview', revokeObjectURL() {}},
   });
-  return {form, nodes, image, selection, cropInput, fileInput, window, requests, fetches, captures, navigations};
+  return {form, nodes, image, selection, cropInput, fileInput, pendingInput, window, requests, fetches, captures, navigations};
 }
 
 (async () => {
@@ -95,8 +101,8 @@ function setup({cached = true, hasImage = true} = {}) {
   assert.equal(preview.requests.length, 1);
   preview.form.dispatchEvent(event('submit'));
   assert.equal(preview.requests.length, 1, 'Do not save while preview upload is running');
-  Object.assign(preview.requests[0], {status: 200, response: {}});
-  preview.requests[0].onload();
+  preview.requests[0].upload.dispatchEvent(event('progress', {lengthComputable: true, loaded: 50, total: 100}));
+  preview.requests[0].complete(200, {pending_token: 'token-logo', preview_url: '/preview/logo?pending=token-logo'});
   await settle();
   preview.form.dispatchEvent(event('submit'));
   assert.equal(preview.requests.length, 1, 'Wait for preview image decoding and crop layout too');
@@ -104,22 +110,25 @@ function setup({cached = true, hasImage = true} = {}) {
   await settle();
   preview.form.dispatchEvent(event('submit'));
   assert.equal(preview.requests.length, 2);
+  assert.equal(preview.requests[1].data.has('logo_upload'), false, 'Save must not upload the image a second time');
+  assert.equal(preview.requests[1].data.get('logo_pending_token'), 'token-logo');
   preview.requests[1].complete(200, {redirect_url: '/organization'});
   assert.deepEqual(preview.navigations, ['/organization']);
 
-  const save = setup(); save.fileInput.files = [{name: 'logo.png'}];
+  const save = setup(); save.fileInput.files = [{name: 'logo.png'}]; save.pendingInput.value = 'staged-logo';
   save.form.dispatchEvent(event('submit'));
   assert.equal(save.nodes['branding-save-status'].scrolledIntoView.block, 'nearest');
-  assert.deepEqual(save.captures[0], [false, false, false, false], 'Capture files before disabling fields');
+  assert.deepEqual(save.captures[0], [false, false, false, false, false], 'Capture files before disabling fields');
   assert.equal(save.fileInput.disabled, true);
   save.form.dispatchEvent(event('submit'));
   assert.equal(save.requests.length, 1, 'Prevent duplicate saves');
-  save.requests[0].upload.onprogress({lengthComputable: true, loaded: 50, total: 100});
-  assert.equal(save.nodes['branding-save-progress'].value, 50);
+  assert.equal(save.requests[0].data.has('logo_upload'), false);
+  assert.equal(save.nodes['branding-save-progress'].hidden, true, 'Final crop save has no second upload progress');
+  assert.match(save.nodes['branding-save-message'].textContent, /Applying image crops/);
   save.requests[0].complete(200, {redirect_url: '/organization'});
   assert.deepEqual(save.navigations, ['/organization']);
 
-  const retry = setup(); retry.fileInput.files = [{name: 'keep.png'}];
+  const retry = setup(); retry.fileInput.files = [{name: 'keep.png'}]; retry.pendingInput.value = 'retained-logo';
   const crop = retry.cropInput.value;
   retry.form.dispatchEvent(event('submit'));
   retry.requests[0].complete(400, {errors: {name: [{message: 'Required.'}]}, field_labels: {name: 'Organization name'}});
@@ -133,6 +142,25 @@ function setup({cached = true, hasImage = true} = {}) {
   retry.form.dispatchEvent(event('submit'));
   retry.requests[2].complete(200, {redirect_url: '/organization'});
   assert.deepEqual(retry.navigations, ['/organization']);
+  const changed = setup();
+  changed.fileInput.files = [{name: 'first.png'}]; changed.fileInput.dispatchEvent(event('change')); await settle();
+  changed.fileInput.files = [{name: 'second.png'}]; changed.fileInput.dispatchEvent(event('change')); await settle();
+  assert.equal(changed.requests[0].aborted, true);
+  changed.requests[1].complete(200, {pending_token: 'second', preview_url: '/preview/second'}); await settle();
+  // Change again while the preceding preview is decoding.
+  changed.fileInput.files = [{name: 'third.png'}]; changed.fileInput.dispatchEvent(event('change')); await settle();
+  changed.requests[2].complete(200, {pending_token: 'third', preview_url: '/preview/third'}); await settle();
+  changed.image.onload(); await settle();
+  assert.equal(changed.pendingInput.value, 'third');
+  changed.form.dispatchEvent(event('submit'));
+  assert.equal(changed.requests.length, 4, 'Superseded preview decoding must not leave save blocked');
+  assert.equal(changed.requests[3].data.get('logo_pending_token'), 'third');
+  assert.equal(changed.requests[3].data.has('logo_upload'), false);
+
+  const unstaged = setup(); unstaged.fileInput.files = [{name: 'not-uploaded.png'}];
+  unstaged.form.dispatchEvent(event('submit'));
+  assert.equal(unstaged.requests.length, 0, 'Never accidentally send an unstaged image in the save request');
+
   const canceled = setup();
   canceled.nodes['branding-cancel'].dispatchEvent(event('click'));
   await settle();

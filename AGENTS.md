@@ -14,6 +14,7 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Keep Docker Compose folder bind mounts beside the Compose file. Do not add named volumes. Publish the application port only on IPv4/IPv6 loopback using TAILTRAILS_PORT from .env; leave HTTPS/HSTS to the reverse proxy.
 - For schema changes, regenerate shelter/migrations/0001_initial.py and retain the permanent deceased-status database triggers. Do not add incremental migrations, data conversion, prior-version detection or compatibility branches. Test against an empty database.
 - Use locked, hashed dependencies from requirements.lock. When adding dependencies, update requirements.in and regenerate the lock, preserving unrelated pins unless explicitly updating them. SVG logo rendering requires Cairo, which Docker installs.
+- Branding images upload once into private BrandingUploadSession/PendingBrandingUpload records. Final saves send tokens/crops, not the files again. Validate owner, asset kind and expiry; keep drafts on validation failure, and clean pending files on success, discard or expiry using the shared cleanup schedule. Apply settings/crops atomically and defer replaced-file deletion until commit.
 - Keep uploaded originals private. Rasterize supported static SVG logos; never serve uploaded SVG markup directly or permit external resource fetching.
 
 ## First-run setup
@@ -21,6 +22,7 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Startup runs initialize_instance, not seed_demo. Installation is a singleton database row; the setup middleware gates the application until setup completes.
 - The setup access code is derived from the deployment secret and a per-installation nonce. Never place a real setup code in source, documentation, URLs, fixtures or released artifacts.
 - Demo mode explicitly creates the sample records. Production creates one Administrator, then requires the organization name, leaving all animal/contribution/activity tables empty. Demo credentials must be hidden in production.
+- Setup uses an inert site title and no sidebar/login shortcut. The organization-name step exposes only Log out; allow unauthenticated login there solely for resuming as the first administrator.
 - Serialize setup transitions using a transaction and a row lock. Keep initial setup closed after completion, retain partial progress on restart, and require the first administrator to authenticate for the organization step after account creation. Never reopen or reseed through ordinary restarts.
 
 ## Verification

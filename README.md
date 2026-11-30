@@ -35,7 +35,7 @@ On Linux, set `TAILTRAILS_UID` and `TAILTRAILS_GID` to match the local folder ow
 
 ## First-run setup
 
-Open the instance in your browser. Until setup is complete, application pages lead to `/setup`. Retrieve the setup access code from the app startup logs:
+Open the instance in your browser. Until setup is complete, application pages lead to `/setup`. Setup has no clickable site title, login shortcut or application sidebar. During the organization-name step, the authenticated menu offers only Log out. If signed out after creating the first administrator, the login page remains available to resume setup. Retrieve the setup access code from the app startup logs:
 
 ```bash
 docker compose logs app
@@ -139,7 +139,11 @@ Branding uses synchronized color pickers/hex values and the shared fixed-image c
 
 Static SVG logos are accepted up to 512 KiB and rasterized before cropping. SVG support is limited to self-contained shapes, gradients and text: scripts, animation, embedded images, use references and external resources are rejected. Docker includes Cairo; native local application tests also require Cairo installed on the host. The live preview includes sample navigation and animal cards. Cancel changes abandons the unsaved form and returns to animal search.
 
-Preview uploads show progress per image. Final upload/save progress appears immediately above Save settings and scrolls into view when saving. Selecting an image or moving/resizing its crop starts the configured crop-session timer; opening the page, resizing the window and name/color-only edits do not. The unsaved-image notice separates the countdown from its explanatory text and provides a distinct discard button. Preview responses create no stored pending assets. Discard drops browser selections; saved settings change only after Save succeeds. A successful save navigates to freshly initialized settings with the saved crops. Validation or connection errors preserve browser selections and crops for retry. Originals are retained privately when saved. Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage banner has a dark overlay for text readability.
+Each selected branding image uploads once, with progress, into a private temporary session. The server generates its crop preview without changing the source aspect ratio. Save sends the upload references and crop coordinates, not the image files again. The bottom save status scrolls into view and reports image processing/settings save rather than showing a second upload. A non-JavaScript form can submit its files directly in one request.
+
+Selecting an image, removing a saved image or moving/resizing a crop starts the shared `PHOTO_BATCH_TTL_MINUTES` timer (30 minutes by default). Opening the page, resizing the window and name/color-only edits do not. Pending references are restricted to their administrator, asset type and unexpired session. Invalid forms retain pending files and crops for retry. Saving applies all settings/crops in one transaction, clears temporary uploads and navigates to freshly initialized settings. Originals are retained privately when saved. Cancel changes and Discard image changes remove the session's pending files; abandoned sessions become unusable at expiry and are removed at startup, opportunistically or by the same cleanup service as animal uploads (`PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES`, default 60). Unused selections from the same session are removed with it.
+
+Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage banner has a dark overlay for text readability.
 
 ## Environment and reverse proxy
 

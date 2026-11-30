@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import logging
 import json
+from uuid import UUID
 from decimal import Decimal
 from functools import wraps
 from pathlib import Path
@@ -45,9 +46,12 @@ from .forms import (
 from .branding import favicon_urls
 from .branding_images import (
     branding_preview_bytes,
-    delete_branding_asset,
-    process_branding_asset,
-    validate_branding_upload,
+)
+from .branding_uploads import (
+    start_session,
+    discard_session,
+    stage_upload,
+    save_branding_form,
 )
 from .diagnostics import system_snapshot
 from .models import (
@@ -55,6 +59,7 @@ from .models import (
     AnimalPhoto,
     Organization,
     Installation,
+    PendingBrandingUpload,
     PhotoUploadBatch,
     Submission,
     SubmissionPhoto,
@@ -1018,37 +1023,13 @@ def organization(request):
         return render(request, "organization.html", context)
 
     if request.method == "POST" and form.is_valid():
-        deadline = request.session.get("branding_image_deadline")
-        image_changes = any(
-            form.cleaned_data.get(f"{kind}_upload")
-            or (form.cleaned_data.get(f"{kind}_crop") or {})
-            != (getattr(org, f"{kind}_crop") or {})
-            for kind in ("logo", "banner", "favicon")
-        )
-        if image_changes and deadline and timezone.now().timestamp() >= deadline:
-            form.add_error(
-                None,
-                "The image editing session expired. Reload and select your images again.",
-            )
-            return invalid_response()
-        org = form.save()
         try:
-            for kind in ("logo", "banner", "favicon"):
-                upload = form.cleaned_data.get(f"{kind}_upload")
-                crop = form.cleaned_data.get(f"{kind}_crop") or {}
-                original = getattr(org, f"{kind}_original")
-                if form.cleaned_data.get(f"{kind}_remove"):
-                    delete_branding_asset(org, kind)
-                elif upload or (
-                    original and crop != (getattr(org, f"{kind}_crop") or {})
-                ):
-                    process_branding_asset(org, kind, upload=upload, crop=crop)
+            org = save_branding_form(request, form)
         except ValidationError as exc:
             form.add_error(None, exc)
             return invalid_response()
         favicon_urls(org, force=True)
         messages.success(request, "Organization settings saved.")
-        request.session.pop("branding_image_deadline", None)
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return JsonResponse({"redirect_url": reverse("organization")})
         return redirect("organization")
@@ -1064,29 +1045,51 @@ def branding_preview(request, kind):
         raise Http404
     if request.method == "POST":
         if request.POST.get("action") == "start":
-            deadline = request.session.get("branding_image_deadline")
-            if not deadline or timezone.now().timestamp() >= deadline:
-                deadline = (
-                    timezone.now().timestamp()
-                    + max(1, settings.PHOTO_BATCH_TTL_MINUTES) * 60
-                )
-                request.session["branding_image_deadline"] = deadline
+            session = start_session(request)
             return JsonResponse(
-                {"remaining_seconds": max(0, deadline - timezone.now().timestamp())}
+                {
+                    "remaining_seconds": max(
+                        0, (session.expires_at - timezone.now()).total_seconds()
+                    )
+                }
             )
         if request.POST.get("action") == "discard":
-            request.session.pop("branding_image_deadline", None)
+            discard_session(request)
             return JsonResponse({"discarded": True})
         upload = request.FILES.get("image")
         if not upload:
             return JsonResponse({"error": "Choose an image to preview."}, status=400)
         try:
-            validate_branding_upload(upload, kind)
-            upload.seek(0)
-            raw = upload.read()
+            pending = stage_upload(request, kind, upload)
         except ValidationError as exc:
             return JsonResponse({"error": " ".join(exc.messages)}, status=400)
+        return JsonResponse(
+            {
+                "pending_token": str(pending.pk),
+                "preview_url": reverse("branding_preview", args=[kind])
+                + "?pending="
+                + str(pending.pk),
+            }
+        )
     elif request.method == "GET":
+        if request.GET.get("pending"):
+            try:
+                token = UUID(request.GET["pending"])
+            except (ValueError, TypeError):
+                raise Http404
+            pending = get_object_or_404(
+                PendingBrandingUpload,
+                pk=token,
+                kind=kind,
+                session__user=request.user,
+                session__expires_at__gt=timezone.now(),
+            )
+            try:
+                return FileResponse(
+                    pending.preview.open("rb"), content_type="image/jpeg"
+                )
+            except OSError:
+                raise Http404
         org = Organization.current()
         source = getattr(org, f"{kind}_original") or getattr(org, kind)
         if not source:
