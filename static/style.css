@@ -107,3 +107,9 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 
 /* Keep user filters separate from the list at every viewport width. */
 .user-search{margin-bottom:24px}
+
+/* A single full-width empty state for animal cards, rows and branding samples. */
+.animal-empty-state{grid-column:1/-1;min-width:0;padding:42px 24px;text-align:center;background:#f5f8f6;border:1px dashed #c9d6d0;border-radius:14px;color:var(--ink)}
+.animal-empty-state h2{font-size:24px;line-height:1.3;margin:0 0 10px}.animal-empty-state p{max-width:560px;margin:0 auto;color:var(--muted);overflow-wrap:anywhere}.animal-empty-state .button{margin-top:18px}
+.branding-preview-animals .animal-empty-state{padding:24px 16px;background:#fff;border-radius:8px}.branding-preview-animals .animal-empty-state h2{font-size:18px}.branding-preview-animals .animal-empty-state p{font-size:13px}
+@media(max-width:520px){.animal-empty-state{padding:30px 18px}}

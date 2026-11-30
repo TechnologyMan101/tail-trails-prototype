@@ -462,7 +462,7 @@ table(
 )
 head("Browsing and staff history")
 para(
-    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Employees and Administrators can view a read-only animal timeline. Vaccination notes and deceased confirmation details stay staff-only."
+    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Vaccination notes and deceased confirmation details stay staff-only."
 )
 head("Quantity inputs")
 para(

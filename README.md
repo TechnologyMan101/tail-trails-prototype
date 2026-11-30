@@ -121,7 +121,7 @@ Kennel, Foster Contact and Litter Information each appear in their own titled fi
 
 ## Search, history and account controls
 
-Animal search supports age range in years, size, coat color, spay/neuter status and the existing name/breed/species/sex filters. Signed-in users can filter holding location. Staff can filter status and include archived records. Cards and compact rows share filters, sorting and pagination. Profile Back/Previous/Next actions preserve the same query and result position.
+Animal search supports age range in years, size, coat color, spay/neuter status and the existing name/breed/species/sex filters. Signed-in users can filter holding location. Staff can filter status and include archived records. Cards and compact rows share filters, sorting and pagination. Profile Back/Previous/Next actions preserve the same query and result position. Empty home sections, card/row results and branding previews display a full-width no-animals message. Filtered searches with no matches offer Clear filters while preserving the selected layout. Branding uses real eligible animals or an empty state, with no fictional sample animal.
 
 Employees and Administrators can open View Animal History for a read-only timeline of profile and gallery changes, including approved contributions. Vaccination notes and deceased confirmation details are restricted to staff. Contribution photos and originals remain stored while referenced even after removal from the official gallery; contribution previews are restricted to their submitter and staff unless also present in a publicly visible gallery.
 

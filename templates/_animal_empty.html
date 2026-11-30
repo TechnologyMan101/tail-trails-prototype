@@ -1,0 +1,13 @@
+<div class="animal-empty-state" role="status">
+  {% if empty_context == 'search' and filter_form.has_changed %}
+    <h2>No animals found</h2>
+    <p>{% if filter_form.errors %}Correct the highlighted filters and search again.{% else %}No animals match these filters. Try adjusting or clearing them.{% endif %}</p>
+    <a class="button ghost compact" href="{% url 'animals' %}?view={{ result_view }}">Clear filters</a>
+  {% elif empty_context == 'search' and not public %}
+    <h2>No animals listed</h2>
+    <p>There are no animal profiles to display right now.{% if can_archive %} Archived records are hidden unless you select Include archived records.{% endif %}</p>
+  {% else %}
+    <h2>No animals available</h2>
+    <p>{% if empty_context == 'branding' %}Animals available for adoption will appear here once they are listed.{% else %}There are no animals available for adoption right now. Please check back soon.{% endif %}</p>
+  {% endif %}
+</div>
