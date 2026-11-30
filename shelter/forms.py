@@ -5,6 +5,7 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.files.uploadedfile import UploadedFile
+from django.core.validators import MaxLengthValidator
 from .models import Animal, Organization, Submission, User, VolunteerHour
 from .images import PHOTO_ACCEPT, validate_photo_upload
 from .branding_images import BRANDING_ACCEPT, validate_branding_upload
@@ -497,8 +498,10 @@ class OrganizationForm(forms.ModelForm):
 
 
 class UserManageForm(forms.ModelForm):
-    password = forms.CharField(widget=forms.PasswordInput, required=False)
-    confirm_password = forms.CharField(widget=forms.PasswordInput, required=False)
+    password = forms.CharField(widget=forms.PasswordInput, required=False, strip=False)
+    confirm_password = forms.CharField(
+        widget=forms.PasswordInput, required=False, strip=False
+    )
     total_volunteer_hours = forms.DecimalField(
         label="Total Hours",
         min_value=0,
@@ -549,9 +552,15 @@ class UserManageForm(forms.ModelForm):
 
 
 class AccountForm(forms.ModelForm):
-    current_password = forms.CharField(widget=forms.PasswordInput, required=False)
-    new_password = forms.CharField(widget=forms.PasswordInput, required=False)
-    confirm_password = forms.CharField(widget=forms.PasswordInput, required=False)
+    current_password = forms.CharField(
+        widget=forms.PasswordInput, required=False, strip=False
+    )
+    new_password = forms.CharField(
+        widget=forms.PasswordInput, required=False, strip=False
+    )
+    confirm_password = forms.CharField(
+        widget=forms.PasswordInput, required=False, strip=False
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -586,3 +595,54 @@ class AccountForm(forms.ModelForm):
             else:
                 self.add_error("new_password", "Enter a new password to change it.")
         return data
+
+
+class SetupAccessForm(forms.Form):
+    code = forms.RegexField(
+        r"^[a-fA-F0-9]{64}$",
+        label="Setup access code",
+        min_length=64,
+        max_length=64,
+        widget=forms.PasswordInput(attrs={"autocomplete": "one-time-code"}),
+        help_text="Copy the code from the app startup logs: docker compose logs app.",
+    )
+
+    def clean_code(self):
+        return self.cleaned_data["code"].lower()
+
+
+class SetupModeForm(forms.Form):
+    mode = forms.ChoiceField(
+        choices=[("demo", "Demo instance"), ("production", "New production instance")],
+        widget=forms.RadioSelect,
+    )
+
+
+class FirstAdminForm(UserManageForm):
+    class Meta(UserManageForm.Meta):
+        fields = ("full_name", "email", "phone")
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("instance", User(role=User.Role.ADMIN, is_active=True))
+        super().__init__(*args, **kwargs)
+        self.fields.pop("total_volunteer_hours", None)
+        # Email is also the sign-in username; respect that column's capacity.
+        limit = User._meta.get_field("username").max_length
+        self.fields["email"].validators.append(MaxLengthValidator(limit))
+        self.fields["email"].widget.attrs["maxlength"] = limit
+        for name in ("password", "confirm_password"):
+            self.fields[name].widget.attrs["autocomplete"] = "new-password"
+        self.fields[
+            "password"
+        ].help_text = (
+            "Use at least 8 characters including a letter, a number, and a symbol."
+        )
+
+
+class SetupOrganizationForm(forms.Form):
+    name = forms.CharField(
+        label="Organization name",
+        max_length=160,
+        strip=True,
+        widget=forms.TextInput(attrs={"autofocus": True}),
+    )

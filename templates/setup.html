@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Initial setup · Tail Trails{% endblock %}
+{% block content %}
+<div class="setup-layout">
+  <div class="page-head"><div><span class="eyebrow">Initial setup</span><h1>{% if setup_step == 'access' %}Set up Tail Trails{% elif setup_step == 'mode' %}Choose your instance{% elif setup_step == 'admin' %}Create the first administrator{% else %}Name your organization{% endif %}</h1><p>{% if setup_step == 'access' %}Use the setup access code shown in the app startup logs to begin or resume setup.{% elif setup_step == 'mode' %}Choose sample data for a demonstration or start with a blank instance.{% elif setup_step == 'admin' %}This account will manage your instance and its users.{% else %}An organization name is required. You can configure the logo, banner, icon, and colors later in Organization settings.{% endif %}</p></div></div>
+  {% if setup_step != 'access' %}<nav class="setup-steps" aria-label="Setup progress"><span {% if setup_step == 'mode' %}aria-current="step"{% endif %}>1. Instance type</span><span {% if setup_step == 'admin' %}aria-current="step"{% endif %}>2. Administrator</span><span {% if setup_step == 'organization' %}aria-current="step"{% endif %}>3. Organization</span></nav>{% endif %}
+  <form method="post" class="panel setup-card">{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% if setup_step == 'mode' %}<div class="setup-options">{{ form.mode }}{{ form.mode.errors }}</div><dl class="setup-description"><dt>Demo instance</dt><dd>Creates the existing sample organization, animals, staff/volunteer accounts, submissions, and hours. The two later steps are skipped.</dd><dt>New production instance</dt><dd>Creates your administrator and organization. Starts with no animals, photos, volunteer accounts, submissions, or hours.</dd></dl>{% else %}{{ form.as_p }}{% endif %}
+    <div class="form-footer"><button class="button primary">{% if setup_step == 'access' %}Unlock setup{% elif setup_step == 'mode' %}Continue with selected option{% elif setup_step == 'admin' %}Create administrator and continue{% else %}Finish setup{% endif %}</button></div>
+  </form>
+</div>
+{% endblock %}

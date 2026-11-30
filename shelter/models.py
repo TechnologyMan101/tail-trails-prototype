@@ -80,6 +80,41 @@ class Organization(models.Model):
         return cls.objects.first() or cls.objects.create()
 
 
+class Installation(models.Model):
+    """One fresh-install setup state, shared by every application worker."""
+
+    class Mode(models.TextChoices):
+        DEMO = "demo", "Demo instance"
+        PRODUCTION = "production", "New production instance"
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    mode = models.CharField(max_length=20, choices=Mode.choices, blank=True)
+    nonce = models.UUIDField(default=uuid.uuid4, editable=False)
+    first_admin = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="initialized_instances",
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1), name="single_installation_row"
+            )
+        ]
+
+    @property
+    def is_complete(self):
+        return self.completed_at is not None
+
+    @classmethod
+    def current(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
 class Animal(models.Model):
     SPECIES = [(x, x) for x in ("Dog", "Cat", "Other")]
     STATUSES = [

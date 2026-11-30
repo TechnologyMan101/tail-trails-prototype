@@ -21,6 +21,7 @@ from shelter.models import (
     Animal,
     AnimalPhoto,
     Organization,
+    Installation,
     PhotoUploadBatch,
     Submission,
     SubmissionPhoto,
@@ -48,6 +49,7 @@ def make_heic(size=(64, 48), color=(40, 120, 180)):
 class TailTrailsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
+        Installation.objects.create(mode="demo", completed_at=timezone.now())
         Organization.objects.create()
         cls.admin = User.objects.create_user(
             username="admin@test.com",

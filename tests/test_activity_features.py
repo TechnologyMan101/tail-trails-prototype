@@ -3,14 +3,16 @@ from decimal import Decimal
 import tempfile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from django.core.files.base import ContentFile
-from shelter.models import User, Animal, AnimalPhoto, VolunteerHour
+from shelter.models import User, Animal, AnimalPhoto, VolunteerHour, Installation
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class ActivityFeaturesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
+        Installation.objects.create(mode="demo", completed_at=timezone.now())
         for name, role in [
             ("admin", "Administrator"),
             ("employee", "Employee"),

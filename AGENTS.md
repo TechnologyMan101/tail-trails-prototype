@@ -16,6 +16,13 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Use locked, hashed dependencies from requirements.lock. When adding dependencies, update requirements.in and regenerate the lock, preserving unrelated pins unless explicitly updating them. SVG logo rendering requires Cairo, which Docker installs.
 - Keep uploaded originals private. Rasterize supported static SVG logos; never serve uploaded SVG markup directly or permit external resource fetching.
 
+## First-run setup
+
+- Startup runs initialize_instance, not seed_demo. Installation is a singleton database row; the setup middleware gates the application until setup completes.
+- The setup access code is derived from the deployment secret and a per-installation nonce. Never place a real setup code in source, documentation, URLs, fixtures or released artifacts.
+- Demo mode explicitly creates the sample records. Production creates one Administrator, then requires the organization name, leaving all animal/contribution/activity tables empty. Demo credentials must be hidden in production.
+- Serialize setup transitions using a transaction and a row lock. Keep initial setup closed after completion, retain partial progress on restart, and require the first administrator to authenticate for the organization step after account creation. Never reopen or reseed through ordinary restarts.
+
 ## Verification
 
 Run checks appropriate to the change in an environment with the locked application dependencies:

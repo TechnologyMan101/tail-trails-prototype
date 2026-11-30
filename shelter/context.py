@@ -5,7 +5,13 @@ from .models import Organization
 
 def organization(request):
     try:
-        org = Organization.current()
-        return {"org": org, "app_version": settings.APP_VERSION, **favicon_urls(org)}
+        org = Organization.objects.first()
+        installation = getattr(request, "installation", None)
+        return {
+            "org": org,
+            "app_version": settings.APP_VERSION,
+            "is_demo": bool(installation and installation.mode == "demo"),
+            **(favicon_urls(org) if org else {}),
+        }
     except Exception:
         return {"org": None, "app_version": settings.APP_VERSION}

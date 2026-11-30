@@ -281,7 +281,7 @@ para(
 head("Prototype capabilities")
 bullets(
     [
-        "Structured animal intake, searchable public profiles and role-based access for staff and volunteers.",
+        "One-time Demo/Production setup, structured animal intake and role-based access for staff and volunteers.",
         "Ordered photo galleries with interactive cropping, optimized JPGs and protected original-file downloads.",
         "Volunteer observations and photo candidates enter a staff review queue; approval rechecks official gallery capacity.",
         "Volunteer activity management, administrator total-hour corrections, organization branding and read-only system information.",
@@ -347,7 +347,7 @@ head("Request lifecycle")
 bullets(
     [
         "The reverse proxy terminates HTTPS, enforces its redirect/HSTS policy, and forwards the original host and scheme.",
-        "Django authenticates the session and checks the application role before exposing staff or administrator actions.",
+        "Until initialization completes, setup middleware gates application pages. Django then checks the session and role before exposing staff or administrator actions.",
         "Forms validate required fields, conditional values, number ranges, photos and confirmation passwords. Transactions and row locks protect gallery approval and permanent changes.",
         "Templates render HTML. WhiteNoise serves static CSS/JavaScript with build-based cache keys. Uploads use aggregate byte progress before image processing/cropping.",
     ]
@@ -364,6 +364,9 @@ code("""tail-trails/
 ├── shelter/
 │   ├── models.py            Domain entities and permanent-status rules
 │   ├── forms.py             Validation and unsigned number inputs
+│   ├── installation.py      One-time Demo/Production setup
+│   ├── middleware.py        Setup access gate
+│   ├── demo.py              Explicitly selected sample records
 │   ├── history.py           Read-only per-animal change records
 │   ├── listing.py           Shared search scope and filters
 │   ├── svg.py               Restricted static-logo rasterization
@@ -414,7 +417,7 @@ para(
 )
 head("Primary entities")
 para(
-    "User, Organization and Animal supply identity, branding and records. AnimalPhoto stores the ordered official gallery. Submission and SubmissionPhoto store volunteer proposals. PhotoUploadBatch and PendingPhoto support temporary cropping. AnimalChange records staff-only per-animal history. VolunteerHour stores activities; User.manual_adjustment supplies the total offset."
+    "User, Organization and Animal supply identity, branding and records. AnimalPhoto stores the ordered official gallery. Submission and SubmissionPhoto store volunteer proposals. PhotoUploadBatch and PendingPhoto support temporary cropping. Installation records mode, setup progress and the first administrator. AnimalChange records staff-only per-animal history. VolunteerHour stores activities; User.manual_adjustment supplies the total offset."
 )
 
 # 4
@@ -642,7 +645,7 @@ table(
 )
 
 # 8
-page("7. Installation and operations")
+page("7. Installation and first-run setup")
 head("Installation and startup")
 para(
     "Extract the tail-trails folder, configure .env and start the application with Docker Compose. PostgreSQL and uploaded assets persist in folders beside the Compose file.",
@@ -655,12 +658,26 @@ docker compose up --build -d
 curl http://127.0.0.1:8000/healthz""")
 bullets(
     [
-        "Startup runs Django migrate --noinput, pending-upload cleanup and demo seeding before starting Uvicorn.",
+        "Startup runs the initial Django schema, pending-upload cleanup and initialize_instance before starting Uvicorn. It does not automatically seed demo records.",
         "The initial 0001_initial schema creates application tables and permanent deceased-status safeguards. Database initialization is repeatable on application restarts.",
-        "Demo seeding validates required animal fields and runs when there are no accounts or animals. Records and uploads remain available across restarts.",
+        "The setup access code is printed in app startup logs while setup is incomplete. Ordinary restarts preserve the selected mode, progress, records and uploads.",
         "README.md documents deployment and configuration. GIT_WORKFLOW.md lists prerequisites by platform and task, with Linux/macOS shell and Windows PowerShell commands for repositories, ZIP imports, tags and deployment.",
     ]
 )
+head("Choose the instance type")
+para(
+    "Open the instance in a browser and enter its setup access code. Application pages remain gated until initialization is complete. Retrieve the code using:"
+)
+code("docker compose logs app")
+bullets(
+    [
+        "Demo instance creates the existing sample organization, animals, three demo accounts, photos, a submission and hours. The login page displays the demo credentials only in this mode.",
+        "New production instance first creates the Administrator account, then requires an organization name. It starts with one user and organization and no sample animals, uploads, submissions or hours. Other branding is configured later.",
+        "If interrupted before account creation, re-enter the setup code. After account creation, sign in as the first administrator to finish the organization step. Passwords are hashed and are not stored in setup sessions.",
+        "State transitions lock a shared database row. Setup closes permanently on completion; repeated requests and restarts cannot reseed or reopen it. Production selection also blocks explicit demo seeding.",
+    ]
+)
+page("8. Operations and verification")
 head("System information")
 para(
     "An administrator-only read-only page reports build/Python/Django versions, timezone, database connectivity/latency/migration, upload path/free disk capacity, image limits, CPU name/logical count/load, uptime, process memory, RAM and swap. Memory/storage use IEC units such as GiB and TiB. Values are container-visible and may reflect cgroup limits or host-kernel values."
@@ -668,11 +685,11 @@ para(
 para(
     "Authenticated Server-Sent Events update cards without full page refresh. The refresh menu offers 1, 2 or 5 seconds, defaulting to 5; it retains the interval in the URL, pauses in hidden tabs and reconnects after interruptions. A static snapshot remains available without JavaScript."
 )
-page("8. Verification and maintenance")
+head("Release checks and maintenance")
 head("Release verification")
 if args.verified_tests is not None:
     para(
-        f"{args.verified_tests} Django tests passed on Python {PYTHON} with SQLite for this release. Coverage includes required medical selections, rejection of negative quantities, database installation and restart behavior, permanent status, permissions, image processing, approval capacity, hours and deployment configuration."
+        f"{args.verified_tests} Django tests passed on Python {PYTHON} with SQLite for this release. Coverage includes required medical selections, rejection of negative quantities, database installation, Demo/Production setup, restart behavior, permanent status, permissions, image processing, approval capacity, hours and deployment configuration."
     )
 else:
     para(

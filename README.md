@@ -19,7 +19,7 @@ docker compose logs --tail=100 app
 curl http://127.0.0.1:8000/healthz
 ```
 
-The default `TAILTRAILS_PORT` is 8000. The health response reports the build number from `VERSION`. Startup applies the Django schema, removes expired pending uploads, seeds the demo database when empty and starts Uvicorn. Restarting the application keeps stored records and uploads; demo seeding skips databases that already contain accounts or animals.
+The default `TAILTRAILS_PORT` is 8000. The health response reports the build number from `VERSION`. Startup applies the initial Django schema, removes expired pending uploads, prepares one-time setup and starts Uvicorn. Restarting keeps the selected mode, setup progress, records and uploads. Startup never adds demo data automatically.
 
 Windows PowerShell commands for repository setup, ZIP extraction, release tags and deployment are provided alongside Linux/macOS shell commands in `GIT_WORKFLOW.md`.
 
@@ -33,7 +33,24 @@ All persistence uses bind-mounted folders next to `docker-compose.yml`; there ar
 
 On Linux, set `TAILTRAILS_UID` and `TAILTRAILS_GID` to match the local folder owner when it differs from `1000:1000`.
 
-## Demo accounts
+## First-run setup
+
+Open the instance in your browser. Until setup is complete, application pages lead to `/setup`. Retrieve the setup access code from the app startup logs:
+
+```bash
+docker compose logs app
+```
+
+Enter the code, then select an instance type:
+
+- **Demo instance:** creates the existing sample organization, animals, employee/administrator/volunteer accounts, photos, a submission and volunteer hours. Sign in using the demo accounts below.
+- **New production instance:** first create an Administrator account with name, email, a ten-digit phone number, password and confirmation. Next, enter the required organization name. The instance then opens with that single account and organization, with no animals, uploads, volunteer accounts, submissions or activity hours. Configure other branding later through Organization settings.
+
+The setup code is deployment-specific and remains usable only while setup is incomplete. It is printed again on restarts while setup is pending. To display it manually, run `docker compose exec app python manage.py initialize_instance`. If the browser session ends before administrator creation, re-enter the code to resume. After administrator creation, sign in as that administrator to finish the organization step. Passwords are hashed and are never stored in setup session data.
+
+The selected production path cannot be switched to demo midway through setup. Once either path finishes, setup closes; restarts and repeated requests do not reseed or reopen it. Setup transitions use a shared database row and transactions to prevent duplicate initialization across workers. `python manage.py seed_demo` is an explicit operator command for an empty demo instance, not an application startup step; it cannot seed a production-selected instance.
+
+## Demo accounts (Demo mode only)
 
 All demo accounts use password `Trail123!`:
 
@@ -158,7 +175,7 @@ python3.14 -m venv .venv
 . .venv/bin/activate
 python -m pip install --require-hashes -r requirements.lock
 DB_ENGINE=sqlite python manage.py migrate --noinput
-DB_ENGINE=sqlite python manage.py seed_demo
+DB_ENGINE=sqlite python manage.py initialize_instance
 DB_ENGINE=sqlite python manage.py runserver
 ```
 

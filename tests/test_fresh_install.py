@@ -72,6 +72,72 @@ class FreshInstallTests(SimpleTestCase):
         )
         self.assertEqual(files, ["0001_initial.py"])
 
+    def test_production_wizard_progress_survives_process_restarts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            database = Path(tmp) / "production.sqlite3"
+            self.assertEqual(
+                self.manage(database, "migrate", "--noinput").returncode, 0
+            )
+            self.assertEqual(self.manage(database, "initialize_instance").returncode, 0)
+            create_admin = self.manage(
+                database,
+                "shell",
+                "-c",
+                """
+from django.test import Client
+from shelter.installation import setup_code
+from shelter.models import Installation, User, Organization
+c = Client()
+assert c.get('/setup').status_code == 200
+assert c.post('/setup', {'code': setup_code(Installation.current())}).status_code == 302
+assert c.post('/setup', {'mode': 'production'}).status_code == 302
+assert c.post('/setup', {'full_name': 'Install Owner', 'email': 'owner@example.test', 'phone': '6195550100', 'password': 'Green!482River', 'confirm_password': 'Green!482River'}).status_code == 302
+assert User.objects.count() == 1
+assert not Organization.objects.exists()
+assert not Installation.current().is_complete
+""",
+            )
+            self.assertEqual(create_admin.returncode, 0, create_admin.stderr)
+            self.assertEqual(
+                self.manage(database, "migrate", "--noinput").returncode, 0
+            )
+            pending = self.manage(database, "initialize_instance")
+            self.assertIn("Setup access code:", pending.stdout)
+            finish = self.manage(
+                database,
+                "shell",
+                "-c",
+                """
+from django.test import Client
+from shelter.models import Installation, User, Organization, Animal
+c = Client()
+assert c.post('/login', {'email': 'owner@example.test', 'password': 'Green!482River'}).status_code == 302
+assert c.get('/setup').status_code == 200
+assert c.post('/setup', {'name': 'Persistent Shelter'}).status_code == 302
+assert Installation.current().is_complete
+assert User.objects.count() == 1
+assert Organization.objects.get().name == 'Persistent Shelter'
+assert not Animal.objects.exists()
+""",
+            )
+            self.assertEqual(finish.returncode, 0, finish.stderr)
+            self.assertNotIn(
+                "Setup access code:",
+                self.manage(database, "initialize_instance").stdout,
+            )
+            self.assertEqual(self.manage(database, "seed_demo").returncode, 0)
+            with sqlite3.connect(database) as db:
+                self.assertEqual(
+                    db.execute("SELECT mode FROM shelter_installation").fetchone()[0],
+                    "production",
+                )
+                self.assertEqual(
+                    db.execute("SELECT count(*) FROM shelter_user").fetchone()[0], 1
+                )
+                self.assertEqual(
+                    db.execute("SELECT count(*) FROM shelter_animal").fetchone()[0], 0
+                )
+
 
 class SchemaTests(TestCase):
     def test_application_schema_matches_models(self):

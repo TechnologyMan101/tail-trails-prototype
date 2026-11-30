@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 import logging
 import json
 from decimal import Decimal
@@ -36,6 +37,10 @@ from .forms import (
     SubmissionForm,
     UserManageForm,
     VolunteerHourForm,
+    SetupAccessForm,
+    SetupModeForm,
+    FirstAdminForm,
+    SetupOrganizationForm,
 )
 from .branding import favicon_urls
 from .branding_images import (
@@ -49,6 +54,7 @@ from .models import (
     Animal,
     AnimalPhoto,
     Organization,
+    Installation,
     PhotoUploadBatch,
     Submission,
     SubmissionPhoto,
@@ -56,6 +62,14 @@ from .models import (
     VolunteerHour,
 )
 from .images import delete_photo_files
+from .installation import (
+    authorized_setup,
+    setup_code,
+    complete_demo_setup,
+    select_production_setup,
+    create_first_admin,
+    complete_production_setup,
+)
 from .listing import animal_results, staff_user
 from .history import record_change, snapshot
 from .photo_batches import (
@@ -96,6 +110,64 @@ def home(request):
 
 def healthz(request):
     return JsonResponse({"status": "ok", "version": settings.APP_VERSION})
+
+
+@never_cache
+def setup_instance(request):
+    installation = Installation.current()
+    if installation.is_complete:
+        return redirect("home")
+    if installation.first_admin_id:
+        if not request.user.is_authenticated:
+            return redirect(f"{reverse('login')}?next={reverse('setup')}")
+        if (
+            request.user.pk != installation.first_admin_id
+            or request.user.role != User.Role.ADMIN
+        ):
+            raise PermissionDenied
+        step, form_type = "organization", SetupOrganizationForm
+    elif not authorized_setup(request, installation):
+        step, form_type = "access", SetupAccessForm
+    elif installation.mode == Installation.Mode.PRODUCTION:
+        step, form_type = "admin", FirstAdminForm
+    else:
+        step, form_type = "mode", SetupModeForm
+    form = form_type(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            if step == "access":
+                if not hmac.compare_digest(
+                    form.cleaned_data["code"], setup_code(installation)
+                ):
+                    form.add_error("code", "The setup access code is incorrect.")
+                else:
+                    request.session["setup_authorized"] = setup_code(installation)
+                    return redirect("setup")
+            elif step == "mode":
+                if form.cleaned_data["mode"] == Installation.Mode.DEMO:
+                    complete_demo_setup()
+                    request.session.pop("setup_authorized", None)
+                    messages.success(
+                        request, "Demo instance ready. Use the example accounts below."
+                    )
+                    return redirect("login")
+                select_production_setup()
+                return redirect("setup")
+            elif step == "admin":
+                user = create_first_admin(form)
+                login(request, user)
+                return redirect("setup")
+            else:
+                complete_production_setup(request.user, form.cleaned_data["name"])
+                request.session.pop("setup_authorized", None)
+                messages.success(
+                    request,
+                    "Your instance is ready. Add your first animal or customize the organization branding.",
+                )
+                return redirect("animals")
+        except ValidationError as exc:
+            form.add_error(None, exc)
+    return render(request, "setup.html", {"form": form, "setup_step": step})
 
 
 def media_file(request, path):

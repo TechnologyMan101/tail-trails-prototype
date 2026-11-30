@@ -10,6 +10,8 @@ Tail Trails uses Django models and an initial database schema that includes perm
 - `shelter/photo_batches.py`: private pending uploads, deadlines, cancellation and finalization.
 - `shelter/images.py` / `branding_images.py`: crop-based image generation and retained sources.
 - `shelter/branding.py`: browser-icon generation and fallback.
+- `shelter/installation.py` / `middleware.py`: one-time setup, guarded state transitions and application access.
+- `shelter/demo.py`: records created only by an explicit demo choice.
 - `shelter/diagnostics.py`: read-only system information.
 - `templates/` / `static/`: server-rendered HTML, CSS and JavaScript.
 - `tests/`: integration, fresh-install and numeric-input checks.
