@@ -202,6 +202,18 @@ class Animal(models.Model):
         blank=True,
         validators=[MinValueValidator(0)],
     )
+    weight_input_unit = models.CharField(
+        max_length=8,
+        choices=[("metric", "Metric"), ("imperial", "Imperial")],
+        default="metric",
+        editable=False,
+    )
+    height_input_unit = models.CharField(
+        max_length=8,
+        choices=[("metric", "Metric"), ("imperial", "Imperial")],
+        default="metric",
+        editable=False,
+    )
     medical_conditions = models.TextField(blank=True)
     medications = models.TextField(blank=True)
     vaccination_status = models.CharField(
@@ -275,6 +287,12 @@ class Animal(models.Model):
 
     def clean(self):
         errors = {}
+        if (
+            self.age_unit == "Weeks"
+            and self.age is not None
+            and Decimal(str(self.age)) != Decimal(str(self.age)).to_integral_value()
+        ):
+            errors["age"] = "Enter a whole number of weeks."
         if self.status == "Available" and not self.public_description.strip():
             errors["public_description"] = "Required when the animal is available."
         if self.held_at == "Kennel" and (

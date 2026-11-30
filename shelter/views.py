@@ -16,7 +16,7 @@ from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import Q, Sum, Max, Value, DecimalField, F
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Lower
 from django.http import (
     FileResponse,
     Http404,
@@ -43,6 +43,7 @@ from .forms import (
     FirstAdminForm,
     SetupOrganizationForm,
 )
+from .measurements import preferred_units
 from .branding import favicon_urls
 from .branding_images import (
     branding_preview_bytes,
@@ -328,7 +329,11 @@ def animal_edit(request, pk=None):
     before = snapshot(animal) if animal else {}
     if request.method == "POST":
         form = AnimalForm(
-            request.POST, request.FILES, instance=animal, user=request.user
+            request.POST,
+            request.FILES,
+            instance=animal,
+            user=request.user,
+            measurement_units=preferred_units(request),
         )
         remove_ids = {
             int(x) for x in request.POST.getlist("remove_photo") if x.isdigit()
@@ -451,7 +456,11 @@ def animal_edit(request, pk=None):
             except ValidationError as exc:
                 form.add_error("photos", " ".join(exc.messages))
     else:
-        form = AnimalForm(instance=animal, user=request.user)
+        form = AnimalForm(
+            instance=animal,
+            user=request.user,
+            measurement_units=preferred_units(request),
+        )
     selected_primary_id = (
         request.POST.get("primary_photo", "")
         if request.method == "POST"
@@ -594,7 +603,18 @@ def submit_update(request, pk):
                 messages.success(request, "Your update was submitted for staff review.")
                 return redirect("submissions")
     else:
-        form = SubmissionForm()
+        draft = request.session.get("volunteer_submission_draft", {})
+        initial = None
+        if draft.get("user") == request.user.pk and draft.get("animal") == animal.pk:
+            initial = request.session.pop("volunteer_submission_draft")["data"]
+            initial = dict(initial)
+            for name in ("temperament", "good_with"):
+                initial[name] = [
+                    value.strip()
+                    for value in initial.get(name, "").split(",")
+                    if value.strip()
+                ]
+        form = SubmissionForm(initial=initial)
     resumable = PhotoUploadBatch.objects.filter(
         user=request.user,
         animal=animal,
@@ -665,17 +685,75 @@ def photo_batch_cancel(request, batch_id):
     batch = get_object_or_404(PhotoUploadBatch, pk=batch_id, user=request.user)
     animal_id = batch.animal_id
     workflow = batch.workflow
-    cancel_photo_batch(batch)
+    if not cancel_photo_batch(batch):
+        messages.info(
+            request,
+            "This photo upload has already finished. No saved photos were discarded.",
+        )
+        return (
+            redirect("animal_profile", pk=animal_id)
+            if workflow == PhotoUploadBatch.Workflow.STAFF
+            else redirect("submissions")
+        )
+    if workflow == PhotoUploadBatch.Workflow.VOLUNTEER:
+        request.session["volunteer_submission_draft"] = {
+            "user": request.user.pk,
+            "animal": animal_id,
+            "data": {
+                name: batch.submission_data.get(name, "")
+                for name in ("observations", "temperament", "good_with", "notes")
+            },
+        }
     messages.success(
         request,
-        "The unfinished photo upload was discarded. The saved animal profile was kept."
+        "Only the uploaded photos were discarded. The saved animal profile and its existing photos were kept."
         if workflow == PhotoUploadBatch.Workflow.STAFF
-        else "The unfinished photo submission was discarded.",
+        else "Only the uploaded photos were discarded. Your written update is back in the form and has not been submitted.",
     )
     return (
         redirect("animal_edit", pk=animal_id)
         if workflow == PhotoUploadBatch.Workflow.STAFF
         else redirect("submit_update", pk=animal_id)
+    )
+
+
+def submission_animal_options():
+    return (
+        Animal.objects.filter(submissions__isnull=False)
+        .distinct()
+        .order_by(Lower("name"), "pk")
+    )
+
+
+@require_GET
+@roles("Administrator", "Employee")
+@never_cache
+def submission_animal_search(request):
+    query = request.GET.get("q", "").strip()[:160]
+    choices = submission_animal_options()
+    if query:
+        choices = choices.filter(
+            Q(name__icontains=query) | Q(animal_id__icontains=query)
+        )
+    page = Paginator(choices, 20).get_page(request.GET.get("page"))
+    return JsonResponse(
+        {
+            "results": [
+                {
+                    "id": str(a.pk),
+                    "name": a.name,
+                    "animal_id": a.animal_id,
+                    "label": f"{a.name} · {a.animal_id}",
+                }
+                for a in page.object_list
+            ],
+            "count": page.paginator.count,
+            "page": page.number,
+            "has_previous": page.has_previous(),
+            "has_next": page.has_next(),
+            "start": page.start_index(),
+            "end": page.end_index(),
+        }
     )
 
 
@@ -685,13 +763,30 @@ def submissions(request):
     base = Submission.objects.select_related(
         "animal", "user", "reviewed_by"
     ).prefetch_related("photos", "animal__photos")
+    selected_animal = None
+    animal_query = ""
     if volunteer_view:
         data = base.filter(user=request.user)
         counts, status = {}, ""
     else:
         animal_id = request.GET.get("animal", "")
-        if animal_id.isdigit():
-            base = base.filter(animal_id=animal_id)
+        animal_query = request.GET.get("animal_query", "").strip()[:160]
+        if animal_id:
+            # An invalid or deleted selection must not silently broaden the queue.
+            try:
+                pk = int(animal_id)
+                if not 0 < pk <= 2**63 - 1:
+                    raise ValueError
+            except (ValueError, TypeError):
+                base = base.none()
+            else:
+                selected_animal = Animal.objects.filter(pk=pk).first()
+                base = base.filter(animal_id=pk)
+        elif animal_query:
+            base = base.filter(
+                Q(animal__name__icontains=animal_query)
+                | Q(animal__animal_id__icontains=animal_query)
+            )
         status = request.GET.get("status", "Pending")
         if status not in {"Pending", "Approved", "Rejected"}:
             status = "Pending"
@@ -710,9 +805,13 @@ def submissions(request):
             "status": status,
             "counts": counts,
             "volunteer_view": volunteer_view,
-            "queue_animals": Animal.objects.filter(submissions__isnull=False).distinct()
+            "selected_animal": selected_animal,
+            "animal_query": f"{selected_animal.name} · {selected_animal.animal_id}"
+            if selected_animal
+            else animal_query,
+            "animal_filter_id": request.GET.get("animal", "")
             if not volunteer_view
-            else [],
+            else "",
         },
     )
 
@@ -997,7 +1096,14 @@ def user_toggle(request, pk):
 @never_cache
 def organization(request):
     org = Organization.current()
-    form = OrganizationForm(request.POST or None, request.FILES or None, instance=org)
+    initial = None
+    if request.method == "GET":
+        draft = request.session.pop("branding_field_draft", {})
+        if draft.get("user") == request.user.pk:
+            initial = draft.get("values")
+    form = OrganizationForm(
+        request.POST or None, request.FILES or None, instance=org, initial=initial
+    )
     context = {
         "form": form,
         "branding_banner_ratio": settings.BRANDING_BANNER_SIZE[0]
@@ -1055,6 +1161,19 @@ def branding_preview(request, kind):
             )
         if request.POST.get("action") == "discard":
             discard_session(request)
+            request.session.pop("branding_field_draft", None)
+            if request.POST.get("preserve_fields") == "1":
+                request.session["branding_field_draft"] = {
+                    "user": request.user.pk,
+                    "values": {
+                        name: request.POST.get(name, "")[:limit]
+                        for name, limit in (
+                            ("name", 160),
+                            ("primary_color", 7),
+                            ("secondary_color", 7),
+                        )
+                    },
+                }
             return JsonResponse({"discarded": True})
         upload = request.FILES.get("image")
         if not upload:

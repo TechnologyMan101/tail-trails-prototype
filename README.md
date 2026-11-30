@@ -4,6 +4,10 @@ Tail Trails is a role-based animal profile platform for shelters and rescues, bu
 
 Database tables and permanent deceased-status safeguards are created by the initial Django schema in `shelter/migrations/0001_initial.py`.
 
+## Release scope
+
+This package includes the completed volunteer form/queue interface refinements, user-facing crop instructions, image-only cancellation, repeated-upload checks, compact age controls and selectable imperial/metric measurements. Further changes to how approved volunteer submissions are applied/displayed, and any new logging work, are deferred. Existing contribution review and read-only per-animal history remain as implemented. This is a fresh-install package with one initial schema; it is not a database upgrade path.
+
 ## Install with Docker Compose
 
 Extract the release into a new directory, then:
@@ -83,7 +87,18 @@ Animal forms enforce these rules in both the browser and server:
 
 Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and Other. Spay/neuter choices are Spayed/Neutered, Not Spayed/Neutered, Nursing and Unknown. Vaccination status requires Up to Date/In Progress/Unvaccinated, with optional notes and no preselected value. House trained offers Yes/No/Unknown or blank. Breed and coat pattern support multiple suggestion chips and custom values, with counts and an explicit no-match state. Color checkboxes are Black, White, Blue/Gray, Red/Orange, Tan, Cream, Brown and Silver. Coat length is Hairless/Short/Medium/Long or blank.
 
-Age uses Weeks/Months/Years with one decimal place. Weight is kg to 0.001 and height is cm to 0.1. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; an activity must be at least 0.01 hours. The stored manual hour adjustment remains signed to support downward total corrections.
+Age uses whole Weeks, or Months/Years with one decimal place. The unit selector is grouped beside the age input; switching to Weeks immediately changes the browser rule and clears a fractional value with an explanation. Weight/height controls have compact unit selectors and live conversions. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; an activity must be at least 0.01 hours. The stored manual hour adjustment remains signed to support downward total corrections.
+
+## Animal measurement units
+
+`DEFAULT_MEASUREMENT_UNITS=imperial` sets the server default; `metric` is also accepted. The application and Compose default to imperial. Browser unit preferences override the default and apply to editing and viewing, including public/volunteer profiles. Changing either measurement selector updates both controls; a profile selector switches viewing units while preserving the search context.
+
+- Metric entry: kilograms to three decimals (grams) and centimeters to one decimal (millimeters).
+- Imperial entry: whole pounds plus ounces to one decimal (0–15.9), and inches to one decimal. Blank means not provided; zero is a recorded value.
+- Storage is always kg/cm at the metric precision above, with half-up rounding when converting an edited imperial entry. Input-unit markers control display precision; they do not duplicate the stored measurement.
+- Switching units alone keeps the authoritative entered values unchanged, including on save. Derived fields are previews and do not replace the source until edited. Browser conversion arithmetic matches server rounding; repeated switching does not introduce drift.
+- Imperial-entered records display with one decimal for oz/in. When viewing a metric-entered record in imperial, a conversion with up to six decimals and the recorded metric value avoids presenting a rounded conversion as the original measurement. Input controls still edit oz/in to one decimal and show the recorded metric value separately.
+- Unit preferences use a non-sensitive browser cookie. JavaScript is needed for interactive input conversion; the viewing selector also supports a normal GET request. No units are applied to unrelated system/storage information.
 
 ## Deceased status, archive and deletion
 
@@ -109,7 +124,13 @@ A crop batch lasts 30 minutes by default and displays a server-synchronized coun
 docker compose exec app python manage.py cleanup_photo_batches
 ```
 
+Crop instructions describe selecting the visible area without implementation details. Cancellation notices sit next to the action. Staff cancellation keeps the saved profile/existing gallery; volunteer cancellation discards uploaded photos and returns written fields/checkbox choices to the form without submitting them. Canceling an already completed batch does not restore or duplicate a submission.
+
+Each upload receives independent generated storage names, even when another user uploads identical bytes with the same original filename. Re-uploading does not overwrite retained contributions or branding files. Official-gallery removal keeps files still referenced by a contribution; the retained original filename remains available for authorized downloads.
+
 ## Volunteer submissions and hours
+
+Volunteer updates use labeled checkbox fieldsets with the same controls as animal forms. Unknown is exclusive within each group. The accompanying animal summary card keeps its natural height. Staff filter the review queue by status and a searchable animal picker: names/IDs are searched on the server, with 20 matches per page in a bounded scrollable list. Keyboard selection, clearing and text-only filtering are supported.
 
 Candidate photos do not reserve official gallery slots. Volunteers can submit up to five candidates and see their own text/photos in **My contributions**. Review status, reviewer names and internal rejection reasons are shown only to staff. Staff review displays candidates beside current official photos. Reviewers choose candidates to add and official photos to replace. Approval locks/rechecks the current animal gallery inside a transaction, preventing multiple submissions from exceeding five official photos.
 
@@ -141,7 +162,7 @@ Static SVG logos are accepted up to 512 KiB and rasterized before cropping. SVG 
 
 Each selected branding image uploads once, with progress, into a private temporary session. The server generates its crop preview without changing the source aspect ratio. Save sends the upload references and crop coordinates, not the image files again. The bottom save status scrolls into view and reports image processing/settings save rather than showing a second upload. A non-JavaScript form can submit its files directly in one request.
 
-Selecting an image, removing a saved image or moving/resizing a crop starts the shared `PHOTO_BATCH_TTL_MINUTES` timer (30 minutes by default). Opening the page, resizing the window and name/color-only edits do not. Pending references are restricted to their administrator, asset type and unexpired session. Invalid forms retain pending files and crops for retry. Saving applies all settings/crops in one transaction, clears temporary uploads and navigates to freshly initialized settings. Originals are retained privately when saved. Cancel changes and Discard image changes remove the session's pending files; abandoned sessions become unusable at expiry and are removed at startup, opportunistically or by the same cleanup service as animal uploads (`PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES`, default 60). Unused selections from the same session are removed with it.
+Selecting an image, removing a saved image or moving/resizing a crop starts the shared `PHOTO_BATCH_TTL_MINUTES` timer (30 minutes by default). Opening the page, resizing the window and name/color-only edits do not. Pending references are restricted to their administrator, asset type and unexpired session. Invalid forms retain pending files and crops for retry. Saving applies all settings/crops in one transaction, clears temporary uploads and navigates to freshly initialized settings. Originals are retained privately when saved. Cancel changes and Discard image changes remove the session's pending files. Discard image changes restores the form with unsaved name/colors kept; Cancel changes abandons all unsaved settings. Saved branding is unchanged by either action; abandoned sessions become unusable at expiry and are removed at startup, opportunistically or by the same cleanup service as animal uploads (`PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES`, default 60). Unused selections from the same session are removed with it.
 
 Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage banner has a dark overlay for text readability.
 
@@ -152,6 +173,7 @@ See `.env.example` for the complete supported configuration. Important controls 
 | Variables | Purpose |
 | --- | --- |
 | `TAILTRAILS_PORT`, `TAILTRAILS_UID`, `TAILTRAILS_GID` | Host port and local folder ownership |
+| `DEFAULT_MEASUREMENT_UNITS` | `imperial` (default) or `metric`; user input/view preference may override |
 | `PHOTO_WEB_WIDTH`, `PHOTO_WEB_HEIGHT`, `PHOTO_WEB_QUALITY` | Animal web output |
 | `MAX_PHOTO_SIZE_MB`, `MAX_REQUEST_SIZE_MB` | Per-file and complete request size |
 | `PHOTO_BATCH_TTL_MINUTES`, `PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES` | Crop lifetime and expired-file cleanup |
@@ -190,6 +212,8 @@ DB_ENGINE=sqlite python manage.py test
 DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
 node tests/test_branding_ui.js
 node tests/test_common_controls.js
+node tests/test_submission_picker.js
+node tests/test_measurement_controls.js
 node tests/test_unsigned_inputs.js  # Optional; requires Node.js
 ```
 

@@ -1,6 +1,7 @@
 from django.conf import settings
 from .branding import favicon_urls
 from .models import Organization
+from .measurements import preferred_units
 
 
 def organization(request):
@@ -9,6 +10,7 @@ def organization(request):
         installation = getattr(request, "installation", None)
         return {
             "org": org,
+            "measurement_units": preferred_units(request),
             "app_version": settings.APP_VERSION,
             "is_demo": bool(installation and installation.mode == "demo"),
             "setup_in_progress": bool(installation and not installation.is_complete),

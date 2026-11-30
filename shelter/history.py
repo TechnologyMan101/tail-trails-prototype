@@ -9,7 +9,7 @@ def snapshot(animal):
         if getattr(animal, field.attname) is not None
         else ""
         for field in animal._meta.concrete_fields
-        if field.name not in {"id", "created_at", "updated_at"}
+        if field.name not in {"id", "created_at", "updated_at", "weight_input_unit", "height_input_unit"}
     }
 
 

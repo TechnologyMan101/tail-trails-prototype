@@ -97,6 +97,8 @@ def cancel_photo_batch(batch):
         if locked.status in ACTIVE_STATUSES:
             _delete_pending_files(locked)
             locked.delete()
+            return True
+        return False
 
 
 def _read_pending(photo):

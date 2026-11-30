@@ -1,7 +1,22 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="page-head"><div><span class="eyebrow">{% if volunteer_view %}Your contributions{% else %}Review queue{% endif %}</span><h1>{% if volunteer_view %}My contributions{% else %}Volunteer submissions{% endif %}</h1><p>{% if volunteer_view %}Your submitted text and photos. Review details are reserved for staff.{% else %}Review candidate photos and notes before they become part of the official animal record.{% endif %}</p></div></div>
-{% if not volunteer_view %}<form class="filter-panel" method="get"><input type="hidden" name="status" value="{{ status }}"><label>Animal<select name="animal"><option value="">All animals</option>{% for a in queue_animals %}<option value="{{ a.pk }}" {% if request.GET.animal == a.pk|stringformat:'s' %}selected{% endif %}>{{ a.name }} · {{ a.animal_id }}</option>{% endfor %}</select></label><button class="button primary">Filter</button></form><nav class="tabs" aria-label="Submission status">{% for key,value in counts.items %}<a class="{% if status == key %}active{% endif %}" href="{% querystring status=key page=None %}">{{ key }} <b>{{ value }}</b></a>{% endfor %}</nav>{% endif %}
+{% if not volunteer_view %}<form class="filter-panel submission-filters" method="get">
+  <input type="hidden" name="status" value="{{ status }}">
+  <div class="queue-animal-picker" data-queue-animal-picker data-search-url="{% url 'submission_animal_search' %}">
+    <label for="queue-animal-query">Animal</label>
+    <input type="hidden" name="animal" value="{{ animal_filter_id }}" data-queue-animal-id>
+    <input id="queue-animal-query" type="search" name="animal_query" value="{{ animal_query }}" placeholder="Search by animal name or ID" maxlength="160" autocomplete="off" aria-describedby="queue-animal-help" data-queue-animal-query>
+    <p class="field-help" id="queue-animal-help">Search by name or ID. Choose a result for one animal, or filter by the text entered.</p>
+    <div class="queue-animal-results" data-queue-animal-results hidden>
+      <div class="suggestion-heading"><span>Animal suggestions</span><span class="suggestion-count" aria-live="polite" data-queue-animal-count></span></div>
+      <div class="queue-animal-options" id="queue-animal-options" role="listbox" aria-label="Matching animals" data-queue-animal-options></div>
+      <p class="field-help" data-queue-animal-message role="status" aria-live="polite"></p>
+      <div class="queue-animal-pages"><button type="button" class="button ghost compact" data-queue-animal-previous>Previous</button><button type="button" class="button ghost compact" data-queue-animal-next>Next</button></div>
+    </div>
+  </div>
+  <div class="filter-actions"><button class="button primary" type="submit">Filter</button><a class="button ghost" href="{% url 'submissions' %}?status={{ status }}">Clear</a></div>
+</form><nav class="tabs" aria-label="Submission status">{% for key,value in counts.items %}<a class="{% if status == key %}active{% endif %}" href="{% querystring status=key page=None %}">{{ key }} <b>{{ value }}</b></a>{% endfor %}</nav>{% endif %}
 <div class="submission-list">
   {% for s in submissions %}
     <article class="submission-card">

@@ -161,10 +161,24 @@ function setup({cached = true, hasImage = true} = {}) {
   unstaged.form.dispatchEvent(event('submit'));
   assert.equal(unstaged.requests.length, 0, 'Never accidentally send an unstaged image in the save request');
 
+  const discardImages = setup();
+  for (const [name, value] of Object.entries({name:'Keep this name', primary_color:'#123456', secondary_color:'#654321'})) {
+    const field = new Element(); field.value = value; discardImages.form.nodes[`[name="${name}"]`] = field;
+  }
+  discardImages.nodes['branding-discard'].dispatchEvent(event('click'));
+  await settle();
+  const discardedData = discardImages.fetches[0][1].body;
+  assert.equal(discardedData.get('preserve_fields'), '1');
+  assert.equal(discardedData.get('name'), 'Keep this name');
+  assert.equal(discardedData.get('primary_color'), '#123456');
+  assert.equal(discardedData.get('secondary_color'), '#654321');
+  assert.deepEqual(discardImages.navigations, ['reload']);
+
   const canceled = setup();
   canceled.nodes['branding-cancel'].dispatchEvent(event('click'));
   await settle();
   assert.deepEqual(canceled.navigations, ['/animals']);
   assert.equal(canceled.fetches.length, 1);
+  assert.equal(canceled.fetches[0][1].body.has('preserve_fields'), false, 'General cancel discards all unsaved fields');
   console.log('Branding UI checks passed: crop readiness, silent layout, timer, save navigation, progress and retry.');
 })().catch((error) => { console.error(error); process.exitCode = 1; });

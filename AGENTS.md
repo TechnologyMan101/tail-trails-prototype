@@ -15,6 +15,9 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - For schema changes, regenerate shelter/migrations/0001_initial.py and retain the permanent deceased-status database triggers. Do not add incremental migrations, data conversion, prior-version detection or compatibility branches. Test against an empty database.
 - Use locked, hashed dependencies from requirements.lock. When adding dependencies, update requirements.in and regenerate the lock, preserving unrelated pins unless explicitly updating them. SVG logo rendering requires Cairo, which Docker installs.
 - Branding images upload once into private BrandingUploadSession/PendingBrandingUpload records. Final saves send tokens/crops, not the files again. Validate owner, asset kind and expiry; keep drafts on validation failure, and clean pending files on success, discard or expiry using the shared cleanup schedule. Apply settings/crops atomically and defer replaced-file deletion until commit.
+- Store weights/heights as kg (3 decimals) and cm (1 decimal). DEFAULT_MEASUREMENT_UNITS defaults to imperial; browser preferences may override it. Unit switches must not rewrite authoritative inputs or round saved values. Track input-unit provenance for display, exclude that metadata from history noise, and match server/browser half-up conversions. Weeks accept only whole ages; Months/Years allow one decimal.
+- Crop help should describe choosing the visible area, without pipeline details. Image-only cancellation must preserve other work: staff profiles stay saved, volunteer text returns to the form without submitting, and branding name/colors survive image discard. General branding Cancel discards all unsaved settings.
+- Repeated identical uploads must receive independent storage names; deleting a gallery association must preserve files still referenced by a contribution. Keep cross-user and cross-workflow re-upload regression coverage.
 - Keep uploaded originals private. Rasterize supported static SVG logos; never serve uploaded SVG markup directly or permit external resource fetching.
 
 ## First-run setup
@@ -36,6 +39,8 @@ node --check static/app.js
 node tests/test_unsigned_inputs.js
 node tests/test_branding_ui.js
 node tests/test_common_controls.js
+node tests/test_submission_picker.js
+node tests/test_measurement_controls.js
 ```
 
 DB_ENGINE=sqlite selects an isolated local test database; it is optional when merely importing/committing packaged source. Node checks use built-in modules. Test role boundaries, validation failures and retries, filtering/pagination/context preservation, retained photo references, and permanent-status rules when touched. Docker/PostgreSQL and browser smoke tests are separate; state which were actually run. Never claim unrun checks passed.

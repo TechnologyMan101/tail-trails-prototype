@@ -369,6 +369,7 @@ code("""tail-trails/
 │   ├── demo.py              Explicitly selected sample records
 │   ├── history.py           Read-only per-animal change records
 │   ├── listing.py           Shared search scope and filters
+│   ├── measurements.py      Unit conversions and viewer preferences
 │   ├── svg.py               Restricted static-logo rasterization
 │   ├── views.py             Roles, workflows, downloads and SSE
 │   ├── photo_batches.py     Pending uploads, deadlines and finalization
@@ -418,7 +419,7 @@ para(
 )
 head("Primary entities")
 para(
-    "User, Organization and Animal supply identity, branding and records. AnimalPhoto stores the ordered official gallery. Submission and SubmissionPhoto store volunteer proposals. PhotoUploadBatch and PendingPhoto support animal cropping; BrandingUploadSession and PendingBrandingUpload retain private branding drafts until save, discard or expiry. Installation records mode, setup progress and the first administrator. AnimalChange records staff-only per-animal history. VolunteerHour stores activities; User.manual_adjustment supplies the total offset."
+    "User, Organization and Animal hold accounts, branding and records. AnimalPhoto holds the gallery; Submission/SubmissionPhoto hold proposals. Photo and branding upload sessions retain temporary crops. Installation controls setup. AnimalChange stores per-animal history. VolunteerHour and the manual adjustment supply total hours."
 )
 
 # 4
@@ -464,10 +465,6 @@ head("Browsing and staff history")
 para(
     "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Vaccination notes and deceased confirmation details stay staff-only."
 )
-head("Quantity inputs")
-para(
-    "Age supports Weeks, Months and Years with one decimal place. Weight uses kg to 0.001; height uses cm to 0.1. These quantities and entered Total Hours permit zero. Nursing litter size must be at least 1; activity entries must be at least 0.01 hours. Unsigned text controls prevent wheel increments, reject invalid typing/pastes and provide numeric keyboard hints. Server validation remains authoritative."
-)
 head("Permanent status, archive and deletion")
 bullets(
     [
@@ -478,7 +475,31 @@ bullets(
 )
 
 # 5
-page("4. Animal photos and branding")
+page("4. Age and measurement units")
+para("The age value and unit selector share a compact panel. Age and Sex stack beside breed suggestions rather than stretching to their height. Measurement selectors sit alongside the weight/height inputs and convert immediately while editing.")
+table([
+    ["Quantity", "Input rule", "Stored value"],
+    ["Age", "Whole Weeks; Months/Years allow one decimal. Changing to Weeks clears a fractional entry with an explanation.", "Age plus its Weeks/Months/Years unit"],
+    ["Metric weight", "Kilograms, up to 3 decimals", "kg, nearest 0.001 (1 g)"],
+    ["Imperial weight", "Whole pounds plus 0-15.9 ounces, with oz to 1 decimal", "Converted kg, nearest 0.001"],
+    ["Metric height", "Centimeters, up to 1 decimal", "cm, nearest 0.1 (1 mm)"],
+    ["Imperial height", "Inches, up to 1 decimal", "Converted cm, nearest 0.1"],
+], [1.25, 3.6, 2.25])
+head("Defaults and viewer choice")
+code("DEFAULT_MEASUREMENT_UNITS=imperial")
+para("Set metric instead to change the server default. A non-sensitive browser preference can override it for input and profile viewing. Changing either input selector synchronizes both measurement controls. The profile view selector retains search context and never edits the animal. Other system/storage units are unaffected.")
+head("Precision without repeated rounding")
+bullets([
+    "Unit switching keeps the authoritative entered values. Derived inputs are previews until edited; switching back or saving unrelated changes does not rewrite the original measurement.",
+    "An edited imperial value converts once to metric storage precision with half-up rounding. Browser rational arithmetic matches server Decimal arithmetic: 2.5 in becomes 6.35 cm, stored as 6.4 cm.",
+    "Imperial-entered records display oz/in to one decimal. Metric-entered records viewed in imperial show up to six decimal places plus the recorded metric value, so the conversion is not mistaken for the original measurement.",
+    "Input-unit markers control display precision and are excluded from history noise. They do not duplicate stored measurements. Blank means not provided; zero is a valid recorded value.",
+])
+head("Validation and installation scope")
+para("Server forms and model validation reject fractional Weeks. Unsigned text controls reject negative typing/pastes and wheel increments. Age, measurements and entered Total Hours permit zero; nursing litter size must be at least 1 and an activity at least 0.01 hours. Interactive input conversion requires JavaScript.")
+para("This is a fresh-install package: one regenerated initial schema includes the measurement-unit markers and permanent deceased-status triggers. There are no incremental upgrade migrations, version checks or data transforms.", "note")
+
+page("5. Animal photos and branding")
 para(
     "Public cards and profiles use optimized assets. Original files remain available for authorized backend purposes with their original download filenames. Each official gallery allows five photos, with cover selection, thumbnails, previous/next controls and a keyboard-accessible large-image view."
 )
@@ -507,7 +528,7 @@ table(
         ],
         [
             "Cleanup",
-            "Cancellation removes pending files immediately. Startup, opportunistic checks and a cleanup service remove expired batches. PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES defaults to 60.",
+            "Cancellation removes pending files. Staff keep the saved profile/gallery; volunteer written fields and selections return to the form without being submitted. Startup, opportunistic checks and a cleanup service remove expired batches. PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES defaults to 60.",
         ],
     ],
     [1.4, 5.7],
@@ -535,28 +556,29 @@ table(
     [0.85, 2.65, 3.6],
 )
 para(
-    "Branding uses the same fixed-image 3 x 3 selector without stretching non-square sources. Each selected image uploads once with progress into a private temporary session. Save sends its reference and crop coordinates, with processing status beside Save settings. Image selection, removal and deliberate crop changes start the configured timer. Page layout, resizing and name/color-only changes do not. The notice separates the countdown and a distinct discard button. The preview includes sample navigation/cards and a general Cancel action. Static SVG logos are rasterized without external resources (512 KiB limit). References are restricted by administrator, asset type and expiry. Discard and successful saves remove temporary files. Abandoned sessions use the animal-upload expiry and cleanup schedule. Atomic saves apply all settings and crops; validation failures retain drafts for retry. Successful saves open freshly initialized settings. Favicon fallback is dedicated icon, then logo, then a color-matched heart.",
+    "Branding uses the same fixed-image 3 x 3 selector without stretching non-square sources. Each selected image uploads once with progress into a private temporary session. Save sends its reference and crop coordinates, with processing status beside Save settings. Image selection, removal and deliberate crop changes start the configured timer. Page layout, resizing and name/color-only changes do not. The notice separates the countdown and a distinct discard button. The preview includes sample navigation/cards and a general Cancel action. Static SVG logos are rasterized without external resources (512 KiB limit). References are restricted by administrator, asset type and expiry. Image-only discard keeps unsaved name/colors; general Cancel discards all unsaved settings. Both discard and successful saves remove temporary files. Abandoned sessions use the animal-upload expiry and cleanup schedule. Atomic saves apply all settings and crops; validation failures retain drafts for retry. Successful saves open freshly initialized settings. Favicon fallback is dedicated icon, then logo, then a color-matched heart.",
     "small",
 )
 
 # 6
-page("5. Volunteer contributions and hours")
+page("6. Volunteer contributions and hours")
 head("Submission and review")
+para("Approval-display changes and new logging are deferred. This package retains the existing review flow and per-animal history.", "small")
 para(
-    "Volunteers submit observations, temperament/good-with suggestions, notes and candidate photos. My contributions shows only the signed-in volunteer's text/photos, without status, reviewer identity or rejection reasons. Staff filter the review queue by animal and status. Temperament and Good With use multiple checkboxes, with Unknown exclusive in each group."
+    "Volunteers submit observations, checkbox suggestions, notes and candidate photos. Unknown is exclusive within each checkbox group. My contributions shows their own text/photos without review status, reviewer or rejection reasons. Staff search animals by name/ID with 20 suggestions per page in a bounded, keyboard-accessible picker."
 )
 bullets(
     [
-        "Up to five candidate photos may be submitted, regardless of the current official photo count. Candidates do not reserve gallery positions or become public automatically.",
-        "After the complete upload succeeds, each candidate is cropped before the proposal enters the staff review queue.",
-        "Employees and Administrators review actual candidate previews beside the current official gallery. They select candidates to add and official photos to remove.",
-        "Approval locks the submission and animal, recalculates capacity, and rejects a result above five official photos. Multiple pending submissions are therefore checked against current gallery state at each approval.",
+        "Volunteers may propose five candidate photos regardless of gallery occupancy. Candidates do not reserve slots or become public automatically.",
+        "Each candidate is cropped after upload succeeds. Image cancellation returns written fields to the form without submitting the proposal.",
+        "Staff review candidate previews beside the official gallery, choosing candidates to add and official photos to remove.",
+        "Approval locks the submission/animal and rechecks current gallery capacity. A result above five official photos is rejected.",
     ]
 )
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")
 para(
-    "Administrators replace a Volunteer account's Total Hours through Manage users. The adjustment becomes the entered total minus the sum of recorded activities. Entries are never rewritten by this operation. Employees and Administrators can add, edit or delete individual activities, with a separate acknowledgement page for deletion."
+    "Administrators replace Total Hours through Manage users. The entered total minus recorded activities becomes the adjustment; activity entries remain unchanged. Staff can add/edit activities or delete them after acknowledgement."
 )
 table(
     [
@@ -569,7 +591,7 @@ table(
     [3.05, 1.15, 1.45, 1.45],
 )
 para(
-    "Staff can search volunteers by name/ID, sort columns, paginate and see last activity. Activity types are fixed. Activity and replacement-total inputs reject negative numbers. The stored adjustment is intentionally signed: replacing 5 recorded hours with a total of 2 stores -3. Later activity changes preserve that adjustment, so calculated totals are not silently clamped."
+    "Staff search volunteers by name/ID, sort, paginate and see last activity. Activity types are fixed. Inputs reject negative hours, but adjustments are signed: replacing 5 recorded hours with 2 stores -3. Later activities preserve the adjustment; totals are not silently clamped."
 )
 head("Account controls")
 para(
@@ -577,11 +599,11 @@ para(
 )
 head("Role changes preserve volunteer records")
 para(
-    "Reassigning Volunteer to Employee or Administrator preserves all activities and the adjustment but hides Volunteer Hours for that account. It also leaves the volunteer-management list. Restoring Volunteer makes the preserved total visible again. The Total Hours replacement control is enabled only for Volunteer accounts."
+    "Changing Volunteer to Employee/Administrator hides their hours and removes them from the volunteer list without deleting activities or the adjustment. Restoring Volunteer reveals the preserved total. Total replacement is available only for Volunteers."
 )
 
 # 7
-page("6. Docker deployment and configuration")
+page("7. Docker deployment and configuration")
 table(
     [
         ["Service", "Responsibility", "Persistence / exposure"],
@@ -646,7 +668,7 @@ table(
 )
 
 # 8
-page("7. Installation and first-run setup")
+page("8. Installation and first-run setup")
 head("Installation and startup")
 para(
     "Extract the tail-trails folder, configure .env and start the application with Docker Compose. PostgreSQL and uploaded assets persist in folders beside the Compose file.",
@@ -678,7 +700,7 @@ bullets(
         "State transitions lock a shared database row. Setup closes permanently on completion; repeated requests and restarts cannot reseed or reopen it. Production selection also blocks explicit demo seeding.",
     ]
 )
-page("8. Operations and verification")
+page("9. Operations and verification")
 head("System information")
 para(
     "An administrator-only read-only page reports build/Python/Django versions, timezone, database connectivity/latency/migration, upload path/free disk capacity, image limits, CPU name/logical count/load, uptime, process memory, RAM and swap. Memory/storage use IEC units such as GiB and TiB. Values are container-visible and may reflect cgroup limits or host-kernel values."
@@ -703,6 +725,8 @@ para(
 code("""# Automated checks (Python environment + locked dependencies)
 DB_ENGINE=sqlite python manage.py test
 node tests/test_common_controls.js
+node tests/test_measurement_controls.js
+node tests/test_submission_picker.js
 node tests/test_branding_ui.js
 node tests/test_unsigned_inputs.js  # Optional; requires Node.js
 

@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "shelter",
 ]
 MIDDLEWARE = [
+    "shelter.middleware.MeasurementUnitsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -132,3 +133,12 @@ PHOTO_BATCH_TTL_MINUTES = int(os.getenv("PHOTO_BATCH_TTL_MINUTES", "30"))
 PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES = int(
     os.getenv("PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES", "60")
 )
+
+# Animal measurement inputs and displays; database values remain metric.
+DEFAULT_MEASUREMENT_UNITS = (
+    os.getenv("DEFAULT_MEASUREMENT_UNITS", "imperial").strip().lower()
+)
+if DEFAULT_MEASUREMENT_UNITS not in {"imperial", "metric"}:
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("DEFAULT_MEASUREMENT_UNITS must be imperial or metric.")

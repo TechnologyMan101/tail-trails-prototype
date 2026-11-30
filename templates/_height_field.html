@@ -1,0 +1,14 @@
+<section class="field-row measurement-field" data-measurement="height">
+  <div class="measurement-heading"><span class="quantity-label">Height</span></div>
+  {{ form.height_source }}
+  <div class="measurement-input-row"><div class="measurement-numbers">
+  <div data-metric-inputs {% if form.height_units != 'metric' %}hidden{% endif %}><label for="{{ form.height.id_for_label }}">Centimeters</label>{{ form.height }}</div>
+  <div data-imperial-inputs {% if form.height_units != 'imperial' %}hidden{% endif %}><label for="{{ form.height_in.id_for_label }}">Inches</label>{{ form.height_in }}</div>
+  </div><div class="quantity-unit"><label for="height-display-unit">Units</label><select id="height-display-unit" name="height_display_unit" data-measurement-unit disabled><option value="imperial" {% if form.height_units == 'imperial' %}selected{% endif %}>in</option><option value="metric" {% if form.height_units == 'metric' %}selected{% endif %}>cm</option></select></div></div>
+  <p class="field-help" data-measurement-help>{% if form.height_units == 'metric' %}One decimal place (0.1 cm = 1 mm).{% else %}Inches to one decimal place.{% endif %}</p>
+  <p class="field-help" data-measurement-equivalent aria-live="polite"></p>
+  <p class="field-help" data-measurement-source>{% if animal.height != None and animal %}Recorded: {{ animal.height }} cm. Switching units alone keeps this value.{% endif %}</p>
+  <button type="button" class="text-button measurement-clear" data-measurement-clear hidden>Clear height</button>
+  {{ form.height.errors }}{{ form.height_in.errors }}{{ form.height_source.errors }}
+  <noscript><p class="field-help">Enable JavaScript to edit these measurements or switch units.</p></noscript>
+</section>

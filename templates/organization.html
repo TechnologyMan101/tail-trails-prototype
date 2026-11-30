@@ -10,8 +10,9 @@
       <p>Image changes are temporary until you save settings.</p>
       <p class="branding-session-time">Time remaining: <strong data-branding-countdown role="timer" aria-live="off"></strong></p>
       <p data-branding-session-status role="status" aria-live="polite"></p>
+      <p class="branding-discard-help" id="branding-discard-help">Only unsaved image changes are discarded. Your saved images and any unsaved name or color changes are kept.</p>
     </div>
-    <button type="button" class="button danger" data-branding-discard>Discard image changes</button>
+    <button type="button" class="button danger" aria-describedby="branding-discard-help" data-branding-discard>Discard image changes</button>
   </div>
   <div class="flash error wide" data-branding-errors hidden role="alert" tabindex="-1"></div>
   <section class="form-section branding-editor">
@@ -23,15 +24,15 @@
       <h3>Logo</h3><p>JPG, PNG, or static SVG (SVG maximum 512 KiB), up to {{ branding_max_size }} MiB. Select a square crop; transparent areas are preserved.</p>
       {{ form.logo_upload }}{{ form.logo_upload.errors }}{{ form.logo_crop }}{{ form.logo_pending_token }}{{ form.logo_crop.errors }}
       <div class="crop-stage-shell"><div class="crop-selection-stage compact-stage" data-crop-stage>{% if org.logo or org.logo_original %}<img src="{% url 'branding_preview' 'logo' %}" alt="Logo crop preview" data-crop-image>{% else %}<img alt="Logo crop preview" data-crop-image hidden>{% endif %}<span data-crop-placeholder {% if org.logo or org.logo_original %}hidden{% endif %}>Choose a logo to preview and crop</span><div class="crop-selection" data-crop-selection hidden tabindex="0" role="application" aria-label="Move the square logo crop. Use arrow keys to move it."><i class="crop-grid vertical one"></i><i class="crop-grid vertical two"></i><i class="crop-grid horizontal one"></i><i class="crop-grid horizontal two"></i><button type="button" class="crop-handle nw" data-crop-handle="nw" aria-label="Resize crop from top left"></button><button type="button" class="crop-handle ne" data-crop-handle="ne" aria-label="Resize crop from top right"></button><button type="button" class="crop-handle sw" data-crop-handle="sw" aria-label="Resize crop from bottom left"></button><button type="button" class="crop-handle se" data-crop-handle="se" aria-label="Resize crop from bottom right"></button></div></div></div>
-      <p class="crop-status" data-crop-status aria-live="polite">Move or resize the square selection. The image remains fixed.</p>
+      <p class="crop-status" data-crop-status aria-live="polite">Move the square selection or drag a corner to choose the area to show.</p>
       {% if org.logo or org.logo_original %}<label class="remove-branding">{{ form.logo_remove }} Remove the current logo</label>{% endif %}
     </section>
 
     <section class="branding-asset" data-branding-cropper data-kind="banner" data-ratio="{{ branding_banner_ratio|default:'3' }}">
-      <h3>Homepage banner</h3><p>JPG, PNG, HEIC, or HEIF, up to {{ branding_max_size }} MiB. Select the visible crop for the configured banner ratio.</p>
+      <h3>Homepage banner</h3><p>JPG, PNG, HEIC, or HEIF, up to {{ branding_max_size }} MiB. Choose the area to show across the homepage.</p>
       {{ form.banner_upload }}{{ form.banner_upload.errors }}{{ form.banner_crop }}{{ form.banner_pending_token }}{{ form.banner_crop.errors }}
       <div class="crop-stage-shell"><div class="crop-selection-stage banner-stage" data-crop-stage>{% if org.banner or org.banner_original %}<img src="{% url 'branding_preview' 'banner' %}" alt="Banner crop preview" data-crop-image>{% else %}<img alt="Banner crop preview" data-crop-image hidden>{% endif %}<span data-crop-placeholder {% if org.banner or org.banner_original %}hidden{% endif %}>Choose a banner to preview and crop</span><div class="crop-selection" data-crop-selection hidden tabindex="0" role="application" aria-label="Move the banner crop. Use arrow keys to move it."><i class="crop-grid vertical one"></i><i class="crop-grid vertical two"></i><i class="crop-grid horizontal one"></i><i class="crop-grid horizontal two"></i><button type="button" class="crop-handle nw" data-crop-handle="nw" aria-label="Resize crop from top left"></button><button type="button" class="crop-handle ne" data-crop-handle="ne" aria-label="Resize crop from top right"></button><button type="button" class="crop-handle sw" data-crop-handle="sw" aria-label="Resize crop from bottom left"></button><button type="button" class="crop-handle se" data-crop-handle="se" aria-label="Resize crop from bottom right"></button></div></div></div>
-      <p class="crop-status" data-crop-status aria-live="polite">Move or resize the banner selection. Its configured ratio stays locked.</p>
+      <p class="crop-status" data-crop-status aria-live="polite">Move the selection or drag a corner to frame your banner.</p>
       {% if org.banner or org.banner_original %}<label class="remove-branding">{{ form.banner_remove }} Remove the current banner</label>{% endif %}
     </section>
 
@@ -39,7 +40,7 @@
       <h3>Browser icon</h3><p>JPG or PNG, up to {{ branding_max_size }} MiB. Select a square crop. When omitted, the square logo or default heart is used.</p>
       {{ form.favicon_upload }}{{ form.favicon_upload.errors }}{{ form.favicon_crop }}{{ form.favicon_pending_token }}{{ form.favicon_crop.errors }}
       <div class="crop-stage-shell"><div class="crop-selection-stage compact-stage" data-crop-stage>{% if org.favicon or org.favicon_original %}<img src="{% url 'branding_preview' 'favicon' %}" alt="Favicon crop preview" data-crop-image>{% else %}<img alt="Favicon crop preview" data-crop-image hidden>{% endif %}<span data-crop-placeholder {% if org.favicon or org.favicon_original %}hidden{% endif %}>Choose a favicon to preview and crop</span><div class="crop-selection" data-crop-selection hidden tabindex="0" role="application" aria-label="Move the square favicon crop. Use arrow keys to move it."><i class="crop-grid vertical one"></i><i class="crop-grid vertical two"></i><i class="crop-grid horizontal one"></i><i class="crop-grid horizontal two"></i><button type="button" class="crop-handle nw" data-crop-handle="nw" aria-label="Resize crop from top left"></button><button type="button" class="crop-handle ne" data-crop-handle="ne" aria-label="Resize crop from top right"></button><button type="button" class="crop-handle sw" data-crop-handle="sw" aria-label="Resize crop from bottom left"></button><button type="button" class="crop-handle se" data-crop-handle="se" aria-label="Resize crop from bottom right"></button></div></div></div>
-      <p class="crop-status" data-crop-status aria-live="polite">Move or resize the square selection. The image remains fixed.</p>
+      <p class="crop-status" data-crop-status aria-live="polite">Move the square selection or drag a corner to choose the area to show.</p>
       {% if org.favicon or org.favicon_original %}<label class="remove-branding">{{ form.favicon_remove }} Remove the current favicon</label>{% endif %}
     </section>
 
@@ -50,7 +51,8 @@
       <progress id="branding-save-progress" data-branding-save-progress max="100" value="0">0%</progress>
       <p data-branding-save-message></p>
     </div>
-    <div class="form-footer"><button class="button ghost" type="button" data-branding-cancel>Cancel changes</button><button class="button primary" type="submit">Save settings</button></div>
+    <p class="field-help" id="branding-cancel-help">Cancel changes discards all unsaved settings, including the name, colors and image edits. Your saved settings are kept.</p>
+    <div class="form-footer"><button class="button ghost" type="button" aria-describedby="branding-cancel-help" data-branding-cancel>Cancel changes</button><button class="button primary" type="submit">Save settings</button></div>
   </section>
   <aside class="preview-card">
     <span class="eyebrow">Live preview</span>

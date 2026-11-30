@@ -130,14 +130,14 @@ const initializeUnsignedNumbers = (context = document) => {
   $$('[data-nonnegative-decimal]', context).forEach((input) => {
     if (input.dataset.unsignedInitialized === 'true') return;
     input.dataset.unsignedInitialized = 'true';
-    const precision = Number(input.dataset.nonnegativeDecimal);
-    const valid = precision ? new RegExp(`^\\d*(?:\\.\\d{0,${precision}})?$`) : /^\d*$/;
-    let previous = valid.test(input.value) ? input.value : '';
+    const valid = () => { const precision = Number(input.dataset.nonnegativeDecimal); return precision ? new RegExp(`^\\d*(?:\\.\\d{0,${precision}})?$`) : /^\d*$/; };
+    let previous = valid().test(input.value) ? input.value : '';
+    input.addEventListener('unsignedprecisionchange', () => { previous = valid().test(input.value) ? input.value : ''; });
     input.addEventListener('beforeinput', (event) => {
-      if (event.data && /[-+eE]/.test(event.data)) event.preventDefault();
+      if (event.data && (/[-+eE]/.test(event.data) || (!Number(input.dataset.nonnegativeDecimal) && event.data.includes('.')))) event.preventDefault();
     });
     input.addEventListener('input', () => {
-      if (valid.test(input.value)) previous = input.value;
+      if (valid().test(input.value)) previous = input.value;
       else input.value = previous;
     });
     input.addEventListener('blur', () => {
@@ -608,6 +608,10 @@ if (brandingForm) {
     discardButton.disabled = true;
     try {
       const data = new FormData(); data.append('action', 'discard');
+      data.append('preserve_fields', '1');
+      ['name', 'primary_color', 'secondary_color'].forEach((name) => {
+        const field = $(`[name="${name}"]`, brandingForm); if (field) data.append(name, field.value);
+      });
       const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:{'X-CSRFToken':csrfToken}, body:data});
       if (!response.ok) throw new Error('Image changes could not be discarded. Try again.');
       window.location.reload();
@@ -696,6 +700,7 @@ if (brandingForm) {
       picker.value = value;
       document.documentElement.style.setProperty(variable, value);
     };
+    if (textInput) apply(textInput.value);
     picker.addEventListener('input', () => { if (textInput) textInput.value = picker.value.toUpperCase(); apply(picker.value); });
     textInput?.addEventListener('input', () => apply(textInput.value));
   });
@@ -777,7 +782,7 @@ if (brandingForm) {
             if (version !== previewVersion) { resolve(); return; }
             imageReady(false);
             pendingInput.value = result.pending_token;
-            status.textContent = `Uploaded ${file.name}. Move or resize the 3×3 selection; saving will not upload this file again.`;
+            status.textContent = `Uploaded ${file.name}. Move or resize the selection to choose the area to show.`;
             if (kind === 'banner') $('[data-live-banner]', brandingForm)?.style.setProperty('background-image', `linear-gradient(#173d32b8,#173d32b8),url("${result.preview_url}")`);
             if (kind === 'logo') {
               const logo = $('[data-live-logo]', brandingForm); if (logo) { logo.src = result.preview_url; logo.hidden = false; }
@@ -897,3 +902,190 @@ if (systemRefreshForm) {
   window.addEventListener('beforeunload', closeSystemStream);
   startSystemStream();
 }
+
+// Searchable, bounded animal suggestions for the staff submission queue.
+$$('[data-queue-animal-picker]').forEach((picker) => {
+  const input = $('[data-queue-animal-query]', picker);
+  const selected = $('[data-queue-animal-id]', picker);
+  const popup = $('[data-queue-animal-results]', picker);
+  const options = $('[data-queue-animal-options]', picker);
+  const count = $('[data-queue-animal-count]', picker);
+  const message = $('[data-queue-animal-message]', picker);
+  const previous = $('[data-queue-animal-previous]', picker);
+  const next = $('[data-queue-animal-next]', picker);
+  let controller = null, timer = null, revision = 0, page = 1, active = -1, buttons = [];
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-haspopup', 'listbox');
+  input.setAttribute('aria-controls', options.id);
+  input.setAttribute('aria-expanded', 'false');
+  const setActive = (index) => {
+    active = index;
+    buttons.forEach((button, i) => button.classList.toggle('is-active', i === active));
+    if (buttons[active]) {
+      input.setAttribute('aria-activedescendant', buttons[active].id);
+      buttons[active].scrollIntoView({block:'nearest'});
+    } else input.removeAttribute('aria-activedescendant');
+  };
+  const cancel = () => { clearTimeout(timer); controller?.abort(); revision += 1; };
+  const close = () => {
+    cancel(); popup.hidden = true; input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-busy'); setActive(-1);
+  };
+  const open = () => { popup.hidden = false; input.setAttribute('aria-expanded', 'true'); };
+  const choose = (animal) => {
+    selected.value = animal?.id || '';
+    input.value = animal?.label || '';
+    input.focus({preventScroll:true}); close();
+  };
+  const renderOption = (animal) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.tabIndex = -1; button.className = 'queue-animal-option';
+    button.id = `${options.id}-${buttons.length}`;
+    button.setAttribute('role', 'option');
+    button.setAttribute('aria-selected', String(selected.value === (animal?.id || '')));
+    const name = document.createElement('span'); name.textContent = animal?.name || 'All animals';
+    button.append(name);
+    if (animal) { const id = document.createElement('small'); id.textContent = animal.animal_id; button.append(id); }
+    button.addEventListener('pointerdown', (event) => event.preventDefault());
+    button.addEventListener('click', () => choose(animal));
+    buttons.push(button); options.append(button);
+  };
+  const load = async (requestedPage = 1) => {
+    cancel(); const current = revision; controller = new AbortController();
+    open(); input.setAttribute('aria-busy', 'true');
+    options.replaceChildren(); buttons = []; setActive(-1);
+    count.textContent = '…'; message.textContent = 'Loading animals…'; previous.disabled = next.disabled = true;
+    const url = new URL(picker.dataset.searchUrl, window.location.href);
+    url.searchParams.set('q', selected.value ? '' : input.value.trim()); url.searchParams.set('page', requestedPage);
+    try {
+      const response = await fetch(url, {signal:controller.signal, headers:{'Accept':'application/json'}});
+      if (!response.ok) throw new Error('Animal search failed.');
+      const data = await response.json();
+      if (current !== revision) return;
+      page = data.page; renderOption(null); data.results.forEach(renderOption);
+      count.textContent = data.count ? `${data.start}–${data.end} of ${data.count}` : '0 matches';
+      message.textContent = data.count ? 'Choose an animal, or choose All animals to clear the selection.' : 'No matching animals with submissions. Try another name or ID.';
+      previous.disabled = !data.has_previous; next.disabled = !data.has_next;
+    } catch (error) {
+      if (current === revision && error.name !== 'AbortError') {
+        count.textContent = ''; message.textContent = 'Could not load suggestions. Try searching again, or use Filter with the text entered.';
+      }
+    } finally { if (current === revision) input.removeAttribute('aria-busy'); }
+  };
+  input.addEventListener('focus', () => load());
+  input.addEventListener('input', () => {
+    selected.value = ''; cancel(); options.replaceChildren(); buttons = []; setActive(-1);
+    open(); message.textContent = 'Searching…'; count.textContent = ''; previous.disabled = next.disabled = true;
+    timer = setTimeout(() => load(), 250);
+  });
+  input.addEventListener('keydown', async (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); close(); }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault(); if (popup.hidden) await load();
+      if (buttons.length) setActive(active < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (active + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length);
+    }
+    if (event.key === 'Enter' && !popup.hidden && active >= 0) { event.preventDefault(); buttons[active].click(); }
+  });
+  previous.addEventListener('click', () => load(page - 1));
+  next.addEventListener('click', () => load(page + 1));
+  document.addEventListener('pointerdown', (event) => { if (!picker.contains(event.target)) close(); });
+  document.addEventListener('focusin', (event) => { if (!picker.contains(event.target)) close(); });
+});
+
+// Live age and measurement controls.
+const measurementMath = {
+  fraction(text) {
+    if (!/^(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(text)) return null;
+    const [whole, decimals = ''] = text.split('.');
+    return {n:BigInt((whole || '0') + decimals), d:10n ** BigInt(decimals.length)};
+  },
+  multiply: (value, n, d = 1n) => ({n:value.n * n, d:value.d * d}),
+  sum: (left, right) => ({n:left.n * right.d + right.n * left.d, d:left.d * right.d}),
+  fixed(value, places) {
+    const scale = 10n ** BigInt(places);
+    const rounded = (value.n * scale * 2n + value.d) / (2n * value.d);
+    const digits = String(rounded).padStart(places + 1, '0');
+    return places ? `${digits.slice(0, -places)}.${digits.slice(-places)}` : digits;
+  },
+  weightParts(kg) {
+    const total = this.multiply(kg, 1000000000000n, 28349523125n);
+    let pounds = total.n / (total.d * 16n);
+    const remainder = {n:total.n - pounds * 16n * total.d, d:total.d};
+    let ounces = this.fixed(remainder, 1);
+    if (Number(ounces) >= 16) { pounds += 1n; ounces = '0.0'; }
+    return [String(pounds), ounces];
+  },
+};
+$$('[data-age-control]').forEach((group) => {
+  const age = $('[name="age"]', group), units = $('[name="age_unit"]', group), help = $('[data-age-help]', group);
+  help.setAttribute('aria-live', 'polite');
+  const sync = (changed = false) => {
+    const weeks = units.value === 'Weeks';
+    age.dataset.nonnegativeDecimal = weeks ? '0' : '1';
+    age.setAttribute('inputmode', weeks ? 'numeric' : 'decimal');
+    age.setAttribute('pattern', weeks ? '[0-9]+' : '[0-9]+(?:[.][0-9]{1,1})?');
+    let reset = false;
+    if (weeks && age.value && Number.isFinite(Number(age.value))) {
+      if (Number.isInteger(Number(age.value))) age.value = String(Number(age.value));
+      else if (changed) { age.value = ''; reset = true; }
+    }
+    age.setCustomValidity(weeks && age.value && !Number.isInteger(Number(age.value)) ? 'Enter a whole number of weeks.' : '');
+    help.textContent = reset ? 'Weeks use whole numbers. Please enter the age again.' : weeks ? 'Enter whole weeks.' : 'Months and years allow one decimal place.';
+    age.dispatchEvent(new Event('unsignedprecisionchange'));
+  };
+  units.addEventListener('change', () => sync(true));
+  age.addEventListener('input', () => age.setCustomValidity(units.value === 'Weeks' && age.value && !Number.isInteger(Number(age.value)) ? 'Enter a whole number of weeks.' : ''));
+  sync();
+});
+const measurementGroups = $$('[data-measurement]');
+measurementGroups.forEach((group) => {
+  const kind = group.dataset.measurement;
+  const metric = $(`[name="${kind}"]`, group), source = $(`[name="${kind}_source"]`, group);
+  const pounds = $('[name="weight_lb"]', group), ounces = $('[name="weight_oz"]', group), inches = $('[name="height_in"]', group);
+  const units = $('[data-measurement-unit]', group), help = $('[data-measurement-help]', group), equivalent = $('[data-measurement-equivalent]', group);
+  const metricPanel = $('[data-metric-inputs]', group), imperialPanel = $('[data-imperial-inputs]', group);
+  const inputs = kind === 'weight' ? [metric, pounds, ounces] : [metric, inches];
+  inputs.forEach((field) => { field.disabled = false; }); units.disabled = false;
+  const value = (field) => field.value.trim() === '' ? null : Number(field.value);
+  const resetCache = (field) => field.dispatchEvent(new Event('unsignedprecisionchange'));
+  const canonical = () => {
+    if (source.value === 'metric') return measurementMath.fraction(metric.value);
+    if (kind === 'height') { const amount = measurementMath.fraction(inches.value); return amount ? measurementMath.multiply(amount, 254n, 100n) : null; }
+    if (!pounds.value && !ounces.value) return null;
+    const lb = measurementMath.fraction(pounds.value || '0'), oz = measurementMath.fraction(ounces.value || '0');
+    return lb && oz ? measurementMath.multiply(measurementMath.sum(measurementMath.multiply(lb, 16n), oz), 28349523125n, 1000000000000n) : null;
+  };
+  const valid = () => {
+    const bad = source.value === 'imperial' && ounces && value(ounces) !== null && value(ounces) >= 16;
+    ounces?.setCustomValidity(bad ? 'Ounces must be from 0 to 15.9. Enter whole pounds in the pounds box.' : '');
+    return !bad;
+  };
+  const show = (target) => {
+    const amount = canonical();
+    if (target !== source.value) {
+      if (target === 'metric') { metric.value = amount === null ? '' : measurementMath.fixed(amount, kind === 'weight' ? 3 : 1); resetCache(metric); }
+      else if (kind === 'weight') {
+        [pounds.value, ounces.value] = amount === null ? ['', ''] : measurementMath.weightParts(amount);
+        resetCache(pounds); resetCache(ounces);
+      } else { inches.value = amount === null ? '' : measurementMath.fixed(measurementMath.multiply(amount, 100n, 254n), 1); resetCache(inches); }
+    }
+    units.value = target; metricPanel.hidden = target !== 'metric'; imperialPanel.hidden = target !== 'imperial';
+    help.textContent = kind === 'weight' ? (target === 'metric' ? 'Up to three decimal places (0.001 kg = 1 g).' : 'Whole pounds and ounces to one decimal place (0–15.9 oz).') : (target === 'metric' ? 'One decimal place (0.1 cm = 1 mm).' : 'Inches to one decimal place.');
+    equivalent.textContent = amount === null ? '' : target === 'imperial' ? `≈ ${measurementMath.fixed(amount, kind === 'weight' ? 3 : 1)} ${kind === 'weight' ? 'kg' : 'cm'}` : kind === 'weight' ? `≈ ${measurementMath.weightParts(amount).join(' lb ')} oz` : `≈ ${measurementMath.fixed(measurementMath.multiply(amount, 100n, 254n), 1)} in`;
+  };
+  group.measurementControl = {show, valid, units, get display() { return metricPanel.hidden ? 'imperial' : 'metric'; }};
+  const edited = () => { source.value = units.value; valid(); show(units.value); };
+  inputs.forEach((field) => { field.addEventListener('input', edited); field.addEventListener('change', edited); });
+  units.addEventListener('change', () => {
+    const target = units.value;
+    const invalid = measurementGroups.find((item) => !item.measurementControl.valid());
+    if (invalid) { units.value = group.measurementControl.display; $('[name="weight_oz"]', invalid)?.reportValidity(); return; }
+    measurementGroups.forEach((item) => item.measurementControl.show(target));
+    document.cookie = `tailtrails_units=${target}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+  });
+  const clear = $('[data-measurement-clear]', group); clear.hidden = false;
+  clear.addEventListener('click', () => { inputs.forEach((field) => { field.value = ''; resetCache(field); }); source.value = units.value; valid(); show(units.value); });
+  valid(); show(units.value);
+});
+$$('[data-display-measurement-units]').forEach((select) => select.addEventListener('change', () => select.form.requestSubmit()));

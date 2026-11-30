@@ -1,0 +1,14 @@
+<section class="field-row measurement-field" data-measurement="weight">
+  <div class="measurement-heading"><span class="quantity-label">Weight</span></div>
+  {{ form.weight_source }}
+  <div class="measurement-input-row"><div class="measurement-numbers">
+  <div data-metric-inputs {% if form.weight_units != 'metric' %}hidden{% endif %}><label for="{{ form.weight.id_for_label }}">Kilograms</label>{{ form.weight }}</div>
+  <div class="imperial-weight-inputs" data-imperial-inputs {% if form.weight_units != 'imperial' %}hidden{% endif %}><div><label for="{{ form.weight_lb.id_for_label }}">Pounds</label>{{ form.weight_lb }}</div><div><label for="{{ form.weight_oz.id_for_label }}">Ounces</label>{{ form.weight_oz }}</div></div>
+  </div><div class="quantity-unit"><label for="weight-display-unit">Units</label><select id="weight-display-unit" name="weight_display_unit" data-measurement-unit disabled><option value="imperial" {% if form.weight_units == 'imperial' %}selected{% endif %}>lb / oz</option><option value="metric" {% if form.weight_units == 'metric' %}selected{% endif %}>kg</option></select></div></div>
+  <p class="field-help" data-measurement-help>{% if form.weight_units == 'metric' %}Up to three decimal places (0.001 kg = 1 g).{% else %}Whole pounds and ounces to one decimal place (0–15.9 oz).{% endif %}</p>
+  <p class="field-help" data-measurement-equivalent aria-live="polite"></p>
+  <p class="field-help" data-measurement-source>{% if animal.weight != None and animal %}Recorded: {{ animal.weight }} kg. Switching units alone keeps this value.{% endif %}</p>
+  <button type="button" class="text-button measurement-clear" data-measurement-clear hidden>Clear weight</button>
+  {{ form.weight.errors }}{{ form.weight_lb.errors }}{{ form.weight_oz.errors }}{{ form.weight_source.errors }}
+  <noscript><p class="field-help">Enable JavaScript to edit these measurements or switch units.</p></noscript>
+</section>

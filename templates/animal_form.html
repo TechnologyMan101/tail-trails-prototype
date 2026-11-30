@@ -11,7 +11,11 @@
   {% csrf_token %}
   {% if form.errors %}<div class="flash error wide" role="alert" tabindex="-1" data-animal-errors><strong>The profile was not saved. Please correct the following:</strong><ul>{% for field in form %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
   {% for field in form %}
-    {% if field.name == 'has_microchip' %}
+    {% if field.name == 'breed' %}
+      <div class="animal-identity-row wide">{% include '_animal_field.html' with field=field %}<div class="identity-facts">{% include '_age_field.html' %}{% include '_animal_field.html' with field=form.sex %}</div></div>
+    {% elif field.name == 'weight' %}{% include '_weight_field.html' %}
+    {% elif field.name == 'height' %}{% include '_height_field.html' %}
+    {% elif field.name == 'has_microchip' %}
       <section class="field-row wide microchip-group"><div><label class="confirmation-check" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>{{ field.errors }}</div><div class="microchip-id-box" data-animal-field="microchip"><label for="{{ form.microchip.id_for_label }}">Microchip ID</label>{{ form.microchip }}{{ form.microchip.errors }}</div></section>
     {% elif field.name == 'held_at' %}
       <div class="context-trigger-row wide">{% include '_animal_field.html' with field=form.placed_date %}{% include '_animal_field.html' with field=field %}</div>
@@ -19,7 +23,7 @@
     {% elif field.name == 'spay_status' %}
       {% include '_animal_field.html' with field=field wide=True %}
       {% include '_conditional_animal_table.html' with group=form.litter_group %}
-    {% elif field.name not in form.context_field_names and field.name != 'microchip' and field.name != 'photos' and field.name != 'status' and field.name != 'is_archived' and field.name != 'deceased_reason' and field.name != 'deceased_confirm' and field.name != 'deceased_password' %}
+    {% elif field.name not in form.context_field_names and field.name not in form.quantity_field_names and field.name != 'microchip' and field.name != 'photos' and field.name != 'status' and field.name != 'is_archived' and field.name != 'deceased_reason' and field.name != 'deceased_confirm' and field.name != 'deceased_password' %}
       {% include '_animal_field.html' with field=field %}
     {% endif %}
   {% endfor %}

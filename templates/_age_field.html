@@ -1,0 +1,5 @@
+<div class="field-row age-field" data-age-control>
+  <div class="quantity-row"><div><label for="{{ form.age.id_for_label }}">Age *</label>{{ form.age }}</div><div class="quantity-unit"><label for="{{ form.age_unit.id_for_label }}">Units *</label>{{ form.age_unit }}</div></div>
+  <small class="field-help" data-age-help>{% if form.age_unit.value == 'Weeks' %}Enter whole weeks.{% else %}Months and years allow one decimal place.{% endif %}</small>
+  {{ form.age.errors }}{{ form.age_unit.errors }}
+</div>

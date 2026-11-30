@@ -280,6 +280,8 @@ class TailTrailsTests(TestCase):
             "breed": "Mix",
             "age": "3",
             "age_unit": "Years",
+            "weight_source": "metric",
+            "height_source": "metric",
             "sex": "Male",
             "intake_date": date.today(),
             "intake_type": "Stray",

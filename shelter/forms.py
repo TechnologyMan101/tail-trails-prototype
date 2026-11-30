@@ -7,6 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import MaxLengthValidator
 from .models import Animal, Organization, Submission, User, VolunteerHour
+from .measurements import KG_PER_OZ, CM_PER_IN, rounded, weight_parts, number
 from .images import PHOTO_ACCEPT, validate_photo_upload
 from .branding_images import BRANDING_ACCEPT, validate_branding_upload
 from .animal_options import BREEDS, PATTERNS, COLORS, TEMPERAMENTS, GOOD_WITH
@@ -54,6 +55,37 @@ class AnimalForm(forms.ModelForm):
     age = unsigned_decimal_field(Animal, "age", 1)
     weight = unsigned_decimal_field(Animal, "weight", 3)
     height = unsigned_decimal_field(Animal, "height", 1)
+    weight_source = forms.ChoiceField(
+        choices=[("metric", "Metric"), ("imperial", "Imperial")],
+        widget=forms.HiddenInput,
+    )
+    height_source = forms.ChoiceField(
+        choices=[("metric", "Metric"), ("imperial", "Imperial")],
+        widget=forms.HiddenInput,
+    )
+    weight_lb = forms.IntegerField(
+        label="Pounds",
+        required=False,
+        min_value=0,
+        max_value=220463,
+        widget=unsigned_number_input(0),
+    )
+    weight_oz = forms.DecimalField(
+        label="Ounces",
+        required=False,
+        min_value=0,
+        max_value=Decimal("15.9"),
+        decimal_places=1,
+        widget=unsigned_number_input(1),
+    )
+    height_in = forms.DecimalField(
+        label="Inches",
+        required=False,
+        min_value=0,
+        max_value=Decimal("39370.0"),
+        decimal_places=1,
+        widget=unsigned_number_input(1),
+    )
     litter_size = forms.IntegerField(
         required=False, min_value=1, widget=unsigned_number_input(0)
     )
@@ -98,7 +130,60 @@ class AnimalForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
+        units = kwargs.pop("measurement_units", settings.DEFAULT_MEASUREMENT_UNITS)
         super().__init__(*args, **kwargs)
+        self._stored_measurements = {
+            kind: getattr(self.instance, kind) for kind in ("weight", "height")
+        }
+        self.quantity_field_names = {
+            "age",
+            "age_unit",
+            "sex",
+            "weight_source",
+            "height_source",
+            "weight_lb",
+            "weight_oz",
+            "height_in",
+        }
+        self.measurement_display = {}
+        for kind in ("weight", "height"):
+            saved = self._stored_measurements[kind]
+            source = (
+                self.data.get(kind + "_source")
+                if self.is_bound
+                else ("metric" if saved is not None else units)
+            )
+            self.initial[kind + "_source"] = source
+            display = (
+                self.data.get(kind + "_display_unit", source)
+                if self.is_bound
+                else units
+            )
+            self.measurement_display[kind] = (
+                display if display in {"metric", "imperial"} else units
+            )
+            self.fields[kind].disabled = source == "imperial"
+            for name in (
+                ("weight_lb", "weight_oz") if kind == "weight" else ("height_in",)
+            ):
+                self.fields[name].disabled = source != "imperial"
+        self.weight_units = self.measurement_display["weight"]
+        self.height_units = self.measurement_display["height"]
+        if self.instance.weight is not None:
+            self.initial["weight_lb"], self.initial["weight_oz"] = weight_parts(
+                self.instance.weight
+            )
+        if self.instance.height is not None:
+            self.initial["height_in"] = number(
+                self.instance.height / CM_PER_IN, 1, fixed=True
+            )
+        age_units = (
+            self.data.get("age_unit") if self.is_bound else self.initial.get("age_unit")
+        )
+        if age_units == "Weeks":
+            self.fields["age"].widget = unsigned_number_input(0)
+            if not self.is_bound and self.initial.get("age") is not None:
+                self.initial["age"] = number(Decimal(self.initial["age"]), 0)
         self.fields["breed"].widget = forms.TextInput(
             attrs={
                 "data-chip-input": "breed",
@@ -272,6 +357,39 @@ class AnimalForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        age = cleaned.get("age")
+        if (
+            cleaned.get("age_unit") == "Weeks"
+            and age is not None
+            and age != age.to_integral_value()
+        ):
+            self.add_error("age", "Enter a whole number of weeks.")
+        for kind in ("weight", "height"):
+            source = cleaned.get(kind + "_source")
+            inputs = ("weight_lb", "weight_oz") if kind == "weight" else ("height_in",)
+            if source == "imperial" and not any(name in self.errors for name in inputs):
+                if kind == "weight":
+                    pounds, ounces = cleaned.get("weight_lb"), cleaned.get("weight_oz")
+                    value = (
+                        None
+                        if pounds is None and ounces is None
+                        else rounded(
+                            (Decimal(pounds or 0) * 16 + (ounces or 0)) * KG_PER_OZ, 3
+                        )
+                    )
+                else:
+                    inches = cleaned.get("height_in")
+                    value = None if inches is None else rounded(inches * CM_PER_IN, 1)
+                try:
+                    cleaned[kind] = self.fields[kind].clean(value)
+                except forms.ValidationError as exc:
+                    self.add_error(kind, exc)
+            if (
+                source
+                and kind in cleaned
+                and cleaned[kind] != self._stored_measurements[kind]
+            ):
+                setattr(self.instance, kind + "_input_unit", source)
         if not cleaned.get("has_microchip"):
             cleaned["microchip"] = ""
         if cleaned.get("status") == "Deceased" and not self.was_deceased:
@@ -349,12 +467,12 @@ class SubmissionForm(forms.ModelForm):
     temperament = forms.MultipleChoiceField(
         required=False,
         choices=[(v, v) for v in TEMPERAMENTS],
-        widget=forms.CheckboxSelectMultiple(attrs={"data-exclusive-unknown": ""}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
     )
     good_with = forms.MultipleChoiceField(
         required=False,
         choices=[(v, v) for v in GOOD_WITH],
-        widget=forms.CheckboxSelectMultiple(attrs={"data-exclusive-unknown": ""}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
     )
     photos = MultipleFileField(
         required=False,
