@@ -141,7 +141,7 @@ The root `VERSION` file is the only application-version source. Django reads it 
 For a new iteration, change only `VERSION` before testing and committing:
 
 ```bash
-printf '%s\n' '2026.11.30.4' > VERSION
+printf '%s\n' '2026.11.30.5' > VERSION
 ```
 
 Use the same value for the release commit, annotated Git tag, ZIP, and overview PDF. Do not add `APP_VERSION` to `.env` or Compose.
@@ -245,7 +245,7 @@ docker compose up --build -d
 curl http://127.0.0.1:${TAILTRAILS_PORT:-8000}/healthz
 ```
 
-Startup applies the Django schema and seeds demo records when the database is empty. Runtime folders persist across application restarts.
+Startup initializes the schema and opens first-run setup. Choose Demo or New production instance; demo records are created only by the Demo choice. Runtime folders persist across application restarts.
 
 When using a release tag different from the default branch, check out that exact tag before configuring and starting the services. Use `git switch main` before resuming development after a detached-tag checkout.
 
@@ -272,7 +272,7 @@ git push origin "v$version"
 `VERSION` supplies the application, health endpoint, static cache keys and overview PDF. Set it when preparing a release, then read its value into the PowerShell variable used by Git commands:
 
 ```powershell
-Set-Content -LiteralPath .\VERSION -Value '2026.11.30.4' -Encoding ascii
+Set-Content -LiteralPath .\VERSION -Value '2026.11.30.5' -Encoding ascii
 $version = (Get-Content -LiteralPath .\VERSION -Raw).Trim()
 ```
 

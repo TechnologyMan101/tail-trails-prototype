@@ -307,7 +307,7 @@ class TeamTestingTests(TestCase):
         self.assertEqual(response.context["counts"]["Pending"], 1)
         self.assertNotContains(response, "OTHER-QUEUE")
 
-    def test_checkbox_groups_allow_multiple_known_but_unknown_is_exclusive(self):
+    def test_volunteer_checkbox_groups_accept_multiple_known_choices(self):
         valid = SubmissionForm(
             {"temperament": ["Friendly", "Shy"], "good_with": ["Dogs", "Children"]}
         )
@@ -318,7 +318,7 @@ class TeamTestingTests(TestCase):
             invalid = SubmissionForm({field: ["Unknown", known]})
             self.assertFalse(invalid.is_valid())
             self.assertIn(field, invalid.errors)
-        self.assertTrue(SubmissionForm({"temperament": ["Unknown"]}).is_valid())
+        self.assertFalse(SubmissionForm({"temperament": ["Unknown"]}).is_valid())
 
     def test_age_size_color_and_spay_filters_and_public_scope(self):
         Animal.objects.filter(pk=self.available.pk).update(

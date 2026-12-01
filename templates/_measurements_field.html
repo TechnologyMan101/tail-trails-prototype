@@ -1,0 +1,5 @@
+<section class="form-section wide measurements-editor" data-measurements-editor>
+  <div class="measurements-editor-heading"><h2>Measurements</h2><div class="quantity-unit"><label for="measurement-display-unit">Units</label><select id="measurement-display-unit" name="measurement_display_unit" data-measurements-unit disabled><option value="imperial" {% if form.measurement_units == 'imperial' %}selected{% endif %}>Imperial</option><option value="metric" {% if form.measurement_units == 'metric' %}selected{% endif %}>Metric</option></select></div></div>
+  <div class="measurement-subboxes">{% include '_weight_field.html' %}{% include '_height_field.html' %}</div>
+  <noscript><p class="field-help">Enable JavaScript to edit these measurements or switch units.</p></noscript>
+</section>

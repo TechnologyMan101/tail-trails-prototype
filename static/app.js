@@ -8,13 +8,6 @@ document.addEventListener('pointerdown', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') $$('.user-menu[open]').forEach((menu) => { menu.open = false; $('summary', menu)?.focus(); });
 });
-document.addEventListener('change', (event) => {
-  const group = event.target.closest('[data-exclusive-unknown]');
-  if (!group || event.target.type !== 'checkbox' || !event.target.checked) return;
-  $$('input[type=checkbox]', group).forEach((input) => {
-    if (input !== event.target && (event.target.value === 'Unknown' || input.value === 'Unknown')) input.checked = false;
-  });
-});
 const initializePasswordControls = () => $$('input[type=password]').forEach((input) => {
   if (input.dataset.passwordEnhanced) return;
   input.dataset.passwordEnhanced = 'true';
@@ -352,6 +345,7 @@ const initializePhotoEditor = (photoEditor) => {
       document.title = parsed.title;
       document.body.replaceWith(parsed.body);
       initializePhotoEditors();
+      initializeQuantityControls();
       window.scrollTo({top: 0, behavior: 'smooth'});
     });
     request.addEventListener('error', () => {
@@ -1017,7 +1011,10 @@ const measurementMath = {
     return [String(pounds), ounces];
   },
 };
-$$('[data-age-control]').forEach((group) => {
+const initializeQuantityControls = (context = document) => {
+initializeUnsignedNumbers(context);
+$$('[data-age-control]', context).forEach((group) => {
+  if (group.dataset.ageInitialized) return; group.dataset.ageInitialized = 'true';
   const age = $('[name="age"]', group), units = $('[name="age_unit"]', group), help = $('[data-age-help]', group);
   help.setAttribute('aria-live', 'polite');
   const sync = (changed = false) => {
@@ -1038,15 +1035,19 @@ $$('[data-age-control]').forEach((group) => {
   age.addEventListener('input', () => age.setCustomValidity(units.value === 'Weeks' && age.value && !Number.isInteger(Number(age.value)) ? 'Enter a whole number of weeks.' : ''));
   sync();
 });
-const measurementGroups = $$('[data-measurement]');
+const measurementGroups = $$('[data-measurement]', context);
+const measurementToggle = $$('[data-measurements-unit]', context)[0];
+if (!measurementToggle || measurementToggle.dataset.measurementsInitialized) return;
+measurementToggle.dataset.measurementsInitialized = 'true';
+let displayedMeasurementUnits = measurementToggle?.value || 'imperial';
 measurementGroups.forEach((group) => {
   const kind = group.dataset.measurement;
   const metric = $(`[name="${kind}"]`, group), source = $(`[name="${kind}_source"]`, group);
   const pounds = $('[name="weight_lb"]', group), ounces = $('[name="weight_oz"]', group), inches = $('[name="height_in"]', group);
-  const units = $('[data-measurement-unit]', group), help = $('[data-measurement-help]', group), equivalent = $('[data-measurement-equivalent]', group);
+  const help = $('[data-measurement-help]', group), equivalent = $('[data-measurement-equivalent]', group);
   const metricPanel = $('[data-metric-inputs]', group), imperialPanel = $('[data-imperial-inputs]', group);
   const inputs = kind === 'weight' ? [metric, pounds, ounces] : [metric, inches];
-  inputs.forEach((field) => { field.disabled = false; }); units.disabled = false;
+  inputs.forEach((field) => { field.disabled = false; });
   const value = (field) => field.value.trim() === '' ? null : Number(field.value);
   const resetCache = (field) => field.dispatchEvent(new Event('unsignedprecisionchange'));
   const canonical = () => {
@@ -1070,22 +1071,45 @@ measurementGroups.forEach((group) => {
         resetCache(pounds); resetCache(ounces);
       } else { inches.value = amount === null ? '' : measurementMath.fixed(measurementMath.multiply(amount, 100n, 254n), 1); resetCache(inches); }
     }
-    units.value = target; metricPanel.hidden = target !== 'metric'; imperialPanel.hidden = target !== 'imperial';
+    metricPanel.hidden = target !== 'metric'; imperialPanel.hidden = target !== 'imperial';
     help.textContent = kind === 'weight' ? (target === 'metric' ? 'Up to three decimal places (0.001 kg = 1 g).' : 'Whole pounds and ounces to one decimal place (0–15.9 oz).') : (target === 'metric' ? 'One decimal place (0.1 cm = 1 mm).' : 'Inches to one decimal place.');
     equivalent.textContent = amount === null ? '' : target === 'imperial' ? `≈ ${measurementMath.fixed(amount, kind === 'weight' ? 3 : 1)} ${kind === 'weight' ? 'kg' : 'cm'}` : kind === 'weight' ? `≈ ${measurementMath.weightParts(amount).join(' lb ')} oz` : `≈ ${measurementMath.fixed(measurementMath.multiply(amount, 100n, 254n), 1)} in`;
   };
-  group.measurementControl = {show, valid, units, get display() { return metricPanel.hidden ? 'imperial' : 'metric'; }};
-  const edited = () => { source.value = units.value; valid(); show(units.value); };
+  group.measurementControl = {show, valid};
+  const edited = () => { source.value = displayedMeasurementUnits; valid(); show(displayedMeasurementUnits); };
   inputs.forEach((field) => { field.addEventListener('input', edited); field.addEventListener('change', edited); });
-  units.addEventListener('change', () => {
-    const target = units.value;
+  const clear = $('[data-measurement-clear]', group); clear.hidden = false;
+  clear.addEventListener('click', () => { inputs.forEach((field) => { field.value = ''; resetCache(field); }); source.value = displayedMeasurementUnits; valid(); show(displayedMeasurementUnits); });
+  valid(); show(displayedMeasurementUnits);
+});
+if (measurementToggle) {
+  measurementToggle.disabled = false;
+  measurementToggle.addEventListener('change', () => {
+    const target = measurementToggle.value;
     const invalid = measurementGroups.find((item) => !item.measurementControl.valid());
-    if (invalid) { units.value = group.measurementControl.display; $('[name="weight_oz"]', invalid)?.reportValidity(); return; }
+    if (invalid) { measurementToggle.value = displayedMeasurementUnits; $('[name="weight_oz"]', invalid)?.reportValidity(); return; }
+    displayedMeasurementUnits = target;
     measurementGroups.forEach((item) => item.measurementControl.show(target));
     document.cookie = `tailtrails_units=${target}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
   });
-  const clear = $('[data-measurement-clear]', group); clear.hidden = false;
-  clear.addEventListener('click', () => { inputs.forEach((field) => { field.value = ''; resetCache(field); }); source.value = units.value; valid(); show(units.value); });
-  valid(); show(units.value);
+}
+
+};
+initializeQuantityControls();
+
+// In-place profile measurement display.
+$$('[data-display-measurement-units]').forEach((select) => {
+  select.disabled = false;
+  select.addEventListener('change', () => {
+    const units = select.value;
+    if (!['metric', 'imperial'].includes(units)) return;
+    $$('[data-display-measurement]').forEach((value) => { value.textContent = value.dataset[units]; });
+    document.cookie = `tailtrails_units=${units}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+    const url = new URL(window.location.href); url.searchParams.set('units', units);
+    $$('a[href]').forEach((link) => {
+      const target = new URL(link.href, window.location.href);
+      if (target.origin === url.origin && target.searchParams.has('units')) { target.searchParams.set('units', units); link.href = String(target); }
+    });
+    window.history.replaceState(window.history.state, '', url);
+  });
 });
-$$('[data-display-measurement-units]').forEach((select) => select.addEventListener('change', () => select.form.requestSubmit()));

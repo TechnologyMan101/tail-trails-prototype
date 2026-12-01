@@ -132,9 +132,6 @@ class AnimalForm(forms.ModelForm):
         self.user = kwargs.pop("user", None)
         units = kwargs.pop("measurement_units", settings.DEFAULT_MEASUREMENT_UNITS)
         super().__init__(*args, **kwargs)
-        self._stored_measurements = {
-            kind: getattr(self.instance, kind) for kind in ("weight", "height")
-        }
         self.quantity_field_names = {
             "age",
             "age_unit",
@@ -145,30 +142,23 @@ class AnimalForm(forms.ModelForm):
             "weight_oz",
             "height_in",
         }
-        self.measurement_display = {}
+        display = (
+            self.data.get("measurement_display_unit", units) if self.is_bound else units
+        )
+        self.measurement_units = display if display in {"metric", "imperial"} else units
         for kind in ("weight", "height"):
-            saved = self._stored_measurements[kind]
+            saved = getattr(self.instance, kind)
             source = (
                 self.data.get(kind + "_source")
                 if self.is_bound
                 else ("metric" if saved is not None else units)
             )
             self.initial[kind + "_source"] = source
-            display = (
-                self.data.get(kind + "_display_unit", source)
-                if self.is_bound
-                else units
-            )
-            self.measurement_display[kind] = (
-                display if display in {"metric", "imperial"} else units
-            )
             self.fields[kind].disabled = source == "imperial"
             for name in (
                 ("weight_lb", "weight_oz") if kind == "weight" else ("height_in",)
             ):
                 self.fields[name].disabled = source != "imperial"
-        self.weight_units = self.measurement_display["weight"]
-        self.height_units = self.measurement_display["height"]
         if self.instance.weight is not None:
             self.initial["weight_lb"], self.initial["weight_oz"] = weight_parts(
                 self.instance.weight
@@ -384,12 +374,6 @@ class AnimalForm(forms.ModelForm):
                     cleaned[kind] = self.fields[kind].clean(value)
                 except forms.ValidationError as exc:
                     self.add_error(kind, exc)
-            if (
-                source
-                and kind in cleaned
-                and cleaned[kind] != self._stored_measurements[kind]
-            ):
-                setattr(self.instance, kind + "_input_unit", source)
         if not cleaned.get("has_microchip"):
             cleaned["microchip"] = ""
         if cleaned.get("status") == "Deceased" and not self.was_deceased:
@@ -504,11 +488,8 @@ class SubmissionForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         for name in ("temperament", "good_with"):
-            values = cleaned.get(name, [])
-            if "Unknown" in values and len(values) > 1:
-                self.add_error(name, "Select Unknown alone, or choose known values.")
-            else:
-                cleaned[name] = ", ".join(values)
+            if name in cleaned:
+                cleaned[name] = ", ".join(cleaned[name])
         if not any(
             cleaned.get(x)
             for x in ("observations", "temperament", "good_with", "notes")

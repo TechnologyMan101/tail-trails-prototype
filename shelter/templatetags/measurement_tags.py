@@ -4,6 +4,6 @@ from shelter.measurements import display_measurement
 register = template.Library()
 
 
-@register.inclusion_tag("_measurement_value.html")
+@register.simple_tag
 def measurement_value(animal, kind, units):
     return display_measurement(animal, kind, units)

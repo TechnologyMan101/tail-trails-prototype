@@ -202,18 +202,6 @@ class Animal(models.Model):
         blank=True,
         validators=[MinValueValidator(0)],
     )
-    weight_input_unit = models.CharField(
-        max_length=8,
-        choices=[("metric", "Metric"), ("imperial", "Imperial")],
-        default="metric",
-        editable=False,
-    )
-    height_input_unit = models.CharField(
-        max_length=8,
-        choices=[("metric", "Metric"), ("imperial", "Imperial")],
-        default="metric",
-        editable=False,
-    )
     medical_conditions = models.TextField(blank=True)
     medications = models.TextField(blank=True)
     vaccination_status = models.CharField(

@@ -30,13 +30,7 @@ const button = input.wrapper.children[1];
 button.handlers.click(); assert.equal(input.type, 'text'); assert.equal(button.attributes['aria-pressed'], 'true');
 button.handlers.click(); assert.equal(input.type, 'password'); assert.equal(button.attributes['aria-label'], 'Show New password');
 vm.runInContext('initializePasswordControls()', context); assert.equal(input.wrapper.children.length, 2);
-const group = new Element();
-const known = new Element('checkbox'), unknown = new Element('checkbox');
-known.group = unknown.group = group; known.value = 'Friendly'; unknown.value = 'Unknown'; group.inputs = [known, unknown];
-known.checked = unknown.checked = true;
-handlers.change({target: known}); assert.equal(unknown.checked, false);
-unknown.checked = true; handlers.change({target: unknown}); assert.equal(known.checked, false);
-console.log('Common controls passed: outside dismissal, Escape, password visibility, idempotency and exclusive Unknown.');
+console.log('Common controls passed: outside dismissal, Escape, password visibility and idempotency.');
 
 // Exercise the real conditional-field synchronizer after changing selectors.
 const conditionalSource = source.slice(source.indexOf('  const animalValue ='), source.indexOf("  $$('[data-chip-input]', photoEditor)"));

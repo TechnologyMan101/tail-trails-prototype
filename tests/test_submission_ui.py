@@ -46,14 +46,16 @@ class SubmissionUITests(TestCase):
         page = self.client.get(reverse("submit_update", args=[self.available.pk]))
         self.assertContains(page, "<legend>Temperament</legend>")
         self.assertContains(page, "<legend>Good with</legend>")
-        self.assertContains(page, "data-exclusive-unknown", count=2)
         self.assertContains(
-            page, "Choose any that apply, or select Unknown on its own.", count=2
+            page, "Select any that apply, or leave this field blank.", count=2
         )
-        self.assertNotContains(page, "compact-field")
+        self.assertNotContains(page, 'value="Unknown"')
+        self.assertContains(
+            page, "Provide at least one observation, behavior choice, note or photo."
+        )
         for field, values in (
-            ("temperament", ("Friendly", "Shy", "Anxious", "Aggressive", "Unknown")),
-            ("good_with", ("Dogs", "Cats", "Children", "Unknown")),
+            ("temperament", ("Friendly", "Shy", "Anxious", "Aggressive")),
+            ("good_with", ("Dogs", "Cats", "Children")),
         ):
             for i, value in enumerate(values):
                 self.assertContains(page, f'for="id_{field}_{i}"')
@@ -75,9 +77,7 @@ class SubmissionUITests(TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'id="id_temperament-help"')
         self.assertContains(page, 'id="id_temperament-errors" role="alert"')
-        self.assertContains(
-            page, "<li>Select Unknown alone, or choose known values.</li>"
-        )
+        self.assertContains(page, "Select a valid choice.")
         self.assertContains(page, 'value="Cats"')
         self.assertEqual(
             Submission.objects.filter(observations="Still here").count(), 0
@@ -152,3 +152,36 @@ class SubmissionUITests(TestCase):
             page = self.client.get(reverse("submissions"), {"animal": invalid})
             self.assertEqual(page.context["counts"]["Pending"], 0)
             self.assertEqual(len(page.context["submissions"]), 0)
+
+    def test_one_valid_field_is_enough_and_all_empty_is_rejected(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.utils.datastructures import MultiValueDict
+        from shelter.forms import SubmissionForm
+
+        for data in (
+            {"observations": "An observation"},
+            {"notes": "A note"},
+            {"temperament": ["Friendly"]},
+            {"good_with": ["Dogs"]},
+        ):
+            with self.subTest(data=data):
+                form = SubmissionForm(data)
+                self.assertTrue(form.is_valid(), form.errors)
+        form = SubmissionForm(
+            {},
+            MultiValueDict(
+                {
+                    "photos": [
+                        SimpleUploadedFile(
+                            "photo.png", fixtures.PNG_BYTES, content_type="image/png"
+                        )
+                    ]
+                }
+            ),
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertFalse(
+            SubmissionForm({"observations": "   ", "notes": ""}).is_valid()
+        )
+        for field in ("observations", "notes", "temperament", "good_with", "photos"):
+            self.assertFalse(SubmissionForm().fields[field].required)

@@ -44,6 +44,8 @@ class MeasurementTests(TestCase):
         self.client.force_login(self.employee)
         page = self.client.get(reverse("animal_edit", args=[self.available.pk]))
         self.assertContains(page, 'class="quantity-row"')
+        self.assertContains(page, "data-measurements-editor", count=1)
+        self.assertContains(page, "data-measurements-unit", count=1)
         self.assertContains(page, 'data-measurement="weight"')
         self.assertContains(page, 'data-measurement="height"')
         for field in (
@@ -59,7 +61,7 @@ class MeasurementTests(TestCase):
             "height_in",
         ):
             self.assertContains(page, f'name="{field}"', count=1)
-        self.assertEqual(page.context["form"].weight_units, "imperial")
+        self.assertEqual(page.context["form"].measurement_units, "imperial")
 
     def test_imperial_entry_converts_to_metric_with_half_up_rounding(self):
         form = self.form(
@@ -73,8 +75,6 @@ class MeasurementTests(TestCase):
         animal = form.save()
         self.assertEqual(animal.weight, Decimal("4.777"))
         self.assertEqual(animal.height, Decimal("6.4"))
-        self.assertEqual(animal.weight_input_unit, "imperial")
-        self.assertEqual(animal.height_input_unit, "imperial")
 
     def test_metric_granularity_stays_grams_and_millimeters(self):
         form = self.form(weight="1.234", height="12.3")
@@ -130,12 +130,10 @@ class MeasurementTests(TestCase):
         self.assertEqual(form.cleaned_data["weight"], 0)
         self.assertEqual(form.cleaned_data["height"], 0)
 
-    def test_switch_only_submission_preserves_saved_metric_and_input_origin(self):
+    def test_switch_only_submission_preserves_saved_metric(self):
         Animal.objects.filter(pk=self.available.pk).update(
             weight=Decimal("0.333"),
             height=Decimal("11.1"),
-            weight_input_unit="imperial",
-            height_input_unit="metric",
         )
         self.available.refresh_from_db()
         form = self.form(
@@ -144,15 +142,12 @@ class MeasurementTests(TestCase):
             weight_lb="0",
             weight_oz="11.7",
             height_in="4.4",
-            weight_display_unit="imperial",
-            height_display_unit="imperial",
+            measurement_display_unit="imperial",
         )
         self.assertTrue(form.is_valid(), form.errors)
         animal = form.save()
         self.assertEqual(animal.weight, Decimal("0.333"))
         self.assertEqual(animal.height, Decimal("11.1"))
-        self.assertEqual(animal.weight_input_unit, "imperial")
-        self.assertEqual(animal.height_input_unit, "metric")
 
     def test_inactive_display_values_do_not_replace_authoritative_inputs(self):
         form = self.form(
@@ -177,19 +172,22 @@ class MeasurementTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data["weight"], Decimal("0.454"))
 
-    def test_metric_source_view_preserves_more_precision_with_recorded_value(self):
+    def test_profile_display_respects_unit_precision_without_recorded_notes(self):
         self.available.weight = Decimal("10.000")
         self.available.height = Decimal("10.0")
-        result = display_measurement(self.available, "weight", "imperial")
-        self.assertIn("22 lb", result["text"])
-        self.assertIn("10 kg", result["note"])
-        result = display_measurement(self.available, "height", "imperial")
-        self.assertEqual(result["text"], "3.937008 in")
-        self.assertIn("10 cm", result["note"])
-        self.available.height_input_unit = "imperial"
-        result = display_measurement(self.available, "height", "imperial")
-        self.assertEqual(result["text"], "3.9 in")
-        self.assertEqual(result["note"], "")
+        self.assertEqual(
+            display_measurement(self.available, "weight", "imperial"), "22 lb 0.7 oz"
+        )
+        self.assertEqual(
+            display_measurement(self.available, "height", "imperial"), "3.9 in"
+        )
+        self.assertEqual(
+            display_measurement(self.available, "weight", "metric"), "10 kg"
+        )
+        self.available.weight = None
+        self.assertEqual(
+            display_measurement(self.available, "weight", "imperial"), "Not provided"
+        )
 
     @override_settings(DEFAULT_MEASUREMENT_UNITS="metric")
     def test_env_default_and_viewer_preference_priority(self):
@@ -216,9 +214,11 @@ class MeasurementTests(TestCase):
             {"units": "imperial", "species": "Dog", "view": "rows"},
         )
         self.assertEqual(page.cookies["tailtrails_units"].value, "imperial")
-        self.assertContains(page, 'name="species" value="Dog"')
-        self.assertContains(page, 'name="view" value="rows"')
-        self.assertContains(page, "Converted from 1.234 kg.")
+        self.assertContains(page, "species=Dog")
+        self.assertContains(page, "view=rows")
+        self.assertNotContains(page, "Converted from")
+        self.assertContains(page, "data-display-measurement")
+        self.assertNotContains(page, ">Apply</button>")
         page = self.client.get(
             reverse("animal_profile", args=[self.available.pk]), {"units": "metric"}
         )
@@ -228,7 +228,7 @@ class MeasurementTests(TestCase):
         self.assertEqual(self.available.weight, Decimal("1.234"))
         self.client.force_login(self.employee)
         page = self.client.get(reverse("animal_edit", args=[self.available.pk]))
-        self.assertEqual(page.context["form"].weight_units, "metric")
+        self.assertEqual(page.context["form"].measurement_units, "metric")
 
     def test_http_edit_uses_imperial_values_and_integration_keeps_metric_columns(self):
         self.client.force_login(self.employee)
@@ -267,7 +267,7 @@ class MeasurementTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.initial["weight_lb"], "0")
         self.assertTrue(
-            display_measurement(self.available, "weight", "imperial")[
-                "text"
-            ].startswith("0 lb ")
+            display_measurement(self.available, "weight", "imperial").startswith(
+                "0 lb "
+            )
         )

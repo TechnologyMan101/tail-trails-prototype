@@ -40,22 +40,12 @@ def weight_parts(kg, places=1):
 def display_measurement(animal, kind, units):
     value = getattr(animal, kind)
     if value is None:
-        return {"text": "Not provided", "note": ""}
+        return "Not provided"
     if units == "metric":
-        return {
-            "text": f"{number(value)} {'kg' if kind == 'weight' else 'cm'}",
-            "note": "",
-        }
-    metric_source = getattr(animal, kind + "_input_unit") == "metric"
-    places = 6 if metric_source else 1
+        return f"{number(value, 3 if kind == 'weight' else 1)} {'kg' if kind == 'weight' else 'cm'}"
     if kind == "weight":
-        pounds, ounces = weight_parts(value, places)
+        pounds, ounces = weight_parts(value, 1)
         text = f"{pounds} lb {ounces} oz"
     else:
-        text = f"{number(value / CM_PER_IN, places, fixed=not metric_source)} in"
-    return {
-        "text": text,
-        "note": f"Converted from {number(value)} {'kg' if kind == 'weight' else 'cm'}."
-        if metric_source
-        else "",
-    }
+        text = f"{number(value / CM_PER_IN, 1, fixed=True)} in"
+    return text

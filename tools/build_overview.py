@@ -476,7 +476,7 @@ bullets(
 
 # 5
 page("4. Age and measurement units")
-para("The age value and unit selector share a compact panel. Age and Sex stack beside breed suggestions rather than stretching to their height. Measurement selectors sit alongside the weight/height inputs and convert immediately while editing.")
+para("The age value and unit selector share a compact panel. Breed, coat colors and coat pattern use full-width rows; Age and Sex form a compact pair. A single Measurements section contains weight and height sub-boxes with one shared unit selector and live conversion.")
 table([
     ["Quantity", "Input rule", "Stored value"],
     ["Age", "Whole Weeks; Months/Years allow one decimal. Changing to Weeks clears a fractional entry with an explanation.", "Age plus its Weeks/Months/Years unit"],
@@ -487,17 +487,17 @@ table([
 ], [1.25, 3.6, 2.25])
 head("Defaults and viewer choice")
 code("DEFAULT_MEASUREMENT_UNITS=imperial")
-para("Set metric instead to change the server default. A non-sensitive browser preference can override it for input and profile viewing. Changing either input selector synchronizes both measurement controls. The profile view selector retains search context and never edits the animal. Other system/storage units are unaffected.")
+para("Set metric instead to change the server default. A non-sensitive browser preference can override it for input and profile viewing. The one editor selector controls both measurement sub-boxes. Profile units update values in place without an Apply button or page refresh, preserving scroll position, search context and animal-browsing links. Viewing never edits the animal. Other system/storage units are unaffected.")
 head("Precision without repeated rounding")
 bullets([
     "Unit switching keeps the authoritative entered values. Derived inputs are previews until edited; switching back or saving unrelated changes does not rewrite the original measurement.",
     "An edited imperial value converts once to metric storage precision with half-up rounding. Browser rational arithmetic matches server Decimal arithmetic: 2.5 in becomes 6.35 cm, stored as 6.4 cm.",
-    "Imperial-entered records display oz/in to one decimal. Metric-entered records viewed in imperial show up to six decimal places plus the recorded metric value, so the conversion is not mistaken for the original measurement.",
-    "Input-unit markers control display precision and are excluded from history noise. They do not duplicate stored measurements. Blank means not provided; zero is a valid recorded value.",
+    "All viewing values respect unit digit limits: oz/in to one decimal, kg up to three and cm up to one. Stored-value/conversion notes appear only in the editor.",
+    "Only metric measurements are stored. Blank means not provided; zero is a valid recorded value.",
 ])
 head("Validation and installation scope")
 para("Server forms and model validation reject fractional Weeks. Unsigned text controls reject negative typing/pastes and wheel increments. Age, measurements and entered Total Hours permit zero; nursing litter size must be at least 1 and an activity at least 0.01 hours. Interactive input conversion requires JavaScript.")
-para("This is a fresh-install package: one regenerated initial schema includes the measurement-unit markers and permanent deceased-status triggers. There are no incremental upgrade migrations, version checks or data transforms.", "note")
+para("Start with an empty database. A single initial application schema creates the tables and permanent deceased-status triggers.", "note")
 
 page("5. Animal photos and branding")
 para(
@@ -565,7 +565,7 @@ page("6. Volunteer contributions and hours")
 head("Submission and review")
 para("Approval-display changes and new logging are deferred. This package retains the existing review flow and per-animal history.", "small")
 para(
-    "Volunteers submit observations, checkbox suggestions, notes and candidate photos. Unknown is exclusive within each checkbox group. My contributions shows their own text/photos without review status, reviewer or rejection reasons. Staff search animals by name/ID with 20 suggestions per page in a bounded, keyboard-accessible picker."
+    "Volunteers submit observations, checkbox suggestions, notes and candidate photos. Checkboxes contain known suggestions only; each field is optional, and at least one observation, choice, note or photo is required. My contributions shows their own text/photos without review status, reviewer or rejection reasons. Staff search animals by name/ID with 20 suggestions per page in a bounded, keyboard-accessible picker."
 )
 bullets(
     [

@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-This package includes the completed volunteer form/queue interface refinements, user-facing crop instructions, image-only cancellation, repeated-upload checks, compact age controls and selectable imperial/metric measurements. Further changes to how approved volunteer submissions are applied/displayed, and any new logging work, are deferred. Existing contribution review and read-only per-animal history remain as implemented. This is a fresh-install package with one initial schema; it is not a database upgrade path.
+This package includes the completed volunteer form/queue interface refinements, user-facing crop instructions, image-only cancellation, repeated-upload checks, compact age controls and selectable imperial/metric measurements. Further changes to how approved volunteer submissions are applied/displayed, and any new logging work, are deferred. Existing contribution review and read-only per-animal history remain as implemented. Start with an empty database; the package contains one initial application schema.
 
 ## Install with Docker Compose
 
@@ -87,18 +87,18 @@ Animal forms enforce these rules in both the browser and server:
 
 Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and Other. Spay/neuter choices are Spayed/Neutered, Not Spayed/Neutered, Nursing and Unknown. Vaccination status requires Up to Date/In Progress/Unvaccinated, with optional notes and no preselected value. House trained offers Yes/No/Unknown or blank. Breed and coat pattern support multiple suggestion chips and custom values, with counts and an explicit no-match state. Color checkboxes are Black, White, Blue/Gray, Red/Orange, Tan, Cream, Brown and Silver. Coat length is Hairless/Short/Medium/Long or blank.
 
-Age uses whole Weeks, or Months/Years with one decimal place. The unit selector is grouped beside the age input; switching to Weeks immediately changes the browser rule and clears a fractional value with an explanation. Weight/height controls have compact unit selectors and live conversions. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; an activity must be at least 0.01 hours. The stored manual hour adjustment remains signed to support downward total corrections.
+Age uses whole Weeks, or Months/Years with one decimal place. The unit selector is grouped beside the age input; switching to Weeks immediately changes the browser rule and clears a fractional value with an explanation. Weight and height share one Measurements section with two sub-boxes, a single unit selector and live editing conversions. Breed, coat colors and coat pattern use full-width rows to avoid mismatched field heights. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; an activity must be at least 0.01 hours. The stored manual hour adjustment remains signed to support downward total corrections.
 
 ## Animal measurement units
 
-`DEFAULT_MEASUREMENT_UNITS=imperial` sets the server default; `metric` is also accepted. The application and Compose default to imperial. Browser unit preferences override the default and apply to editing and viewing, including public/volunteer profiles. Changing either measurement selector updates both controls; a profile selector switches viewing units while preserving the search context.
+`DEFAULT_MEASUREMENT_UNITS=imperial` sets the server default; `metric` is also accepted. The application and Compose default to imperial. Browser unit preferences override the default and apply to editing and viewing, including public/volunteer profiles. One Measurements selector controls both editing sub-boxes. Profile units update displayed values and preference in place, without an Apply button or page navigation. Scroll position, URL/search context and animal-browsing links are preserved.
 
 - Metric entry: kilograms to three decimals (grams) and centimeters to one decimal (millimeters).
 - Imperial entry: whole pounds plus ounces to one decimal (0–15.9), and inches to one decimal. Blank means not provided; zero is a recorded value.
-- Storage is always kg/cm at the metric precision above, with half-up rounding when converting an edited imperial entry. Input-unit markers control display precision; they do not duplicate the stored measurement.
+- Storage is always kg/cm at the metric precision above, with half-up rounding when converting an edited imperial entry. Only the metric measurements are stored.
 - Switching units alone keeps the authoritative entered values unchanged, including on save. Derived fields are previews and do not replace the source until edited. Browser conversion arithmetic matches server rounding; repeated switching does not introduce drift.
-- Imperial-entered records display with one decimal for oz/in. When viewing a metric-entered record in imperial, a conversion with up to six decimals and the recorded metric value avoids presenting a rounded conversion as the original measurement. Input controls still edit oz/in to one decimal and show the recorded metric value separately.
-- Unit preferences use a non-sensitive browser cookie. JavaScript is needed for interactive input conversion; the viewing selector also supports a normal GET request. No units are applied to unrelated system/storage information.
+- All profile views display imperial ounces/inches to one decimal, kilograms to at most three decimals and centimeters to at most one. Recorded-value and conversion notes appear only in the editor.
+- Unit preferences use a non-sensitive browser cookie. JavaScript enables interactive input conversion and in-place viewing changes. Explicit viewing links remain available without JavaScript. No units are applied to unrelated system/storage information.
 
 ## Deceased status, archive and deletion
 
@@ -130,7 +130,7 @@ Each upload receives independent generated storage names, even when another user
 
 ## Volunteer submissions and hours
 
-Volunteer updates use labeled checkbox fieldsets with the same controls as animal forms. Unknown is exclusive within each group. The accompanying animal summary card keeps its natural height. Staff filter the review queue by status and a searchable animal picker: names/IDs are searched on the server, with 20 matches per page in a bounded scrollable list. Keyboard selection, clearing and text-only filtering are supported.
+Volunteer updates use labeled checkbox fieldsets with the same controls as animal forms. Temperament and Good With contain only known choices and are optional. At least one observation, choice, note or photo is required; blank fields add no suggestion. The accompanying animal summary card keeps its natural height. Staff filter the review queue by status and a searchable animal picker: names/IDs are searched on the server, with 20 matches per page in a bounded scrollable list. Keyboard selection, clearing and text-only filtering are supported.
 
 Candidate photos do not reserve official gallery slots. Volunteers can submit up to five candidates and see their own text/photos in **My contributions**. Review status, reviewer names and internal rejection reasons are shown only to staff. Staff review displays candidates beside current official photos. Reviewers choose candidates to add and official photos to replace. Approval locks/rechecks the current animal gallery inside a transaction, preventing multiple submissions from exceeding five official photos.
 

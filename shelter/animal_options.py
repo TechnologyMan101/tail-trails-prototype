@@ -114,5 +114,5 @@ INTAKES = [
     )
 ]
 YES_NO_UNKNOWN = [(s, s) for s in ("Yes", "No", "Unknown")]
-TEMPERAMENTS = ["Friendly", "Shy", "Anxious", "Aggressive", "Unknown"]
-GOOD_WITH = ["Dogs", "Cats", "Children", "Unknown"]
+TEMPERAMENTS = ["Friendly", "Shy", "Anxious", "Aggressive"]
+GOOD_WITH = ["Dogs", "Cats", "Children"]
