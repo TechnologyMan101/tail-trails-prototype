@@ -177,12 +177,12 @@ class TeamTestingTests(TestCase):
 
     def test_profile_sensitive_values_and_history_are_staff_only(self):
         Animal.objects.filter(pk=self.available.pk).update(
-            vaccination_notes="VACCINE-PRIVATE"
+            general_notes="STAFF-PRIVATE"
         )
         url = reverse("animal_profile", args=[self.available.pk])
-        self.assertNotContains(self.client.get(url), "VACCINE-PRIVATE")
+        self.assertNotContains(self.client.get(url), "STAFF-PRIVATE")
         self.client.force_login(self.volunteer)
-        self.assertNotContains(self.client.get(url), "VACCINE-PRIVATE")
+        self.assertNotContains(self.client.get(url), "STAFF-PRIVATE")
         self.assertEqual(
             self.client.get(
                 reverse("animal_history", args=[self.available.pk])
@@ -190,7 +190,7 @@ class TeamTestingTests(TestCase):
             403,
         )
         self.client.force_login(self.employee)
-        self.assertContains(self.client.get(url), "VACCINE-PRIVATE")
+        self.assertContains(self.client.get(url), "STAFF-PRIVATE")
         Animal.objects.filter(pk=self.available.pk).update(
             status="Deceased",
             deceased_at=timezone.now(),

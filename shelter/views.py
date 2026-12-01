@@ -584,6 +584,7 @@ def submit_update(request, pk):
                                 "observations",
                                 "temperament",
                                 "good_with",
+                                "energy_level",
                                 "notes",
                             )
                         },
@@ -701,7 +702,7 @@ def photo_batch_cancel(request, batch_id):
             "animal": animal_id,
             "data": {
                 name: batch.submission_data.get(name, "")
-                for name in ("observations", "temperament", "good_with", "notes")
+                for name in ("observations", "temperament", "good_with", "energy_level", "notes")
             },
         }
     messages.success(

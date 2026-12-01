@@ -211,6 +211,7 @@ def finalize_photo_batch(batch_id, user, crop_payload):
                 observations=data.get("observations", ""),
                 temperament=data.get("temperament", ""),
                 good_with=data.get("good_with", ""),
+                energy_level=data.get("energy_level", ""),
                 notes=data.get("notes", ""),
             )
             for pending in photos:

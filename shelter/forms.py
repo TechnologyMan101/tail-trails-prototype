@@ -95,9 +95,20 @@ class AnimalForm(forms.ModelForm):
         choices=[(s, s) for s in COLORS],
         widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
     )
+    temperament = forms.MultipleChoiceField(
+        required=False,
+        choices=[(v, v) for v in TEMPERAMENTS],
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
+    )
+    good_with = forms.MultipleChoiceField(
+        required=False,
+        choices=[(v, v) for v in GOOD_WITH],
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
+    )
     fleas_status = forms.ChoiceField(
         label="Fleas",
-        choices=[("", "---------"), ("Positive", "Positive"), ("Negative", "Negative")],
+        choices=[("", "---------")]
+        + [(s, s) for s in ("Positive", "Negative", "Unknown")],
     )
     heartworm_status = forms.ChoiceField(
         label="Heartworm status",
@@ -132,6 +143,26 @@ class AnimalForm(forms.ModelForm):
         self.user = kwargs.pop("user", None)
         units = kwargs.pop("measurement_units", settings.DEFAULT_MEASUREMENT_UNITS)
         super().__init__(*args, **kwargs)
+        self.private_field_names = {
+            "microchip",
+            "previous_owner",
+            "intake_location",
+            "general_notes",
+        }
+        for name in ("temperament", "good_with"):
+            self.initial[name] = [
+                v.strip()
+                for v in (getattr(self.instance, name, "") or "").split(",")
+                if v.strip()
+            ]
+        self.behavior_field_names = {
+            "temperament",
+            "good_with",
+            "energy_level",
+            "house_trained",
+            "leash_skills",
+            "behavior_notes",
+        }
         self.quantity_field_names = {
             "age",
             "age_unit",
@@ -277,7 +308,6 @@ class AnimalForm(forms.ModelForm):
                 "medical_conditions",
                 "medications",
                 "vaccination_status",
-                "vaccination_notes",
                 "heartworm_status",
                 "fleas_status",
                 "spay_status",
@@ -286,6 +316,7 @@ class AnimalForm(forms.ModelForm):
                 "litter_weaning_date",
                 "temperament",
                 "good_with",
+                "energy_level",
                 "house_trained",
                 "leash_skills",
                 "behavior_notes",
@@ -407,7 +438,6 @@ class AnimalForm(forms.ModelForm):
                 "previous_owner",
                 "public_description",
                 "general_notes",
-                "vaccination_notes",
             )
         }
         widgets.update(
@@ -422,6 +452,12 @@ class AnimalForm(forms.ModelForm):
                 )
             }
         )
+
+    def clean_temperament(self):
+        return ", ".join(self.cleaned_data["temperament"])
+
+    def clean_good_with(self):
+        return ", ".join(self.cleaned_data["good_with"])
 
     def clean_color(self):
         return ", ".join(self.cleaned_data["color"])
@@ -465,7 +501,7 @@ class SubmissionForm(forms.ModelForm):
 
     class Meta:
         model = Submission
-        fields = ("observations", "temperament", "good_with", "notes")
+        fields = ("observations", "temperament", "good_with", "energy_level", "notes")
         widgets = {
             "observations": forms.Textarea(attrs={"rows": 6}),
             "notes": forms.Textarea(attrs={"rows": 4}),
@@ -492,7 +528,13 @@ class SubmissionForm(forms.ModelForm):
                 cleaned[name] = ", ".join(cleaned[name])
         if not any(
             cleaned.get(x)
-            for x in ("observations", "temperament", "good_with", "notes")
+            for x in (
+                "observations",
+                "temperament",
+                "good_with",
+                "energy_level",
+                "notes",
+            )
         ) and not cleaned.get("photos"):
             raise forms.ValidationError("Add an observation, behavior, note, or photo.")
         return cleaned

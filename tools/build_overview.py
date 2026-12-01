@@ -456,14 +456,14 @@ table(
         ],
         [
             "Other medical / behavior",
-            "Vaccination is required, initially blank: Up to Date/In Progress/Unvaccinated, plus optional notes. House trained: Yes/No/Unknown or blank. Leash skills use the same choices for Dog/Cat only.",
+            "Required vaccination: Up to Date/In Progress/Unvaccinated/Unknown. Required fleas and heartworm: Positive/Negative/Unknown. Optional behavior checkboxes and Low/Medium/High energy share a section; empty behavior choices display Unknown. House trained and Dog/Cat leash skills: Yes/No/Unknown or blank.",
         ],
     ],
     [1.35, 5.75],
 )
 head("Browsing and staff history")
 para(
-    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Vaccination notes and deceased confirmation details stay staff-only."
+    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Private editor panels are labeled Staff only to match profile access. Deceased confirmation details stay staff-only."
 )
 head("Permanent status, archive and deletion")
 bullets(
@@ -565,7 +565,7 @@ page("6. Volunteer contributions and hours")
 head("Submission and review")
 para("Approval-display changes and new logging are deferred. This package retains the existing review flow and per-animal history.", "small")
 para(
-    "Volunteers submit observations, checkbox suggestions, notes and candidate photos. Checkboxes contain known suggestions only; each field is optional, and at least one observation, choice, note or photo is required. My contributions shows their own text/photos without review status, reviewer or rejection reasons. Staff search animals by name/ID with 20 suggestions per page in a bounded, keyboard-accessible picker."
+    "Volunteers submit observations, checkbox suggestions, Low/Medium/High energy, notes and candidate photos. Checkboxes contain known suggestions only; each field is optional, and at least one observation, choice, note or photo is required. My contributions shows their own text/photos without review status, reviewer or rejection reasons. Staff search animals by name/ID with 20 suggestions per page in a bounded, keyboard-accessible picker."
 )
 bullets(
     [

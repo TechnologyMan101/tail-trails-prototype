@@ -25,6 +25,7 @@
         {% if s.observations %}<p>{{ s.observations }}</p>{% endif %}
         {% if s.temperament %}<p><strong>Temperament:</strong> {{ s.temperament }}</p>{% endif %}
         {% if s.good_with %}<p><strong>Good with:</strong> {{ s.good_with }}</p>{% endif %}
+        {% if s.energy_level %}<p><strong>Energy level:</strong> {{ s.energy_level }}</p>{% endif %}
         {% if s.notes %}<p><strong>Notes:</strong> {{ s.notes }}</p>{% endif %}
         {% if not volunteer_view and s.status == 'Rejected' and s.rejection_reason %}<p class="rejection-reason"><strong>Reason:</strong> {{ s.rejection_reason }}</p>{% endif %}
         {% if not volunteer_view and s.reviewed_by %}<p class="review-meta">Reviewed by {{ s.reviewed_by.full_name }} · {{ s.reviewed_at }}</p>{% endif %}

@@ -116,3 +116,5 @@ INTAKES = [
 YES_NO_UNKNOWN = [(s, s) for s in ("Yes", "No", "Unknown")]
 TEMPERAMENTS = ["Friendly", "Shy", "Anxious", "Aggressive"]
 GOOD_WITH = ["Dogs", "Cats", "Children"]
+
+ENERGY_LEVELS = [(s, s) for s in ("Low", "Medium", "High")]

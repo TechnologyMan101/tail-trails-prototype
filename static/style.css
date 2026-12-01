@@ -133,3 +133,13 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 .measurement-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:18px}.measurement-detail-heading>h2{border:0;padding:0;margin:0}.measurement-view-switch{display:flex;align-items:center;gap:8px}.measurement-view-switch label{font-size:12px;color:var(--muted)}.measurement-view-switch select{width:auto;padding:7px 9px;font-size:12px}.measurement-detail-heading+dl{margin-bottom:0}
 .submission-choices div.coat-color-options label{padding:10px;border:1px solid var(--line);border-radius:8px}.submission-choices label:has(input:checked){background:#e0f0e7;border-color:var(--primary)}
 @media(max-width:650px){.measurement-subboxes{grid-template-columns:1fr}.quantity-row{grid-template-columns:minmax(0,1fr) minmax(100px,120px)}}
+
+/* Grouped behavior fields and clear staff-only editor information. */
+.behavior-field-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.behavior-field-grid > .wide {grid-column:1/-1}
+.private-editor-field {border-left:4px solid var(--secondary);background:var(--surface-muted,#eef4f1)}
+.privacy-label {display:block;font-size:.75rem;font-weight:700;letter-spacing:.04em;color:var(--ink);margin-bottom:8px}
+.hours-filter {margin-bottom:24px;align-items:end;grid-template-columns:minmax(200px,1fr) auto auto}
+@media(max-width:520px){.hours-filter{grid-template-columns:1fr}}
+.hours-filter .button {min-height:42px;align-self:end;flex:0 0 auto;width:auto}
+@media(max-width:650px){.behavior-field-grid{grid-template-columns:1fr}}

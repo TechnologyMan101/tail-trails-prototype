@@ -115,6 +115,7 @@ class CropCancellationAndReuploadTests(TestCase):
             "temperament": ["Friendly", "Shy"],
             "good_with": ["Cats", "Children"],
             "notes": "Keep my note",
+            "energy_level": "High",
             "photos": self.upload(),
         }
         self.client.post(reverse("submit_update", args=[self.available.pk]), data)
@@ -132,6 +133,7 @@ class CropCancellationAndReuploadTests(TestCase):
             page.context["form"]["observations"].value(), "Keep my observation"
         )
         self.assertEqual(page.context["form"]["notes"].value(), "Keep my note")
+        self.assertEqual(page.context["form"]["energy_level"].value(), "High")
         self.assertEqual(
             page.context["form"]["temperament"].value(), ["Friendly", "Shy"]
         )
@@ -145,6 +147,20 @@ class CropCancellationAndReuploadTests(TestCase):
         self.assertEqual(
             Submission.objects.filter(observations="Keep my observation").count(), 1
         )
+
+    def test_energy_survives_photo_upload_and_crop_submission(self):
+        self.client.force_login(self.volunteer)
+        self.client.post(
+            reverse("submit_update", args=[self.available.pk]),
+            {"energy_level": "Low", "photos": self.upload()},
+        )
+        batch = PhotoUploadBatch.objects.get(user=self.volunteer)
+        self.assertEqual(batch.submission_data["energy_level"], "Low")
+        kind, pk = self.finalize(batch)
+        self.assertEqual(kind, "submission")
+        self.assertEqual(Submission.objects.get(pk=pk).energy_level, "Low")
+        self.available.refresh_from_db()
+        self.assertEqual(self.available.energy_level, "")
 
     def test_cancelling_completed_batch_does_not_restore_or_duplicate_submission(self):
         batch = self.batch()

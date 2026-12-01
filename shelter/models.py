@@ -7,7 +7,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MinValueValidator
 from django.db import models
-from .animal_options import INTAKES, YES_NO_UNKNOWN
+from .animal_options import ENERGY_LEVELS, INTAKES, YES_NO_UNKNOWN
 from .validators import ten_digit_phone
 from django.utils import timezone
 
@@ -206,11 +206,12 @@ class Animal(models.Model):
     medications = models.TextField(blank=True)
     vaccination_status = models.CharField(
         max_length=50,
-        choices=[(s, s) for s in ("Up to Date", "In Progress", "Unvaccinated")],
+        choices=[
+            (s, s) for s in ("Up to Date", "In Progress", "Unvaccinated", "Unknown")
+        ],
     )
-    vaccination_notes = models.TextField(blank=True)
     fleas_status = models.CharField(
-        max_length=10, choices=[("Positive", "Positive"), ("Negative", "Negative")]
+        max_length=10, choices=[(s, s) for s in ("Positive", "Negative", "Unknown")]
     )
     heartworm_status = models.CharField(
         max_length=50, choices=[(s, s) for s in ("Positive", "Negative", "Unknown")]
@@ -223,6 +224,7 @@ class Animal(models.Model):
     )
     temperament = models.CharField(max_length=200, blank=True)
     good_with = models.CharField(max_length=200, blank=True)
+    energy_level = models.CharField(max_length=10, blank=True, choices=ENERGY_LEVELS)
     house_trained = models.CharField(
         max_length=20, blank=True, default="", choices=YES_NO_UNKNOWN
     )
@@ -439,6 +441,7 @@ class Submission(models.Model):
     observations = models.TextField(blank=True, max_length=1000)
     temperament = models.CharField(max_length=200, blank=True)
     good_with = models.CharField(max_length=200, blank=True)
+    energy_level = models.CharField(max_length=10, blank=True, choices=ENERGY_LEVELS)
     notes = models.TextField(blank=True, max_length=500)
     status = models.CharField(max_length=20, choices=STATUS, default="Pending")
     rejection_reason = models.TextField(blank=True)
