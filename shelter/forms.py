@@ -33,6 +33,39 @@ def unsigned_decimal_field(model, name, precision, minimum="0"):
     )
 
 
+def format_phone(value):
+    digits = re.sub(r"[^0-9]", "", value)
+    if len(digits) != 10 or not re.fullmatch(r"[0-9() .-]+", value):
+        return value
+    return f"({digits[:3]}) {digits[3:6]}-{digits[6:]}"
+
+
+class PhoneInput(forms.TextInput):
+    input_type = "tel"
+
+    def format_value(self, value):
+        return format_phone(str(value)) if value else super().format_value(value)
+
+
+class PhoneField(forms.CharField):
+    widget = PhoneInput(
+        attrs={
+            "autocomplete": "tel-national",
+            "data-phone-input": "",
+            "placeholder": "(555) 123-4567",
+            "pattern": r"(?:[0-9]{10}|\([0-9]{3}\) [0-9]{3}-[0-9]{4})",
+            "title": "Enter 10 digits including the area code.",
+        }
+    )
+
+    def to_python(self, value):
+        value = super().to_python(value)
+        formatted = format_phone(value)
+        if value and not re.fullmatch(r"\([0-9]{3}\) [0-9]{3}-[0-9]{4}", formatted):
+            raise forms.ValidationError("Enter 10 digits including the area code.")
+        return re.sub(r"[^0-9]", "", formatted)
+
+
 class MultipleFileInput(forms.ClearableFileInput):
     allow_multiple_selected = True
 
@@ -52,6 +85,7 @@ class MultipleFileField(forms.FileField):
 
 
 class AnimalForm(forms.ModelForm):
+    foster_phone = PhoneField(label="Foster phone", required=False)
     age = unsigned_decimal_field(Animal, "age", 1)
     weight = unsigned_decimal_field(Animal, "weight", 3)
     height = unsigned_decimal_field(Animal, "height", 1)
@@ -463,14 +497,7 @@ class AnimalForm(forms.ModelForm):
         return ", ".join(self.cleaned_data["color"])
 
     def clean_foster_phone(self):
-        phone = self.cleaned_data.get("foster_phone", "").strip()
-        if (
-            not self.fields["foster_phone"].disabled
-            and phone
-            and not 7 <= len(re.sub(r"\D", "", phone)) <= 18
-        ):
-            raise forms.ValidationError("Enter a phone number including the area code.")
-        return phone
+        return format_phone(self.cleaned_data["foster_phone"])
 
     def clean_photos(self):
         photos = self.cleaned_data.get("photos", [])
@@ -657,6 +684,7 @@ class OrganizationForm(forms.ModelForm):
 
 
 class UserManageForm(forms.ModelForm):
+    phone = PhoneField()
     password = forms.CharField(widget=forms.PasswordInput, required=False, strip=False)
     confirm_password = forms.CharField(
         widget=forms.PasswordInput, required=False, strip=False
@@ -673,12 +701,6 @@ class UserManageForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["phone"].widget.attrs.update(
-            {"inputmode": "tel", "pattern": "[0-9]{10}"}
-        )
-        self.fields[
-            "phone"
-        ].help_text = "Exactly 10 digits, without spaces or punctuation."
         self.fields["password"].required = not self.instance.pk
         self.fields["confirm_password"].required = not self.instance.pk or bool(
             self.data.get("password")
@@ -715,6 +737,7 @@ class UserManageForm(forms.ModelForm):
 
 
 class AccountForm(forms.ModelForm):
+    phone = PhoneField()
     current_password = forms.CharField(
         widget=forms.PasswordInput, required=False, strip=False
     )
@@ -727,12 +750,6 @@ class AccountForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["phone"].widget.attrs.update(
-            {"inputmode": "tel", "pattern": "[0-9]{10}"}
-        )
-        self.fields[
-            "phone"
-        ].help_text = "Exactly 10 digits, without spaces or punctuation."
         self.fields[
             "new_password"
         ].help_text = (

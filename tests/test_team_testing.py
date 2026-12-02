@@ -407,7 +407,12 @@ class TeamTestingTests(TestCase):
             "confirm_password": "Forest19!Keys",
         }
         self.assertTrue(UserManageForm(data).is_valid())
-        for phone in ("619-555-0100", "123", "12345678901", "abcdefghij"):
+        for phone in ("(619) 555-0100", "619-555-0100"):
+            form = UserManageForm({**data, "phone": phone})
+            self.assertTrue(form.is_valid(), form.errors)
+            self.assertEqual(form.cleaned_data["phone"], "6195550100")
+        self.assertIn("(619) 555-0100", str(UserManageForm(data)["phone"]))
+        for phone in ("123", "12345678901", "abcdefghij"):
             form = UserManageForm({**data, "phone": phone})
             self.assertFalse(form.is_valid())
             self.assertIn("phone", form.errors)

@@ -1,6 +1,8 @@
 <section class="conditional-section wide{% if group.key == 'kennel' or group.key == 'foster' %} private-editor-field{% endif %}" data-animal-section="{{ group.key }}" aria-labelledby="{{ group.key }}-heading"{% if not group.active %} hidden{% endif %}>
-  {% if group.key == 'kennel' or group.key == 'foster' %}<span class="privacy-label">Staff only</span>{% endif %}
-  <h2 id="{{ group.key }}-heading">{{ group.title }}</h2>
+  <header class="context-section-heading">
+    <h2 id="{{ group.key }}-heading">{{ group.title }}</h2>
+    {% if group.key == 'kennel' or group.key == 'foster' %}<span class="privacy-label">Staff only</span>{% endif %}
+  </header>
   <div class="context-table-grid columns-{{ group.fields|length }}" role="group" aria-labelledby="{{ group.key }}-heading">
     {% for field in group.fields %}<div class="context-table-cell" data-animal-field="{{ field.name }}"><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label><div class="context-cell-value">{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div></div>{% endfor %}
   </div>

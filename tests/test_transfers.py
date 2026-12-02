@@ -63,6 +63,17 @@ class TransferTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         return state
 
+    def test_start_paths_fit_postgresql_file_column(self):
+        self.client.force_login(self.admin)
+        max_length = UploadTransferFile._meta.get_field("content").max_length
+        for purpose in ("photos", "logo", "banner", "favicon"):
+            with self.subTest(purpose=purpose):
+                response = self.start(purpose)
+                self.assertEqual(response.status_code, 201, response.content)
+                part = UploadTransferFile.objects.get(pk=response.json()["files"][0]["id"])
+                self.assertLessEqual(len(part.content.name), max_length)
+                self.client.post(reverse("upload_discard", args=[response.json()["id"]]))
+
     def test_offsets_checksums_duplicate_chunks_and_crash_tail(self):
         self.client.force_login(self.employee)
         state = self.start().json()

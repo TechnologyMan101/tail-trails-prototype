@@ -537,7 +537,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Selection reports file count and total size. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload or sign-in, reselect the same files in the same browser; the form shows any confirmed progress before you save. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Thumbnails open an accessible large viewer: arrows/swipes, full-group index across pages, and stable unavailable contribution slots. Processed-image access keeps the same permissions."
+    "Selection reports file count and total size. Temporary transfer paths fit the PostgreSQL schema. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload or sign-in, reselect the same files in the same browser; the form shows any confirmed progress before you save. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Thumbnails open an accessible large viewer: arrows/swipes, full-group index across pages, and stable unavailable contribution slots. Processed-image access keeps the same permissions."
 )
 head("Organization assets")
 table(
@@ -589,7 +589,7 @@ para(
 )
 head("Account controls")
 para(
-    "User management supports name/email search, role/status filters, sortable columns and pagination. Activation requires confirmation. Phones require exactly 10 digits; passwords require matching confirmation plus a letter, number and symbol. Password visibility controls are provided. Logout returns to sign-in."
+    "User management supports name/email search, role/status filters, sortable columns and pagination. Activation requires confirmation. Account and foster phone fields format 10 digits as (555) 123-4567; passwords require matching confirmation plus a letter, number and symbol. Password visibility controls are provided. Logout returns to sign-in."
 )
 head("Role changes preserve volunteer records")
 para(

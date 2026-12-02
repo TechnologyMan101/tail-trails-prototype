@@ -7,6 +7,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') $$('.user-menu[open]').forEach((menu) => { menu.open = false; $('summary', menu)?.focus(); });
+  skipPhoneSeparators(event);
 });
 const initializePasswordControls = () => $$('input[type=password]').forEach((input) => {
   if (input.dataset.passwordEnhanced) return;
@@ -24,6 +25,41 @@ const initializePasswordControls = () => $$('input[type=password]').forEach((inp
   wrapper.append(button);
 });
 initializePasswordControls();
+
+function phoneDigits(value) {
+  return value.replace(/[^0-9]/g, '');
+}
+
+document.addEventListener('input', (event) => {
+  const input = event.target;
+  if (input.dataset?.phoneInput === undefined || event.isComposing) return;
+  const digitsBeforeCaret = phoneDigits(input.value.slice(0, input.selectionStart)).length;
+  const digits = phoneDigits(input.value);
+  let formatted = digits;
+  if (digits.length > 3) formatted = '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6);
+  if (digits.length > 6) formatted += '-' + digits.slice(6);
+  if (formatted === input.value) return;
+  input.value = formatted;
+  let caret = 0;
+  while (caret < formatted.length && phoneDigits(formatted.slice(0, caret)).length < digitsBeforeCaret) caret++;
+  input.setSelectionRange(caret, caret);
+});
+
+function skipPhoneSeparators(event) {
+  const input = event.target;
+  if (input?.dataset?.phoneInput === undefined || input.selectionStart !== input.selectionEnd) return;
+  if (event.key !== 'Backspace' && event.key !== 'Delete') return;
+  // Skip formatting marks so editing removes the next digit in that direction.
+  const original = input.selectionStart;
+  const step = event.key === 'Backspace' ? -1 : 1;
+  let caret = original;
+  let index = step < 0 ? caret - 1 : caret;
+  while (index >= 0 && index < input.value.length && !/[0-9]/.test(input.value[index])) {
+    caret += step;
+    index += step;
+  }
+  if (caret !== original) input.setSelectionRange(caret, caret);
+}
 
 const userEditor = $('[data-user-editor]');
 if (userEditor) {

@@ -127,7 +127,7 @@ def start(request):
                     size=entry["size"],
                     content_type=entry["type"],
                     position=i,
-                    content=f"private-originals/transfers/{transfer.pk}/{uuid4().hex}.part",
+                    content=f"private-originals/transfers/{transfer.pk.hex}/{uuid4().hex}.part",
                 )
             return JsonResponse(transfer_status(transfer), status=201)
     except (ValueError, TypeError, AttributeError, ValidationError) as exc:
