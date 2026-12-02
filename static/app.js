@@ -35,7 +35,7 @@ if (userEditor) {
 }
 
 // Preserve the photo slot and its caption when a stored or remote image is missing.
-const photoImageSelector = '.submission-photo img,.photo-manager-card>img,.animal-photo img,.gallery-main img,.gallery-thumb img,.gallery-lightbox img,.summary-card>img';
+const photoImageSelector = '.result-thumb,.branding-preview-animal img,.submission-photo img,.photo-manager-card>img,.animal-photo img,.gallery-main img,.gallery-thumb img,.gallery-lightbox img,.summary-card>img';
 const showUnavailablePhoto = (photo) => {
   if (!(photo instanceof HTMLImageElement) || !photo.matches(photoImageSelector)) return;
   if (photo.nextElementSibling?.classList.contains('photo-unavailable')) return;
@@ -269,6 +269,12 @@ const initializePhotoEditor = (photoEditor) => {
   updatePublished();
 
   const photoInput = $('[name="photos"]', photoEditor);
+  $('[data-discard-transfer]',photoEditor)?.addEventListener('click',async()=>{
+    const token=$('[name="upload_token"]',photoEditor), status=$('[data-discard-transfer-status]',photoEditor);
+    try{await window.TailUploads.jsonRequest(`/uploads/${token.value}/discard`,{method:'POST',csrf:$('[name="csrfmiddlewaretoken"]',photoEditor)?.value});token.value='';if(photoInput)photoInput.value='';status.textContent='Only the temporary images were discarded. Your form fields are kept.';}
+    catch(error){status.textContent=error.message;}
+  });
+
   const selectionMessage = $('[data-file-selection-message]', photoEditor);
 
   const formatBytes = (bytes) => {
@@ -289,7 +295,7 @@ const initializePhotoEditor = (photoEditor) => {
       ? `${files.length} ${noun} selected, but no more than ${maximum} are allowed. Submit to see the full validation message.`
       : `${files.length} ${noun} selected (${formatBytes(totalBytes)} total). Upload progress will begin when you save.`;
   };
-  photoInput?.addEventListener('change', updateSelectionMessage);
+  photoInput?.addEventListener('change', () => { const token = $('[name="upload_token"]', photoEditor); if(token) token.value=''; updateSelectionMessage(); });
 
   coverChoices.forEach((choice) => choice.addEventListener('change', () => {
     if (!choice.checked) return;
@@ -304,7 +310,7 @@ const initializePhotoEditor = (photoEditor) => {
     const published = $(`[name="publish_photo"][value="${choice.value}"]`, photoEditor); if (published) published.checked = false; updatePublished();
   }));
 
-  photoEditor.addEventListener('submit', (event) => {
+  photoEditor.addEventListener('submit', async (event) => {
     if (!photoInput || photoInput.disabled || !photoInput.files.length) return;
 
     event.preventDefault();
@@ -316,27 +322,36 @@ const initializePhotoEditor = (photoEditor) => {
     const fileCount = photoInput.files.length;
     const fileNoun = fileCount === 1 ? 'photo' : 'photos';
     const formData = new FormData(photoEditor);
+    const csrf=$('[name="csrfmiddlewaretoken"]',photoEditor)?.value;
+    const controller=new AbortController();
+    const pause=document.createElement('button');pause.type='button';pause.className='button ghost compact';pause.textContent='Pause upload';
+    pause.addEventListener('click',()=>controller.abort());uploadStatus.append(pause);
+    uploadStatus.hidden=false;
+    uploadStatus.scrollIntoView({block:"nearest",behavior:"smooth"});
+    submitButtons.forEach(button=>{button.disabled=true;});
+    try{
+      const transfer=await window.TailUploads.uploadFiles([...photoInput.files],{csrf,signal:controller.signal,allowConsumedToken:$('[name="upload_token"]',photoEditor)?.value,onProgress:({confirmed,total,retry,processing,remainingSeconds})=>{
+        progress.value=total?Math.floor(100*confirmed/total):0;
+        uploadLabel.textContent=`Overall upload progress for ${fileCount} ${fileNoun}`;
+        const minutes=remainingSeconds!==null?Math.ceil(remainingSeconds/60):null;
+        message.textContent=processing?'All file bytes received. Checking images…':retry?`Connection interrupted. Retry ${retry} of 3; confirmed progress is kept.`:`Overall upload: ${progress.value}% confirmed across ${fileCount} ${fileNoun}.${minutes!==null?` Temporary upload expires in about ${minutes} minutes.`:''}`;
+      }});
+      formData.delete('photos');formData.set('upload_token',transfer.token);
+      const token=$('[name="upload_token"]',photoEditor);if(token) token.value=transfer.token;
+    }catch(error){
+      message.textContent=error.name==='AbortError'?'Upload paused. Save again to resume. Your form fields are unchanged.':[400,409,413].includes(error.status)?`${error.message} Select the files again to start a corrected upload.`:`${error.message} Confirmed bytes are kept until expiry; retry with the same files to resume.`;
+      submitButtons.forEach(button=>{button.disabled=false;});pause.remove();return;
+    }
+    pause.remove();
     const request = new XMLHttpRequest();
 
     uploadStatus.hidden = false;
-    progress.value = 0;
+    progress.value = 100;
     uploadLabel.textContent = `Overall upload progress for ${fileCount} ${fileNoun}`;
-    message.textContent = `Overall upload started: 0% of ${fileCount} ${fileNoun}.`;
+    message.textContent = 'Images uploaded. Saving the form and opening crops…';
     submitButtons.forEach((button) => { button.disabled = true; });
 
     request.open(photoEditor.method || 'POST', photoEditor.action || window.location.href);
-    request.upload.addEventListener('progress', (uploadEvent) => {
-      if (!uploadEvent.lengthComputable) {
-        message.textContent = `Overall upload in progress for ${fileCount} ${fileNoun}…`;
-        return;
-      }
-      const percent = Math.round((uploadEvent.loaded / uploadEvent.total) * 100);
-      progress.value = percent;
-      progress.textContent = `${percent}%`;
-      message.textContent = percent < 100
-        ? `Overall upload: ${percent}% of ${fileCount} ${fileNoun}.`
-        : `All ${fileCount} ${fileNoun} uploaded. Processing images…`;
-    });
     request.addEventListener('load', () => {
       if (request.status < 200 || request.status >= 400) {
         message.textContent = `Upload failed with status ${request.status}. Please try again.`;
@@ -718,6 +733,7 @@ if (brandingForm) {
     const pendingInput = $(`[name="${kind}_pending_token"]`, cropper);
     let previewVersion = 0;
     let previewRequest = null;
+    let previewController = null;
     let cancelPreviewLoad = null;
     const controller = createSelectionCropper({
       stage,
@@ -743,25 +759,26 @@ if (brandingForm) {
       const file = fileInput.files?.[0];
       if (!file) { failedPreviews.delete(kind); return; }
       const version = ++previewVersion;
+      previewController?.abort();previewController=new AbortController();
       previewRequest?.abort();
       cancelPreviewLoad?.();
       pendingInput.value = '';
       status.textContent = 'Preparing crop preview…';
       previewCount += 1;
       const formData = new FormData();
-      formData.append('image', file);
       try {
         await startImageSession();
         if (version !== previewVersion) return;
+        const transfer=await window.TailUploads.uploadFiles([file],{purpose:kind,scope:'branding',csrf:csrfToken,signal:previewController.signal,discardOnAbort:true,onProgress:({confirmed,total,retry,processing})=>{
+          if(version===previewVersion)status.textContent=processing?'Upload complete. Checking image…':retry?`Retrying image upload (${retry}/3)…`:`Uploading image: ${Math.floor(100*confirmed/total)}% confirmed`;
+        }});
+        if(version!==previewVersion)return;
+        formData.set('upload_token',transfer.token);
+        status.textContent='Upload complete. Preparing preview…';
         const result = await new Promise((resolve, reject) => {
           const request = new XMLHttpRequest(); previewRequest = request;
           request.open('POST', previewTemplate.replace('ASSET_KIND', kind));
           request.setRequestHeader('X-CSRFToken', csrfToken);
-          request.upload.addEventListener('progress', (event) => {
-            if (version !== previewVersion) return;
-            status.textContent = event.lengthComputable ? `Uploading image: ${Math.round(event.loaded / event.total * 100)}%` : 'Uploading image…';
-          });
-          request.upload.addEventListener('load', () => { if (version === previewVersion) status.textContent = 'Upload complete. Preparing preview…'; });
           request.onload = () => {
             try {
               const data = JSON.parse(request.responseText);

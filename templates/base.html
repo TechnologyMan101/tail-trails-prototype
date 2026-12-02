@@ -19,7 +19,7 @@
     @media(max-width:520px){body .page-container{padding-inline:16px!important}}
   </style>
 </head>
-<body data-build="{{ app_version }}">
+<body data-upload-owner="{{ user.pk|default:'guest' }}" data-build="{{ app_version }}">
   <header class="topbar">
     <div class="topbar-inner">
       {% if setup_in_progress %}<div class="brand">{% else %}<a class="brand" href="{% url 'home' %}">{% endif %}
@@ -59,6 +59,7 @@
       {% block content %}{% endblock %}
     </div></main>
   </div>
+  <script src="{% static 'uploads.js' %}?v={{ app_version }}"></script>
   <script src="{% static 'app.js' %}?v={{ app_version }}"></script>
 </body>
 </html>

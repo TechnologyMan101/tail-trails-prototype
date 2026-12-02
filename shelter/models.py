@@ -535,3 +535,40 @@ class VolunteerHour(models.Model):
 
     def __str__(self):
         return f"{self.user.full_name}: {self.activity_type} ({self.activity_date})"
+
+
+class UploadTransfer(models.Model):
+    """One owner's temporary bytes and idempotent finalization receipt."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="upload_transfers"
+    )
+    purpose = models.CharField(
+        max_length=12, choices=[(s, s) for s in ("photos", "logo", "banner", "favicon")]
+    )
+    state = models.CharField(
+        max_length=12,
+        default="open",
+        choices=[(s, s) for s in ("open", "ready", "consumed")],
+    )
+    manifest = models.JSONField(default=list)
+    result = models.JSONField(default=dict)
+    expires_at = models.DateTimeField(default=default_photo_batch_expiry, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class UploadTransferFile(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    transfer = models.ForeignKey(
+        UploadTransfer, on_delete=models.CASCADE, related_name="files"
+    )
+    filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100, blank=True)
+    size = models.PositiveBigIntegerField()
+    received = models.PositiveBigIntegerField(default=0)
+    position = models.PositiveSmallIntegerField()
+    content = models.FileField(upload_to="private-originals/transfers/")
+
+    class Meta:
+        ordering = ["position"]

@@ -375,6 +375,7 @@ code("""tail-trails/
 │   ├── photo_batches.py     Pending uploads, deadlines and finalization
 │   ├── images.py            Animal originals and web-JPG generation
 │   ├── gallery.py           Bank publication and explicit deletion
+│   ├── transfers.py         Resumable chunks and consumption receipts
 │   ├── branding_images.py   Branding previews, crops and variants
 │   ├── branding_uploads.py  Private single-upload staging and cleanup
 │   ├── diagnostics.py       Read-only system snapshots
@@ -420,7 +421,7 @@ para(
 )
 head("Primary entities")
 para(
-    "User, Organization and Animal hold accounts, branding and records. AnimalPhoto holds the private bank and publication choices; Submission/SubmissionPhoto hold proposals. Photo and branding upload sessions retain temporary crops. Installation controls setup. AnimalChange stores per-animal history. VolunteerHour and the manual adjustment supply total hours."
+    "User/Organization/Animal hold core records. AnimalPhoto holds the bank and publication choices; Submission/SubmissionPhoto hold proposals. Upload sessions stage private media. Installation gates setup, AnimalChange records history, and VolunteerHour plus manual adjustment gives totals."
 )
 
 # 4
@@ -525,7 +526,7 @@ table(
         ],
         [
             "Pending lifetime",
-            "PHOTO_BATCH_TTL_MINUTES defaults to 30. Countdown is server-synchronized. Finalization is refused at expiry even before physical cleanup.",
+            "PHOTO_BATCH_TTL_MINUTES defaults to 30 for transfers and crop sessions. Countdown is server-synchronized. Finalization is refused at expiry even before physical cleanup.",
         ],
         [
             "Cleanup",
@@ -536,7 +537,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Selection reports file count and total size. Save begins one aggregate multipart progress bar, followed by processing and cropping. Corrected retries retain progress behavior. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Management cards use bounded 4:3 previews; missing images receive styled placeholders."
+    "Selection reports file count and total size. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload, reselect the same files to resume before expiry. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Management cards use bounded previews and missing-image placeholders."
 )
 head("Organization assets")
 table(
@@ -717,6 +718,7 @@ para(
 )
 code("""# Automated checks (Python environment + locked dependencies)
 DB_ENGINE=sqlite python manage.py test
+node tests/test_upload_transport.js
 node tests/test_public_gallery.js
 node tests/test_common_controls.js
 node tests/test_measurement_controls.js

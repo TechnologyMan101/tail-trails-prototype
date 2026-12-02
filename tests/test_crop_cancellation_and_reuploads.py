@@ -123,7 +123,8 @@ class CropCancellationAndReuploadTests(TestCase):
         pending = Path(batch.photos.get().original.path)
         crop = self.client.get(reverse("photo_batch_crop", args=[batch.pk]))
         self.assertContains(crop, "your written update is returned to the form")
-        self.client.post(reverse("photo_batch_cancel", args=[batch.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("photo_batch_cancel", args=[batch.pk]))
         self.assertFalse(pending.exists())
         self.assertFalse(
             Submission.objects.filter(observations="Keep my observation").exists()
@@ -167,7 +168,8 @@ class CropCancellationAndReuploadTests(TestCase):
         self.finalize(batch)
         before = Submission.objects.count()
         self.client.force_login(self.volunteer)
-        response = self.client.post(reverse("photo_batch_cancel", args=[batch.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("photo_batch_cancel", args=[batch.pk]))
         self.assertRedirects(response, reverse("submissions"))
         self.assertNotIn("volunteer_submission_draft", self.client.session)
         self.assertEqual(Submission.objects.count(), before)
@@ -184,7 +186,8 @@ class CropCancellationAndReuploadTests(TestCase):
         self.assertEqual(len(files), len(set(files)))
         self.assertTrue(all(file.read_bytes() == self.raw for file in files))
         self.client.force_login(self.volunteer)
-        self.client.post(reverse("photo_batch_cancel", args=[first.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("photo_batch_cancel", args=[first.pk]))
         self.assertTrue(all(not file.exists() for file in files[:2]))
         self.assertTrue(all(file.read_bytes() == self.raw for file in files[2:]))
         _, sub_id = self.finalize(second)

@@ -1014,12 +1014,10 @@ class TailTrailsTests(TestCase):
         self.assertContains(editor, 'aria-live="polite"')
         script = (settings.BASE_DIR / "static" / "app.js").read_text()
         self.assertIn("new XMLHttpRequest()", script)
-        self.assertIn("request.upload.addEventListener('progress'", script)
+        self.assertIn("window.TailUploads.uploadFiles", script)
         self.assertIn("Upload progress will begin when you save.", script)
         self.assertIn("Overall upload:", script)
-        self.assertIn(
-            "All ${fileCount} ${fileNoun} uploaded. Processing images", script
-        )
+        self.assertIn("confirmed across ${fileCount} ${fileNoun}", script)
         self.assertIn("new DOMParser().parseFromString", script)
         self.assertIn("initializePhotoEditors();", script)
 
@@ -1069,7 +1067,8 @@ class TailTrailsTests(TestCase):
         self.assertTrue(Path(path).exists())
         batch.expires_at = timezone.now() - timedelta(seconds=1)
         batch.save(update_fields=["expires_at"])
-        call_command("cleanup_photo_batches", verbosity=0)
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("cleanup_photo_batches", verbosity=0)
         self.assertFalse(PhotoUploadBatch.objects.filter(pk=batch.pk).exists())
         self.assertFalse(Path(path).exists())
 
@@ -1082,7 +1081,8 @@ class TailTrailsTests(TestCase):
         )
         batch = PhotoUploadBatch.objects.get(user=self.volunteer)
         path = batch.photos.get().original.path
-        response = self.client.post(reverse("photo_batch_cancel", args=[batch.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse("photo_batch_cancel", args=[batch.pk]))
         self.assertEqual(response.status_code, 302)
         self.assertFalse(PhotoUploadBatch.objects.filter(pk=batch.pk).exists())
         self.assertFalse(Path(path).exists())
@@ -1093,7 +1093,9 @@ class TailTrailsTests(TestCase):
         response = self.client.post(
             reverse("animal_edit", args=[self.available.pk]),
             self.animal_form_data(
-                photos=SimpleUploadedFile("new.png", PNG_BYTES, content_type="image/png"),
+                photos=SimpleUploadedFile(
+                    "new.png", PNG_BYTES, content_type="image/png"
+                ),
                 remove_photo=str(existing.pk),
             ),
         )
@@ -1143,7 +1145,9 @@ class TailTrailsTests(TestCase):
         second = self.available.photos.order_by("position", "id")[1]
         response = self.client.post(
             reverse("animal_edit", args=[self.available.pk]),
-            self.animal_form_data(primary_photo=str(second.pk),publish_photo=[second.pk]),
+            self.animal_form_data(
+                primary_photo=str(second.pk), publish_photo=[second.pk]
+            ),
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.available.primary_photo.pk, second.pk)

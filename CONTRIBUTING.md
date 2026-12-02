@@ -37,6 +37,7 @@ node tests/test_public_gallery.js
 node tests/test_common_controls.js
 node tests/test_submission_picker.js
 node tests/test_measurement_controls.js
+node tests/test_upload_transport.js
 node tests/test_unsigned_inputs.js
 ```
 

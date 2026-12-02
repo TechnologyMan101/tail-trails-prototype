@@ -47,6 +47,28 @@ def validate_photo_upload(upload):
 
 
 def store_cropped_photo(instance, raw, source_name, crop=None, orientation="landscape"):
+    try:
+        return _store_cropped_photo(
+            instance, raw, source_name, crop=crop, orientation=orientation
+        )
+    except Exception:
+        # File writes are outside database rollback; failed processing must not leak originals.
+        for field in (instance.image, instance.original_image):
+            if field:
+                try:
+                    field.storage.delete(field.name)
+                except OSError:
+                    import logging
+
+                    logging.getLogger(__name__).exception(
+                        "Unable to remove an incomplete image"
+                    )
+        raise
+
+
+def _store_cropped_photo(
+    instance, raw, source_name, crop=None, orientation="landscape"
+):
     """Retain an uploaded source and generate an exact-ratio cropped web JPG."""
     source_suffix = Path(source_name).suffix.lower() or ".bin"
     token = uuid.uuid4().hex

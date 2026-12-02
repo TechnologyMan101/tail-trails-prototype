@@ -55,6 +55,10 @@ from .branding_uploads import (
     save_branding_form,
 )
 from .diagnostics import system_snapshot
+from .transfers import (
+    request_files as staged_request_files,
+    consume as consume_transfer,
+)
 from .models import (
     Animal,
     AnimalPhoto,
@@ -325,17 +329,29 @@ def animal_history(request, pk):
 
 
 @roles("Administrator", "Employee")
+@transaction.atomic
 def animal_edit(request, pk=None):
     animal = get_object_or_404(Animal, pk=pk) if pk else None
     before = snapshot(animal) if animal else {}
+    transfer = None
+    transfer_error = None
     if request.method == "POST":
+        try:
+            source_files, transfer = staged_request_files(request)
+            if transfer and transfer.state == "consumed":
+                return redirect(transfer.result["redirect_url"])
+        except ValidationError as exc:
+            source_files = request.FILES
+            transfer_error = exc
         form = AnimalForm(
             request.POST,
-            request.FILES,
+            source_files,
             instance=animal,
             user=request.user,
             measurement_units=preferred_units(request),
         )
+        if transfer_error:
+            form.add_error("photos", transfer_error)
         remove_ids = {
             int(x) for x in request.POST.getlist("remove_photo") if x.isdigit()
         }
@@ -437,6 +453,10 @@ def animal_edit(request, pk=None):
                         else None
                     )
                 if batch:
+                    consume_transfer(
+                        transfer,
+                        {"redirect_url": reverse("photo_batch_crop", args=[batch.pk])},
+                    )
                     messages.success(
                         request,
                         f"{obj.name}’s profile is saved. Crop the uploaded photos next. Canceling discards only these uploads, not the saved profile.",
@@ -563,12 +583,24 @@ def hour_delete(request, pk):
 
 
 @roles("Volunteer")
+@transaction.atomic
 def submit_update(request, pk):
     animal = get_object_or_404(
         Animal.objects.prefetch_related("photos"), pk=pk, is_archived=False
     )
+    transfer = None
+    transfer_error = None
     if request.method == "POST":
-        form = SubmissionForm(request.POST, request.FILES)
+        try:
+            source_files, transfer = staged_request_files(request)
+            if transfer and transfer.state == "consumed":
+                return redirect(transfer.result["redirect_url"])
+        except ValidationError as exc:
+            source_files = request.FILES
+            transfer_error = exc
+        form = SubmissionForm(request.POST, source_files)
+        if transfer_error:
+            form.add_error("photos", transfer_error)
         if form.is_valid():
             uploads = request.FILES.getlist("photos")
             if uploads:
@@ -588,6 +620,10 @@ def submit_update(request, pk):
                                 "notes",
                             )
                         },
+                    )
+                    consume_transfer(
+                        transfer,
+                        {"redirect_url": reverse("photo_batch_crop", args=[batch.pk])},
                     )
                     messages.success(
                         request,
@@ -638,6 +674,13 @@ def photo_batch_crop(request, batch_id):
         pk=batch_id,
         user=request.user,
     )
+    if batch.status == PhotoUploadBatch.Status.COMPLETED:
+        messages.info(request, "These photos have already been saved.")
+        return (
+            redirect("animal_profile", pk=batch.animal_id)
+            if batch.workflow == "staff"
+            else redirect("submissions")
+        )
     if request.method == "POST":
         if timezone.now() >= batch.expires_at:
             messages.error(request, "This photo crop session has expired.")
@@ -653,8 +696,13 @@ def photo_batch_crop(request, batch_id):
                     if result_kind == "animal"
                     else redirect("submissions")
                 )
-            except ValidationError as exc:
-                messages.error(request, " ".join(exc.messages))
+            except (ValidationError, OSError) as exc:
+                messages.error(
+                    request,
+                    " ".join(exc.messages)
+                    if isinstance(exc, ValidationError)
+                    else "Image processing could not finish. Your uploaded originals are kept; retry or discard this batch.",
+                )
                 batch.refresh_from_db()
     return render(
         request,
@@ -1247,6 +1295,7 @@ def organization(request):
 
 @roles("Administrator")
 @never_cache
+@transaction.atomic
 def branding_preview(request, kind):
     if kind not in {"logo", "banner", "favicon"}:
         raise Http404
@@ -1276,21 +1325,26 @@ def branding_preview(request, kind):
                     },
                 }
             return JsonResponse({"discarded": True})
-        upload = request.FILES.get("image")
-        if not upload:
-            return JsonResponse({"error": "Choose an image to preview."}, status=400)
         try:
+            files, transfer = staged_request_files(request, purpose=kind, field="image")
+            if transfer and transfer.state == "consumed":
+                return JsonResponse(transfer.result)
+            upload = files.get("image")
+            if not upload:
+                return JsonResponse(
+                    {"error": "Choose an image to preview."}, status=400
+                )
             pending = stage_upload(request, kind, upload)
-        except ValidationError as exc:
-            return JsonResponse({"error": " ".join(exc.messages)}, status=400)
-        return JsonResponse(
-            {
+            result = {
                 "pending_token": str(pending.pk),
                 "preview_url": reverse("branding_preview", args=[kind])
                 + "?pending="
                 + str(pending.pk),
             }
-        )
+            consume_transfer(transfer, result)
+            return JsonResponse(result)
+        except ValidationError as exc:
+            return JsonResponse({"error": " ".join(exc.messages)}, status=400)
     elif request.method == "GET":
         if request.GET.get("pending"):
             try:

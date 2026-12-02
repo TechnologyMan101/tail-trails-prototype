@@ -1,7 +1,24 @@
 from django.urls import path
-from . import views
+from . import views, upload_views
 
 urlpatterns = [
+    path("uploads/start", upload_views.start, name="upload_start"),
+    path("uploads/<uuid:transfer_id>", upload_views.status, name="upload_status"),
+    path(
+        "uploads/<uuid:transfer_id>/files/<uuid:file_id>",
+        upload_views.chunk,
+        name="upload_chunk",
+    ),
+    path(
+        "uploads/<uuid:transfer_id>/complete",
+        upload_views.complete,
+        name="upload_complete",
+    ),
+    path(
+        "uploads/<uuid:transfer_id>/discard",
+        upload_views.discard,
+        name="upload_discard",
+    ),
     path("setup", views.setup_instance, name="setup"),
     path("", views.home, name="home"),
     path("healthz", views.healthz, name="healthz"),

@@ -16,6 +16,7 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Keep Docker Compose folder bind mounts beside the Compose file. Do not add named volumes. Publish the application port only on IPv4/IPv6 loopback using TAILTRAILS_PORT from .env; leave HTTPS/HSTS to the reverse proxy.
 - For schema changes, regenerate shelter/migrations/0001_initial.py and retain the permanent deceased-status database triggers. Keep exactly one initial schema and test against an empty database.
 - Use locked, hashed dependencies from requirements.lock. When adding dependencies, update requirements.in and regenerate the lock, preserving unrelated pins unless explicitly updating them. SVG logo rendering requires Cairo, which Docker installs.
+- Resumable uploads use UploadTransfer/UploadTransferFile with owner/purpose checks, fixed expiry, SHA-256 chunks and authoritative offsets. Retain ready bytes after form validation failure; consume once with an idempotent result receipt. Cleanup must include partial/ready/consumed sessions, with deletion after commit. A failed crop batch must roll back generated files without deleting sources.
 - Branding images upload once into private BrandingUploadSession/PendingBrandingUpload records. Final saves send tokens/crops, not the files again. Validate owner, asset kind and expiry; keep drafts on validation failure, and clean pending files on success, discard or expiry using the shared cleanup schedule. Apply settings/crops atomically and defer replaced-file deletion until commit.
 - Store weights/heights as kg (3 decimals) and cm (1 decimal). DEFAULT_MEASUREMENT_UNITS defaults to imperial; browser preferences may override it. Unit switches must not rewrite authoritative inputs or round saved values. Use one Measurements selector for both editing sub-boxes. Profile unit changes update in place, preserve scroll/search context and respect standard digit limits. Recorded/conversion notes belong only in the editor. Match server/browser half-up conversions. Weeks accept only whole ages; Months/Years allow one decimal.
 - Crop help should describe choosing the visible area, without pipeline details. Image-only cancellation must preserve other work: staff profiles stay saved, volunteer text returns to the form without submitting, and branding name/colors survive image discard. General branding Cancel discards all unsaved settings.
@@ -38,6 +39,7 @@ Run checks appropriate to the change in an environment with the locked applicati
 DB_ENGINE=sqlite python manage.py test
 DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
 node --check static/app.js
+node tests/test_upload_transport.js
 node tests/test_unsigned_inputs.js
 node tests/test_branding_ui.js
 node tests/test_public_gallery.js

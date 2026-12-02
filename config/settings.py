@@ -144,3 +144,6 @@ if DEFAULT_MEASUREMENT_UNITS not in {"imperial", "metric"}:
     from django.core.exceptions import ImproperlyConfigured
 
     raise ImproperlyConfigured("DEFAULT_MEASUREMENT_UNITS must be imperial or metric.")
+
+# Small bounded requests; session expiry uses the shared photo-editing lifetime.
+UPLOAD_CHUNK_SIZE_MB = max(1, min(8, int(os.getenv("UPLOAD_CHUNK_SIZE_MB", "4"))))

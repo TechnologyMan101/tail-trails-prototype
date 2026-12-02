@@ -148,4 +148,6 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 
 [hidden]{display:none!important}
 
+.result-thumb + .photo-unavailable{min-height:60px;width:100px;font-size:11px;padding:6px}.gallery-thumb .photo-unavailable{min-height:50px;padding:4px;font-size:10px}.gallery-main .photo-unavailable{height:100%}
+
 .history-entry summary::after{content:"+";font-size:24px;font-weight:700;color:var(--primary)}.history-entry[open] summary::after{content:"−"}

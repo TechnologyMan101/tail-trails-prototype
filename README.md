@@ -118,6 +118,16 @@ Successful uploads open a crop session with a visible timeout, configurable via 
 
 Expired animal and branding uploads are cleaned at startup, opportunistically, and by the cleanup service every PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES (60 default). Only published images are available in public profiles, cards, branding previews and direct public media requests. Private contributed previews are limited to their submitter and staff; originals are staff-only.
 
+## Resumable image transfers
+
+Animal and branding uploads use owner-bound, private transfer sessions. Each request sends a chunk of at most `UPLOAD_CHUNK_SIZE_MB` (4 MiB by default, allowed 1–8). SHA-256 checksums and confirmed offsets make duplicate/retried chunks safe. The browser recovers the confirmed offset after a lost response, retries transient failures up to three times with backoff, and shows confirmed progress across the entire batch. Final image validation happens after all chunks arrive; normal photo/branding format and size rules still apply.
+
+**Pause upload** keeps confirmed bytes and all form fields. Save again to resume. After reloading, reselect the same files before saving to resume the matching private session; browsers do not retain the selected file bytes themselves. Sessions expire after `PHOTO_BATCH_TTL_MINUTES` (30 by default), measured by the server. Expired or invalid sessions start afresh. Selecting invalid images does not bypass decoded-content checks. A failed final form validation preserves its ready batch and offers Discard only these uploaded images; correcting the form does not upload the files again.
+
+Final form submissions consume the upload once. A short-lived receipt makes a repeated save after a lost response return the same crop/preview destination, preventing duplicate intakes, contributions and branding drafts. Branding selection uses chunks for the preview; final crop saves still send tokens only. Failed multi-photo cropping rolls back generated records/files, retaining the uploaded sources for retry. File cleanup occurs after transaction commit and includes expired transfers through the normal startup/opportunistic/hourly cleanup service.
+
+Keep the 520 MiB multipart/proxy limit for the non-JavaScript fallback. Chunking limits each normal transfer request to the smaller configured chunk size. The data filesystem needs space for temporary and processed copies during staging/cropping. Full Docker/PostgreSQL and browser smoke tests are separate from the automated server and Node interaction checks.
+
 ## Volunteer submissions and hours
 
 Volunteer updates use labeled checkbox fieldsets with the same controls as animal forms. Temperament and Good With use optional known-value checkboxes in both the staff editor and volunteer form; empty official selections display as Unknown. Energy level is an optional Low/Medium/High dropdown, grouped with behavior fields in the editor and available in volunteer updates. At least one observation, choice, note or photo is required; blank fields add no suggestion. The accompanying animal summary card keeps its natural height. Staff filter the review queue by status and a searchable animal picker: names/IDs are searched on the server, with 20 matches per page in a bounded scrollable list. Keyboard selection, clearing and text-only filtering are supported.
@@ -166,6 +176,7 @@ See `.env.example` for the complete supported configuration. Important controls 
 | `DEFAULT_MEASUREMENT_UNITS` | `imperial` (default) or `metric`; user input/view preference may override |
 | `PHOTO_WEB_WIDTH`, `PHOTO_WEB_HEIGHT`, `PHOTO_WEB_QUALITY` | Animal web output |
 | `MAX_PHOTO_SIZE_MB`, `MAX_REQUEST_SIZE_MB` | Per-file and complete request size |
+| `UPLOAD_CHUNK_SIZE_MB` | Resumable transfer chunk size, 4 MiB default, 1–8 allowed |
 | `PHOTO_BATCH_TTL_MINUTES`, `PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES` | Crop lifetime and expired-file cleanup |
 | `BRANDING_LOGO_SIZE`, `BRANDING_BANNER_WIDTH`, `BRANDING_BANNER_HEIGHT` | Branding output dimensions |
 | `BRANDING_WEB_QUALITY`, `BRANDING_MAX_SIZE_MB` | Branding JPG quality and upload size |

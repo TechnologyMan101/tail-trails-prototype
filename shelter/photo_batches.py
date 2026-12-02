@@ -22,13 +22,23 @@ ACTIVE_STATUSES = (PhotoUploadBatch.Status.PENDING,)
 def _delete_pending_files(batch):
     for photo in batch.photos.all():
         if photo.original:
-            photo.original.delete(save=False)
+            name, storage = photo.original.name, photo.original.storage
+            transaction.on_commit(
+                lambda name=name, storage=storage: storage.delete(name), robust=True
+            )
 
 
 def cleanup_expired_batches(limit=None):
+    from .transfers import cleanup_transfers
+
+    cleanup_transfers(limit=25)
     ids = list(
         PhotoUploadBatch.objects.filter(
-            status__in=ACTIVE_STATUSES, expires_at__lte=timezone.now()
+            status__in=(
+                PhotoUploadBatch.Status.PENDING,
+                PhotoUploadBatch.Status.COMPLETED,
+            ),
+            expires_at__lte=timezone.now(),
         ).values_list("pk", flat=True)[:limit]
     )
     removed = 0
@@ -38,7 +48,10 @@ def cleanup_expired_batches(limit=None):
                 PhotoUploadBatch.objects.select_for_update()
                 .filter(
                     pk=batch_id,
-                    status__in=ACTIVE_STATUSES,
+                    status__in=(
+                        PhotoUploadBatch.Status.PENDING,
+                        PhotoUploadBatch.Status.COMPLETED,
+                    ),
                     expires_at__lte=timezone.now(),
                 )
                 .first()
@@ -109,6 +122,23 @@ def _read_pending(photo):
 
 
 def finalize_photo_batch(batch_id, user, crop_payload):
+    created_files = []
+    try:
+        return _finalize_photo_batch(batch_id, user, crop_payload, created_files)
+    except Exception:
+        for name, storage in created_files:
+            try:
+                storage.delete(name)
+            except OSError:
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "Unable to remove rolled-back image files"
+                )
+        raise
+
+
+def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
     from .history import record_change
 
     pending_files = []
@@ -156,6 +186,11 @@ def finalize_photo_batch(batch_id, user, crop_payload):
                         orientation=values.get("orientation", "landscape"),
                     )
                 )
+                created_files.extend(
+                    (field.name, field.storage)
+                    for field in (created[-1].image, created[-1].original_image)
+                    if field
+                )
                 pending_files.append(pending)
             record_change(
                 animal,
@@ -184,21 +219,29 @@ def finalize_photo_batch(batch_id, user, crop_payload):
             for pending in photos:
                 values = crop_payload.get(str(pending.pk), {})
                 raw = _read_pending(pending)
-                store_cropped_photo(
+                generated = store_cropped_photo(
                     SubmissionPhoto(submission=submission),
                     raw,
                     pending.original_filename,
                     crop=values.get("crop"),
                     orientation=values.get("orientation", "landscape"),
                 )
+                created_files.extend(
+                    (field.name, field.storage)
+                    for field in (generated.image, generated.original_image)
+                    if field
+                )
                 pending_files.append(pending)
             result = ("submission", submission.pk)
         batch.status = PhotoUploadBatch.Status.COMPLETED
         batch.save(update_fields=["status", "updated_at"])
 
-    for pending in pending_files:
-        pending.original.delete(save=False)
-        pending.delete()
+        for pending in pending_files:
+            name, storage = pending.original.name, pending.original.storage
+            transaction.on_commit(
+                lambda name=name, storage=storage: storage.delete(name), robust=True
+            )
+            pending.delete()
     return result
 
 

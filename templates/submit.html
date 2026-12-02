@@ -11,7 +11,7 @@
     <h2>{{ animal.name }}</h2><p>{{ animal.breed }} · {{ animal.age|floatformat:"-1" }} {{ animal.age_unit }}</p>
   </aside>
   <form class="form-section volunteer-submission-form" method="post" enctype="multipart/form-data" data-photo-editor data-max-files="20">
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="upload_token" value="{{ request.POST.upload_token }}">{% include '_staged_upload.html' %}
     <h2>Submit an update</h2>
     {% if form.non_field_errors %}<div class="flash error">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}{% if field.name != 'photos' %}

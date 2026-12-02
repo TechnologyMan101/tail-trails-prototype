@@ -47,9 +47,11 @@ function setup({cached = true, hasImage = true} = {}) {
   const requests = [], fetches = [], captures = [], navigations = [];
   const window = new EventTarget();
   Object.assign(window, {innerHeight: 900, location: {href: '/organization', assign: (url) => navigations.push(url), reload: () => navigations.push('reload')}});
+  window.TailUploads={uploadFiles:async(files,options)=>{options.onProgress?.({confirmed:1,total:1});return {token:"staged-logo"};}};
   class FormData {
     constructor(target) { this.values = new Map(); if (target) { captures.push(target.querySelectorAll('input,select,textarea,button').map((control) => control.disabled)); for (const control of target.querySelectorAll('input,select,textarea,button')) if (control.name && !control.disabled) this.values.set(control.name, control.files?.[0] || control.value); } }
     append(name, value) { this.values.set(name, value); }
+    set(name, value) { this.values.set(name, value); }
     delete(name) { this.values.delete(name); }
     get(name) { return this.values.get(name); }
     has(name) { return this.values.has(name); }
@@ -66,7 +68,7 @@ function setup({cached = true, hasImage = true} = {}) {
   vm.runInNewContext(script, {
     $: (selector, root) => root ? root.querySelector(selector) : selector === '[data-branding-form]' ? form : null,
     $$: (selector, root) => root ? root.querySelectorAll(selector) : [],
-    window, location: window.location, document, Event, FormData, XMLHttpRequest,
+    window, location: window.location, document, Event, FormData, XMLHttpRequest, AbortController,
     performance: {now: () => 0}, setTimeout() {},
     fetch: async (...args) => { fetches.push(args); return {ok: true, json: async () => ({remaining_seconds: 1800})}; },
     URL: {createObjectURL: () => 'blob:preview', revokeObjectURL() {}},
@@ -102,6 +104,8 @@ function setup({cached = true, hasImage = true} = {}) {
   preview.form.dispatchEvent(event('submit'));
   assert.equal(preview.requests.length, 1, 'Do not save while preview upload is running');
   preview.requests[0].upload.dispatchEvent(event('progress', {lengthComputable: true, loaded: 50, total: 100}));
+  assert.equal(preview.requests[0].data.get('upload_token'), 'staged-logo');
+  assert.equal(preview.requests[0].data.has('image'), false);
   preview.requests[0].complete(200, {pending_token: 'token-logo', preview_url: '/preview/logo?pending=token-logo'});
   await settle();
   preview.form.dispatchEvent(event('submit'));
