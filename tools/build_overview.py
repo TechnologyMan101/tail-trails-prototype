@@ -537,7 +537,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Selection reports file count and total size. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload, reselect the same files to resume before expiry. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Management cards use bounded previews and missing-image placeholders."
+    "Selection reports file count and total size. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload, reselect the same files to resume before expiry. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Thumbnails open an accessible large viewer: arrows/swipes, full-group index across pages, and stable unavailable contribution slots. Processed-image access keeps the same permissions."
 )
 head("Organization assets")
 table(
@@ -719,6 +719,7 @@ para(
 code("""# Automated checks (Python environment + locked dependencies)
 DB_ENGINE=sqlite python manage.py test
 node tests/test_upload_transport.js
+node tests/test_photo_viewer.js
 node tests/test_public_gallery.js
 node tests/test_common_controls.js
 node tests/test_measurement_controls.js

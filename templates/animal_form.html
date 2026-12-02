@@ -65,7 +65,7 @@
         {% for photo in animal.photos.all %}
           {% with photo_id=photo.pk|stringformat:"s" %}
           <article class="photo-manager-card">
-            <img src="{{ photo.url }}" alt="{{ animal.name }} photo {{ forloop.counter }}">
+            <button type="button" class="photo-preview-button" data-photo-open data-photo-id="{{ photo.pk }}" data-photo-viewer-url="{% url 'photo_viewer' %}?kind=bank&amp;object={{ animal.pk }}" aria-label="Open larger view of {{ animal.name }} photo {{ forloop.counter }}"><img src="{{ photo.url }}" alt="{{ animal.name }} photo {{ forloop.counter }}"></button>
             <label class="publish-choice"><input type="checkbox" name="publish_photo" value="{{ photo.pk }}" {% if photo.pk in selected_public_ids %}checked{% endif %}> Show on public profile</label>
             <label class="cover-choice"><input type="radio" name="primary_photo" value="{{ photo.pk }}" {% if selected_primary_id == photo_id %}checked{% endif %}> <span>{% if selected_primary_id == photo_id %}Current cover{% else %}Set as cover{% endif %}</span></label>
             {% if photo.has_original %}

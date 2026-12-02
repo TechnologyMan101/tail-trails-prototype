@@ -1,7 +1,8 @@
 from django.urls import path
-from . import views, upload_views
+from . import views, upload_views, photo_viewer
 
 urlpatterns = [
+    path("photos/view", photo_viewer.photo_viewer, name="photo_viewer"),
     path("uploads/start", upload_views.start, name="upload_start"),
     path("uploads/<uuid:transfer_id>", upload_views.status, name="upload_status"),
     path(

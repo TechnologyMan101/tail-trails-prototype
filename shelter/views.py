@@ -842,8 +842,10 @@ def submissions(request):
             )
     counts, status = {}, ""
     if kind == "photos":
-        data = SubmissionPhoto.objects.filter(submission__in=base).select_related(
-            "submission__animal", "submission__user", "reviewed_by"
+        data = (
+            SubmissionPhoto.objects.filter(submission__in=base)
+            .order_by("-pk")
+            .select_related("submission__animal", "submission__user", "reviewed_by")
         )
         statuses = ("Pending", "Approved", "Rejected")
     else:

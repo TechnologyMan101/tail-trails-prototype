@@ -59,6 +59,8 @@
       {% block content %}{% endblock %}
     </div></main>
   </div>
+  {% include '_photo_viewer.html' %}
+  <script src="{% static 'photo_viewer.js' %}?v={{ app_version }}"></script>
   <script src="{% static 'uploads.js' %}?v={{ app_version }}"></script>
   <script src="{% static 'app.js' %}?v={{ app_version }}"></script>
 </body>

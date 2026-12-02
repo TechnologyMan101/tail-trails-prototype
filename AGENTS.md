@@ -42,6 +42,7 @@ node --check static/app.js
 node tests/test_upload_transport.js
 node tests/test_unsigned_inputs.js
 node tests/test_branding_ui.js
+node tests/test_photo_viewer.js
 node tests/test_public_gallery.js
 node tests/test_common_controls.js
 node tests/test_submission_picker.js
@@ -69,3 +70,5 @@ python tools/build_overview.py --output Tail_Trails_Architecture_Overview.pdf --
 Use --verified-tests only for a test count actually verified for the implementation; otherwise omit it. The requested typography is embedded Liberation Sans regular/bold for body/headings and DejaVu Sans Mono for code and the source tree. Fonts and licenses are in tools/fonts/. Preserve tree branch glyphs and actual monospace alignment. Background callouts/code panels must use layout-aware padded containers so they cannot overlap preceding text. Keep headings and content together and prevent orphaned blocks.
 
 Render every PDF page, inspect the rendered output, and verify page count, build identifier, tree glyphs and embedded fonts before delivery. Fix clipping, overlap, missing glyphs and accidental blank/orphan pages. Update the reusable generator, not only the emitted PDF. Deliver the release ZIP and requested overview PDF, preserving existing file identities when updating shared artifacts.
+
+Uploaded-photo thumbnails in contribution details, staff photo review and the animal editor open an accessible shared viewer. Previous/Next, arrow keys and touch swipes browse the full authorized group across thumbnail pages, with a current/total index. Removed contribution photos retain their place with an Image no longer available placeholder; missing image requests receive the same treatment. Only one processed image record is requested at a time; original downloads retain their staff-only authorization.
