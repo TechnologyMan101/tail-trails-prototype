@@ -326,3 +326,66 @@ class TransferTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.send(state).status_code, 409)
+
+    def test_resumes_partial_upload_after_real_logout_and_sign_in_with_fresh_csrf(self):
+        from django.conf import settings
+        from django.test import Client
+
+        self.client = Client(enforce_csrf_checks=True)
+        login = reverse("login")
+
+        def csrf():
+            return self.client.cookies[settings.CSRF_COOKIE_NAME].value
+
+        def sign_in():
+            self.client.get(login)
+            response = self.client.post(
+                login,
+                {"email": self.employee.email, "password": "Trail123!"},
+                HTTP_X_CSRFTOKEN=csrf(),
+            )
+            self.assertEqual(response.status_code, 302)
+
+        def send(state, raw, offset):
+            return self.client.post(
+                reverse("upload_chunk", args=[state["id"], state["files"][0]["id"]]),
+                raw,
+                content_type="application/octet-stream",
+                HTTP_X_CSRFTOKEN=csrf(),
+                HTTP_UPLOAD_OFFSET=str(offset),
+                HTTP_UPLOAD_CHECKSUM=hashlib.sha256(raw).hexdigest(),
+            )
+
+        sign_in()
+        original_csrf = csrf()
+        raw = fixtures.PNG_BYTES
+        start = self.client.post(
+            reverse("upload_start"),
+            {
+                "id": str(uuid.uuid4()),
+                "purpose": "photos",
+                "files": [{"name": "photo.png", "size": len(raw), "type": "image/png"}],
+            },
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=original_csrf,
+        )
+        self.assertEqual(start.status_code, 201)
+        state = start.json()
+        half = len(raw) // 2
+        self.assertEqual(send(state, raw[:half], 0).json()["offset"], half)
+        self.client.post(reverse("logout"), HTTP_X_CSRFTOKEN=original_csrf)
+        self.assertEqual(
+            self.client.get(reverse("upload_status", args=[state["id"]])).status_code,
+            302,
+        )
+        sign_in()
+        self.assertNotEqual(csrf(), original_csrf)
+        recovered = self.client.get(reverse("upload_status", args=[state["id"]])).json()
+        self.assertEqual(recovered["files"][0]["offset"], half)
+        self.assertEqual(send(recovered, raw[half:], half).json()["offset"], len(raw))
+        self.assertEqual(
+            self.client.post(
+                reverse("upload_complete", args=[state["id"]]), HTTP_X_CSRFTOKEN=csrf()
+            ).json()["state"],
+            "ready",
+        )

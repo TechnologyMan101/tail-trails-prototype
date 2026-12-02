@@ -537,7 +537,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Selection reports file count and total size. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload, reselect the same files to resume before expiry. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Thumbnails open an accessible large viewer: arrows/swipes, full-group index across pages, and stable unavailable contribution slots. Processed-image access keeps the same permissions."
+    "Selection reports file count and total size. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload or sign-in, reselect the same files in the same browser; the form shows any confirmed progress before you save. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Thumbnails open an accessible large viewer: arrows/swipes, full-group index across pages, and stable unavailable contribution slots. Processed-image access keeps the same permissions."
 )
 head("Organization assets")
 table(

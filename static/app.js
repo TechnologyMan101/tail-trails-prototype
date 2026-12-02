@@ -281,21 +281,34 @@ const initializePhotoEditor = (photoEditor) => {
     if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KiB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
   };
-  const updateSelectionMessage = () => {
+  let selectionCheck = 0;
+  const updateSelectionMessage = async () => {
+    const check = ++selectionCheck;
     if (!photoInput || !selectionMessage || photoInput.disabled) return;
     const files = [...photoInput.files];
     if (!files.length) {
       selectionMessage.textContent = 'No new photos selected.';
       return;
     }
-    const totalBytes = files.reduce((total, file) => total + file.size, 0);
+    const total = files.reduce((sum, file) => sum + file.size, 0);
     const noun = files.length === 1 ? 'photo' : 'photos';
     const maximum = Number(photoEditor.dataset.maxFiles || 0);
-    selectionMessage.textContent = maximum && files.length > maximum
-      ? `${files.length} ${noun} selected, but no more than ${maximum} are allowed. Submit to see the full validation message.`
-      : `${files.length} ${noun} selected (${formatBytes(totalBytes)} total). Upload progress will begin when you save.`;
+    if (maximum && files.length > maximum) {
+      selectionMessage.textContent = `${files.length} ${noun} selected. Choose no more than ${maximum}.`;
+      return;
+    }
+    selectionMessage.textContent = `${files.length} ${noun} selected (${formatBytes(total)} total). Upload progress will begin when you save.`;
+    const match = await window.TailUploads.checkResume(files).catch(() => null);
+    if (check !== selectionCheck || !match) return;
+    selectionMessage.textContent = match.confirmed === match.total
+      ? 'These photos are already uploaded. Save to continue.'
+      : `Unfinished upload found (${formatBytes(match.confirmed)} of ${formatBytes(match.total)} uploaded). Save to resume.`;
   };
-  photoInput?.addEventListener('change', () => { const token = $('[name="upload_token"]', photoEditor); if(token) token.value=''; updateSelectionMessage(); });
+  photoInput?.addEventListener('change', () => {
+    const token = $('[name="upload_token"]', photoEditor);
+    if (token) token.value = '';
+    updateSelectionMessage();
+  });
 
   coverChoices.forEach((choice) => choice.addEventListener('change', () => {
     if (!choice.checked) return;
@@ -327,6 +340,8 @@ const initializePhotoEditor = (photoEditor) => {
     const pause=document.createElement('button');pause.type='button';pause.className='button ghost compact';pause.textContent='Pause upload';
     pause.addEventListener('click',()=>controller.abort());uploadStatus.append(pause);
     uploadStatus.hidden=false;
+    uploadLabel.textContent = `Overall upload progress for ${fileCount} ${fileNoun}`;
+    message.textContent = 'Preparing photos…';
     uploadStatus.scrollIntoView({block:"nearest",behavior:"smooth"});
     submitButtons.forEach(button=>{button.disabled=true;});
     try{
@@ -339,7 +354,7 @@ const initializePhotoEditor = (photoEditor) => {
       formData.delete('photos');formData.set('upload_token',transfer.token);
       const token=$('[name="upload_token"]',photoEditor);if(token) token.value=transfer.token;
     }catch(error){
-      message.textContent=error.name==='AbortError'?'Upload paused. Save again to resume. Your form fields are unchanged.':[400,409,413].includes(error.status)?`${error.message} Select the files again to start a corrected upload.`:`${error.message} Confirmed bytes are kept until expiry; retry with the same files to resume.`;
+      message.textContent=error.name==='AbortError'?'Upload paused. Select Save to resume from the last confirmed progress.':[400,409,413].includes(error.status)?`${error.message} Select the files again to start a corrected upload.`:`${error.message} Confirmed bytes are kept until expiry; retry with the same files to resume.`;
       submitButtons.forEach(button=>{button.disabled=false;});pause.remove();return;
     }
     pause.remove();

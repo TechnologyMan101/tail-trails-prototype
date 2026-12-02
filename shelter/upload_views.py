@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.cache import never_cache
 from .views import roles
@@ -104,7 +105,9 @@ def start(request):
                     or existing.manifest != normalized
                 ):
                     return error("Upload reference does not match these files.", 409)
-                return JsonResponse(transfer_status(existing))
+                if existing.expires_at > timezone.now():
+                    return JsonResponse(transfer_status(existing))
+                discard_locked(existing)
             if (
                 UploadTransfer.objects.filter(
                     user=request.user, state__in=["open", "ready"]
