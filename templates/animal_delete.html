@@ -1,8 +1,9 @@
 {% extends 'base.html' %}{% block content %}
 <div class="page-head"><div><span class="eyebrow">Administration · permanent deletion</span><h1>Delete {{ animal.name }}?</h1><p>{{ animal.animal_id }}</p></div></div>
 <section class="panel"><p>This permanently deletes the animal profile, related submissions, pending uploads and photo associations. Unshared image files are removed after deletion succeeds. Use Archive instead if this record should be kept.</p>
-<form method="post" class="confirmation-form">{% csrf_token %}{{ form.non_field_errors }}
+{% include '_edit_lease_notice.html' %}
+<form method="post" class="confirmation-form" {% include '_edit_lease_attrs.html' %}>{% csrf_token %}{% include '_edit_lease_token.html' %}{{ form.non_field_errors }}
 <label class="confirmation-check">{{ form.confirm }}<span>{{ form.confirm.label }}</span></label>{{ form.confirm.errors }}
 <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>{{ form.password }}{{ form.password.errors }}
-<div class="form-footer"><a class="button ghost" href="{% url 'animal_edit' animal.pk %}">Cancel</a><button type="submit" class="button danger">Permanently delete animal</button></div>
+<div class="form-footer"><a class="button ghost" data-edit-lease-navigation href="{% url 'animal_edit' animal.pk %}">Cancel</a><button type="submit" class="button danger">Permanently delete animal</button></div>
 </form></section>{% endblock %}

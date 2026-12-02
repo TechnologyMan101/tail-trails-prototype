@@ -53,23 +53,35 @@ class PhotoDuplicates:
     def __init__(self, originals=()):
         self.originals = {original.name: original for original in originals if original}
         self.digests_by_size = {}
+        self.originals_by_size = None
 
-    def already_seen(self, source):
-        size = source.size
-        if size not in self.digests_by_size:
-            digests = self.digests_by_size[size] = set()
+    def _digests(self, size):
+        if self.originals_by_size is None:
+            self.originals_by_size = {}
             for original in self.originals.values():
                 try:
-                    if original.size == size:
-                        with original.open("rb") as stream:
-                            digests.add(hashlib.file_digest(stream, "sha256").digest())
+                    self.originals_by_size.setdefault(original.size, []).append(original)
                 except FileNotFoundError:
-                    # A removed or missing original cannot identify an upload.
                     continue
+        if size not in self.digests_by_size:
+            digests = self.digests_by_size[size] = set()
+            for original in self.originals_by_size.get(size, ()):
+                try:
+                    with original.open("rb") as stream:
+                        digests.add(hashlib.file_digest(stream, "sha256").digest())
+                except FileNotFoundError:
+                    # An original may have been removed after the size check.
+                    continue
+        return self.digests_by_size[size]
+
+    def matches_original(self, size, digest):
+        return bytes.fromhex(digest) in self._digests(size)
+
+    def already_seen(self, source):
         source.seek(0)
         digest = hashlib.file_digest(source.file, "sha256").digest()
         source.seek(0)
-        digests = self.digests_by_size[size]
+        digests = self._digests(source.size)
         duplicate = digest in digests
         digests.add(digest)
         return duplicate

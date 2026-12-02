@@ -5,10 +5,12 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 from asgiref.sync import async_to_sync
+from .editor_client import EditorTestCase
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.conf import settings
-from django.test import TestCase, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
@@ -47,7 +49,8 @@ def make_heic(size=(64, 48), color=(40, 120, 180)):
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
-class TailTrailsTests(TestCase):
+
+class TailTrailsTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         Installation.objects.create(mode="demo", completed_at=timezone.now())
@@ -766,7 +769,7 @@ class TailTrailsTests(TestCase):
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"redirect_url": reverse("organization")})
+        self.assertEqual(response.json(), {"redirect_url": reverse("organization") + "?saved=1"})
         self.assertNotIn("branding_upload_session", self.client.session)
         self.assertFalse(BrandingUploadSession.objects.exists())
         page = self.client.get(response.json()["redirect_url"])
@@ -1015,7 +1018,8 @@ class TailTrailsTests(TestCase):
         script = (settings.BASE_DIR / "static" / "app.js").read_text()
         self.assertIn("new XMLHttpRequest()", script)
         self.assertIn("window.TailUploads.uploadFiles", script)
-        self.assertIn("Upload progress will begin when you save.", script)
+        self.assertIn("Checking for duplicate photos…", script)
+        self.assertIn("ready to upload", script)
         self.assertIn("Overall upload:", script)
         self.assertIn("confirmed across ${fileCount} ${fileNoun}", script)
         self.assertIn("new DOMParser().parseFromString", script)

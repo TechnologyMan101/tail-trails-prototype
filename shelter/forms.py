@@ -527,6 +527,10 @@ class SubmissionForm(forms.ModelForm):
         help_text=f"Up to 20 JPG, PNG, HEIC, or HEIF files, {settings.MAX_PHOTO_SIZE_MB} MiB each.",
     )
 
+    def __init__(self, *args, duplicates_omitted=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.duplicates_omitted = duplicates_omitted
+
     class Meta:
         model = Submission
         fields = ("observations", "temperament", "good_with", "energy_level", "notes")
@@ -563,7 +567,7 @@ class SubmissionForm(forms.ModelForm):
                 "energy_level",
                 "notes",
             )
-        ) and not cleaned.get("photos"):
+        ) and not cleaned.get("photos") and not self.duplicates_omitted:
             raise forms.ValidationError("Add an observation, behavior, note, or photo.")
         return cleaned
 

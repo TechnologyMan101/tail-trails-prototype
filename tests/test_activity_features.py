@@ -1,7 +1,9 @@
 from datetime import date
 from decimal import Decimal
 import tempfile
-from django.test import TestCase, override_settings
+from .editor_client import EditorTestCase
+
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.core.files.base import ContentFile
@@ -9,7 +11,8 @@ from shelter.models import User, Animal, AnimalPhoto, VolunteerHour, Installatio
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
-class ActivityFeaturesTests(TestCase):
+
+class ActivityFeaturesTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         Installation.objects.create(mode="demo", completed_at=timezone.now())

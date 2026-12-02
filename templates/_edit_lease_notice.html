@@ -1,0 +1,16 @@
+{% if edit_lease_url %}
+<div class="flash edit-lease-notice" data-edit-lease-notice>
+  <p data-edit-lease-message role="status">
+    {% if edit_lease_read_only %}You’re viewing the saved settings.
+    {% elif edit_lease_lost %}{{ edit_lease_message }}
+    {% else %}Checking whether this editor is available…{% endif %}
+  </p>
+  {% if edit_lease_read_only %}
+    <a class="button primary compact" href="{% url 'organization' %}">Edit settings</a>
+  {% else %}
+    <button class="button ghost compact" type="button" data-edit-lease-retry hidden>Try again</button>
+    {% if animal %}<a class="button ghost compact" href="{% url 'animal_profile' animal.pk %}">View profile</a>{% endif %}
+    <noscript><p>Enable JavaScript to open an editing lock.</p></noscript>
+  {% endif %}
+</div>
+{% endif %}

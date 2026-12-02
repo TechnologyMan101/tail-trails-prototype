@@ -1,7 +1,9 @@
 from django.urls import path
 from . import views, upload_views, photo_viewer
+from .edit_leases import edit_lease
 
 urlpatterns = [
+    path("edit-lease/<str:scope>/<int:pk>", edit_lease, name="edit_lease"),
     path("photos/view", photo_viewer.photo_viewer, name="photo_viewer"),
     path("uploads/start", upload_views.start, name="upload_start"),
     path("uploads/<uuid:transfer_id>", upload_views.status, name="upload_status"),
@@ -31,6 +33,7 @@ urlpatterns = [
     path("animals/<int:pk>/edit", views.animal_edit, name="animal_edit"),
     path("animals/<int:pk>/history", views.animal_history, name="animal_history"),
     path("animals/<int:pk>/submit", views.submit_update, name="submit_update"),
+    path("animals/<int:pk>/photo-duplicates", upload_views.photo_duplicates, name="photo_duplicates"),
     path("animals/<int:pk>/delete", views.animal_delete, name="animal_delete"),
     path("hours/<int:pk>/delete", views.hour_delete, name="hour_delete"),
     path("submissions", views.submissions, name="submissions"),
@@ -51,7 +54,6 @@ urlpatterns = [
     path("hours", views.volunteer_hours, name="volunteer_hours"),
     path("users", views.manage_users, name="users"),
     path("users/<int:pk>/status", views.user_status, name="user_status"),
-    path("users/<int:pk>/toggle", views.user_toggle, name="user_toggle"),
     path("organization", views.organization, name="organization"),
     path(
         "organization/preview/<str:kind>",

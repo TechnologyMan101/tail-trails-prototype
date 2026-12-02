@@ -572,3 +572,13 @@ class UploadTransferFile(models.Model):
 
     class Meta:
         ordering = ["position"]
+
+
+class EditLease(models.Model):
+    """A short-lived, per-document editing claim shared by all web workers."""
+
+    resource = models.CharField(max_length=40, primary_key=True)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE)
+    session_key = models.CharField(max_length=40)
+    token = models.UUIDField()
+    expires_at = models.DateTimeField()

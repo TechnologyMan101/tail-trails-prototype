@@ -2,7 +2,9 @@
 
 import tempfile
 from pathlib import Path
-from django.test import TestCase, override_settings
+from .editor_client import EditorTestCase
+
+from django.test import override_settings
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
 from shelter.models import (
@@ -18,7 +20,8 @@ from . import test_django_app as fixtures
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(), PHOTO_WEB_SIZE=(120, 90))
-class GalleryBankTests(TestCase):
+
+class GalleryBankTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)

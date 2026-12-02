@@ -1,9 +1,13 @@
 """Image-only cancellation and isolation of repeated identical uploads."""
 
+import hashlib
+import json
 import tempfile
 from pathlib import Path
+from .editor_client import EditorTestCase
+
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from shelter.images import store_cropped_photo
 from shelter.models import (
@@ -25,7 +29,8 @@ from . import test_django_app as fixtures
     BRANDING_LOGO_SIZE=64,
     BRANDING_BANNER_SIZE=(180, 60),
 )
-class CropCancellationAndReuploadTests(TestCase):
+
+class CropCancellationAndReuploadTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)
@@ -198,6 +203,58 @@ class CropCancellationAndReuploadTests(TestCase):
         self.assertNotEqual(photo.original_image.name, official.original_image.name)
         self.assertEqual(Path(official.original_image.path).read_bytes(), self.raw)
 
+    def test_checksum_preflight_is_scoped_to_visible_originals_and_the_contributor(self):
+        bank = store_cropped_photo(
+            AnimalPhoto(animal=self.available, position=2), self.raw, "private.png"
+        )
+        own_raw = fixtures.make_png((132, 91), "green")
+        submission = Submission.objects.create(animal=self.available, user=self.other)
+        store_cropped_photo(SubmissionPhoto(submission=submission), own_raw, "own.png")
+        endpoint = reverse("photo_duplicates", args=[self.available.pk])
+        entries = [
+            {"size": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+            for raw in (self.raw, own_raw)
+        ]
+
+        def check(**overrides):
+            return self.client.post(
+                endpoint, json.dumps({"files": entries, **overrides}),
+                content_type="application/json",
+            )
+
+        self.client.force_login(self.employee)
+        self.assertEqual(check().json(), {"duplicates": [0]})
+        self.assertEqual(check(exclude_bank=[bank.pk]).json(), {"duplicates": []})
+        self.client.force_login(self.other)
+        self.assertEqual(check().json(), {"duplicates": [1]})
+        self.client.force_login(self.volunteer)
+        self.assertEqual(check().json(), {"duplicates": []})
+        bank.is_published = True
+        bank.save(update_fields=["is_published"])
+        self.assertEqual(check(exclude_bank=[bank.pk]).json(), {"duplicates": [0]})
+        self.assertEqual(check(files=[{"size": 1, "sha256": "bad"}]).status_code, 400)
+
+    def test_preflight_only_form_keeps_noop_and_allows_other_changes(self):
+        self.client.force_login(self.employee)
+        url = reverse("animal_edit", args=[self.available.pk])
+        data = self.animal_form_data()
+        self.client.post(url, data)
+        self.available.refresh_from_db()
+        original_time = self.available.updated_at
+        response = self.client.post(url, {**data, "photo_duplicates_skipped": "1"}, follow=True)
+        self.assertContains(response, "Ignored 1 duplicate photo. No changes were saved.")
+        self.available.refresh_from_db()
+        self.assertEqual(self.available.updated_at, original_time)
+
+        self.client.force_login(self.volunteer)
+        url = reverse("submit_update", args=[self.available.pk])
+        count = Submission.objects.count()
+        response = self.client.post(url, {"photo_duplicates_skipped": "2"}, follow=True)
+        self.assertContains(response, "No update was submitted.")
+        self.assertEqual(Submission.objects.count(), count)
+        self.client.post(url, {"photo_duplicates_skipped": "2", "notes": "Keep this."})
+        self.assertEqual(Submission.objects.count(), count + 1)
+
     def test_existing_bank_duplicate_does_not_save_unchanged_profile(self):
         self.client.force_login(self.employee)
         url = reverse("animal_edit", args=[self.available.pk])
@@ -301,7 +358,7 @@ class CropCancellationAndReuploadTests(TestCase):
         saved = (org.name, org.primary_color, org.secondary_color, org.logo.name)
         self.stage_brand()
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
+            discard = self.client.post(
                 reverse("branding_preview", args=["logo"]),
                 {
                     "action": "discard",
@@ -312,7 +369,9 @@ class CropCancellationAndReuploadTests(TestCase):
                 },
             )
         self.assertFalse(PendingBrandingUpload.objects.exists())
-        page = self.client.get(reverse("organization"))
+        untouched = self.client.get(reverse("organization"))
+        self.assertEqual(untouched.context["form"]["name"].value(), saved[0])
+        page = self.client.get(discard.json()["redirect_url"])
         for key, value in {
             "name": "Unsaved name",
             "primary_color": "#112233",

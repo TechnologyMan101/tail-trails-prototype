@@ -70,7 +70,7 @@ function setup({cached = true, hasImage = true} = {}) {
     $$: (selector, root) => root ? root.querySelectorAll(selector) : [],
     window, location: window.location, document, Event, FormData, XMLHttpRequest, AbortController,
     performance: {now: () => 0}, setTimeout() {},
-    fetch: async (...args) => { fetches.push(args); return {ok: true, json: async () => ({remaining_seconds: 1800})}; },
+    fetch: async (...args) => { fetches.push(args); return {ok: true, json: async () => ({remaining_seconds: 1800, redirect_url: '/organization?draft=sample'})}; },
     URL: {createObjectURL: () => 'blob:preview', revokeObjectURL() {}},
   });
   return {form, nodes, stage, image, selection, cropInput, fileInput, pendingInput, window, requests, fetches, captures, navigations};
@@ -183,7 +183,7 @@ function setup({cached = true, hasImage = true} = {}) {
   assert.equal(discardedData.get('name'), 'Keep this name');
   assert.equal(discardedData.get('primary_color'), '#123456');
   assert.equal(discardedData.get('secondary_color'), '#654321');
-  assert.deepEqual(discardImages.navigations, ['reload']);
+  assert.deepEqual(discardImages.navigations, ['/organization?draft=sample']);
 
   const canceled = setup();
   canceled.nodes['branding-cancel'].dispatchEvent(event('click'));

@@ -367,7 +367,7 @@ code("""tail-trails/
 │   ├── installation.py      One-time Demo/Production setup
 │   ├── middleware.py        Setup access gate
 │   ├── demo.py              Explicitly selected sample records
-│   ├── history.py           Read-only per-animal change records
+│   ├── history.py, edit_leases.py   Animal history and editor locks
 │   ├── listing.py           Shared search scope and filters
 │   ├── measurements.py      Unit conversions and viewer preferences
 │   ├── svg.py               Restricted static-logo rasterization
@@ -467,6 +467,8 @@ head("Browsing and staff history")
 para(
     "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Private editor panels are labeled Staff only to match profile access. Deceased confirmation details stay staff-only."
 )
+head("Editing locks")
+para("Animal profiles and organization settings each allow one editing tab. PostgreSQL serializes claims and writes on the target row. Tabs renew every 30 seconds; a lock expires after two minutes without renewal. Saves and Cancel release the lock. A stale tab keeps its unsaved text for copying and cannot save. Volunteer suggestions and staff review remain available.")
 head("Permanent status, archive and deletion")
 bullets(
     [
@@ -567,7 +569,7 @@ page("6. Volunteer contributions and hours")
 head("Submission and review")
 para("Written suggestions and photo candidates are reviewed independently. Accepting a suggestion files it as reviewed without editing the animal. Staff make any desired record changes through the normal editor. Rejected suggestions are filed separately; review reasons remain staff-only.")
 para("The Photos queue has separate Pending/Approved/Rejected tabs. All tabs group by animal. Pending groups offer select-all on the current page. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
-para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions shows up to three clickable thumbnails per contribution, with the full set in the viewer. Own-contribution media stays private. Exact duplicate originals in the bank, the same selection, or the volunteer’s own active uploads are ignored. Duplicate-only unchanged forms do not save.")
+para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions shows up to three clickable thumbnails per contribution, with the full set in the viewer. Own-contribution media stays private. The picker uses SHA-256 to skip exact duplicates before upload. The server rechecks received bytes against saved originals. Volunteer lookups include published photos and their own contributions. Duplicate-only unchanged forms do not save.")
 para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")

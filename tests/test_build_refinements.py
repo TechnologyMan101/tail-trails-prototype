@@ -6,9 +6,11 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 from PIL import Image
+from .editor_client import EditorTestCase
+
 from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from shelter.branding_uploads import cleanup_expired_branding_sessions
@@ -17,7 +19,8 @@ from shelter.models import BrandingUploadSession, PendingBrandingUpload, Organiz
 from . import test_django_app as fixtures, test_setup as setup_fixtures
 
 
-class SetupLayoutTests(TestCase):
+
+class SetupLayoutTests(EditorTestCase):
     unlock = setup_fixtures.SetupTests.unlock
     choose_production = setup_fixtures.SetupTests.choose_production
     admin_data = setup_fixtures.SetupTests.admin_data
@@ -64,7 +67,7 @@ class SetupLayoutTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
-class BrandingLifecycleTests(TestCase):
+class BrandingLifecycleTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)

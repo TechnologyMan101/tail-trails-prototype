@@ -2,7 +2,7 @@ import asyncio
 import hmac
 import logging
 import json
-from uuid import UUID
+from uuid import UUID, uuid4
 from decimal import Decimal
 from functools import wraps
 from pathlib import Path
@@ -31,6 +31,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST, require_GET
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
+from .edit_leases import active_lease, editor_context, lock_lost_response
 from .forms import (
     AccountForm,
     AnimalForm,
@@ -332,6 +333,14 @@ def animal_history(request, pk):
     )
 
 
+def preflight_duplicate_count(request):
+    # This is UI feedback only. Server checks always verify the bytes received.
+    value = request.POST.get("photo_duplicates_skipped", "")
+    if len(value) <= 2 and value.isascii() and value.isdigit():
+        return min(int(value), 20)
+    return 0
+
+
 def photo_form_redirect(request, destination):
     if request.headers.get("X-Photo-Form") == "1":
         return JsonResponse({"redirect_url": destination})
@@ -339,15 +348,23 @@ def photo_form_redirect(request, destination):
 
 
 @roles("Administrator", "Employee")
+@never_cache
 @transaction.atomic
 def animal_edit(request, pk=None):
-    animal = get_object_or_404(Animal, pk=pk) if pk else None
+    animals = Animal.objects.select_for_update() if request.method == "POST" else Animal.objects
+    animal = get_object_or_404(animals, pk=pk) if pk else None
+    lease = active_lease(request, animal) if animal and request.method == "POST" else None
+    lock_lost = bool(animal and request.method == "POST" and not lease)
+    if lock_lost and request.headers.get("X-Photo-Form") == "1":
+        return lock_lost_response()
+    lock_context = editor_context(request, animal, lease)
     before = {}
     transfer = None
     transfer_error = None
+    skipped = preflight_duplicate_count(request) if request.method == "POST" else 0
     if request.method == "POST":
         try:
-            source_files, transfer = staged_request_files(request)
+            source_files, transfer = (request.FILES, None) if lock_lost else staged_request_files(request)
             if transfer and transfer.state == "consumed":
                 return photo_form_redirect(request, transfer.result["redirect_url"])
         except ValidationError as exc:
@@ -369,12 +386,12 @@ def animal_edit(request, pk=None):
             int(x) for x in request.POST.getlist("publish_photo") if x.isdigit()
         }
         primary_photo_id = request.POST.get("primary_photo", "")
-        if form.is_valid():
+        if not lock_lost and form.is_valid():
             try:
                 with transaction.atomic():
                     if animal:
                         # Recheck under lock after validation to reject stale editor saves.
-                        locked = Animal.objects.select_for_update().get(pk=animal.pk)
+                        locked = Animal.objects.get(pk=animal.pk)
                         before = snapshot(locked)
                         if (
                             locked.status == "Deceased"
@@ -386,6 +403,7 @@ def animal_edit(request, pk=None):
                     uploads, duplicates = screen_photo_uploads(
                         form.cleaned_data["photos"], animal, exclude_bank=remove_ids,
                     )
+                    duplicates += skipped
                     if (animal.photos.exclude(id__in=remove_ids).count() if animal else 0) + len(uploads) > 20:
                         raise ValidationError("An animal photo bank can contain no more than 20 photos.")
                     obj = form.save(commit=False)
@@ -399,6 +417,7 @@ def animal_edit(request, pk=None):
                     ):
                         edit_url = reverse("animal_edit", args=[obj.pk])
                         consume_transfer(transfer, {"redirect_url": edit_url})
+                        lease.delete()
                         messages.info(request, duplicate_photo_message(duplicates) + " No changes were saved.")
                         return photo_form_redirect(request, edit_url)
                     confirming_deceased = (
@@ -474,6 +493,8 @@ def animal_edit(request, pk=None):
                     messages.info(request, duplicate_photo_message(duplicates))
                 destination = reverse("photo_batch_crop", args=[batch.pk]) if batch else reverse("animal_profile", args=[obj.pk])
                 consume_transfer(transfer, {"redirect_url": destination})
+                if lease:
+                    lease.delete()
                 if batch:
                     messages.success(
                         request,
@@ -511,8 +532,11 @@ def animal_edit(request, pk=None):
         request,
         "animal_form.html",
         {
+            **lock_context,
             "form": form,
             "animal": animal,
+            "photo_duplicates_skipped": skipped,
+            "max_photo_bytes": settings.MAX_PHOTO_SIZE_MB * 1024 * 1024,
             "selected_primary_id": selected_primary_id,
             "selected_public_ids": {
                 int(x) for x in request.POST.getlist("publish_photo") if x.isdigit()
@@ -525,6 +549,7 @@ def animal_edit(request, pk=None):
             else set(),
             "resumable_batch": resumable,
         },
+        status=409 if lock_lost else 200,
     )
 
 
@@ -549,12 +574,16 @@ def _remove_orphan_files(files):
 
 
 @roles("Administrator")
+@never_cache
+@transaction.atomic
 def animal_delete(request, pk):
-    animal = get_object_or_404(Animal, pk=pk)
+    animals = Animal.objects.select_for_update() if request.method == "POST" else Animal.objects
+    animal = get_object_or_404(animals, pk=pk)
+    lease = active_lease(request, animal) if request.method == "POST" else None
+    lock_lost = request.method == "POST" and not lease
     form = AnimalDeleteForm(request.POST or None, user=request.user, animal=animal)
-    if request.method == "POST" and form.is_valid():
+    if lease and form.is_valid():
         with transaction.atomic():
-            animal = Animal.objects.select_for_update().get(pk=pk)
             files = set()
             for model, query in (
                 (AnimalPhoto, {"animal": animal}),
@@ -571,11 +600,16 @@ def animal_delete(request, pk):
                     "original", flat=True
                 )
             )
+            lease.delete()
             animal.delete()
             transaction.on_commit(lambda: _remove_orphan_files(files))
         messages.success(request, "Animal record permanently deleted.")
         return redirect("animals")
-    return render(request, "animal_delete.html", {"animal": animal, "form": form})
+    return render(
+        request, "animal_delete.html",
+        {"animal": animal, "form": form, **editor_context(request, animal, lease)},
+        status=409 if lock_lost else 200,
+    )
 
 
 @roles("Administrator", "Employee")
@@ -608,6 +642,7 @@ def submit_update(request, pk):
     )
     transfer = None
     transfer_error = None
+    skipped = preflight_duplicate_count(request) if request.method == "POST" else 0
     if request.method == "POST":
         try:
             source_files, transfer = staged_request_files(request)
@@ -616,7 +651,7 @@ def submit_update(request, pk):
         except ValidationError as exc:
             source_files = request.FILES
             transfer_error = exc
-        form = SubmissionForm(request.POST, source_files)
+        form = SubmissionForm(request.POST, source_files, duplicates_omitted=bool(skipped))
         if transfer_error:
             form.add_error("photos", transfer_error)
         if form.is_valid():
@@ -626,6 +661,7 @@ def submit_update(request, pk):
                     form.cleaned_data["photos"], animal, contributor=request.user,
                 )
                 data = {key: form.cleaned_data.get(key, "") for key in SUGGESTION_FIELDS}
+                duplicates += skipped
                 if duplicates:
                     messages.info(request, duplicate_photo_message(duplicates))
                 if uploads:
@@ -674,7 +710,13 @@ def submit_update(request, pk):
     return render(
         request,
         "submit.html",
-        {"animal": animal, "form": form, "resumable_batch": resumable},
+        {
+            "animal": animal,
+            "form": form,
+            "resumable_batch": resumable,
+            "photo_duplicates_skipped": skipped,
+            "max_photo_bytes": settings.MAX_PHOTO_SIZE_MB * 1024 * 1024,
+        },
     )
 
 
@@ -1267,18 +1309,12 @@ def manage_users(request):
 
 
 @roles("Administrator")
+@transaction.atomic
 def user_status(request, pk):
-    if request.method == "POST":
-        return user_toggle(request, pk)
-    return render(
-        request, "user_status.html", {"target": get_object_or_404(User, pk=pk)}
-    )
-
-
-@require_POST
-@roles("Administrator")
-def user_toggle(request, pk):
-    target = get_object_or_404(User, pk=pk)
+    users = User.objects.select_for_update() if request.method == "POST" else User.objects
+    target = get_object_or_404(users, pk=pk)
+    if request.method != "POST":
+        return render(request, "user_status.html", {"target": target})
     if target == request.user:
         messages.error(request, "You cannot deactivate your own account.")
     elif request.POST.get("confirm") != "on":
@@ -1292,17 +1328,30 @@ def user_toggle(request, pk):
 
 @roles("Administrator")
 @never_cache
+@transaction.atomic
 def organization(request):
     org = Organization.current()
+    lease = None
+    lock_lost = False
+    if request.method == "POST":
+        org = Organization.objects.select_for_update().get(pk=org.pk)
+        lease = active_lease(request, org)
+        lock_lost = lease is None
+        if lock_lost and request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return lock_lost_response()
+    read_only = request.method == "GET" and request.GET.get("saved") == "1"
     initial = None
     if request.method == "GET":
-        draft = request.session.pop("branding_field_draft", {})
-        if draft.get("user") == request.user.pk:
+        draft = request.session.get("branding_field_draft", {})
+        draft_id = request.GET.get("draft")
+        if draft_id and draft.get("id") == draft_id and draft.get("user") == request.user.pk:
             initial = draft.get("values")
+            request.session.pop("branding_field_draft", None)
     form = OrganizationForm(
         request.POST or None, request.FILES or None, instance=org, initial=initial
     )
     context = {
+        **editor_context(request, org, lease, read_only=read_only),
         "form": form,
         "branding_banner_ratio": settings.BRANDING_BANNER_SIZE[0]
         / settings.BRANDING_BANNER_SIZE[1],
@@ -1324,19 +1373,21 @@ def organization(request):
                 },
                 status=400,
             )
-        return render(request, "organization.html", context)
+        return render(request, "organization.html", context, status=409 if lock_lost else 200)
 
-    if request.method == "POST" and form.is_valid():
+    if lease and form.is_valid():
         try:
             org = save_branding_form(request, form)
         except ValidationError as exc:
             form.add_error(None, exc)
             return invalid_response()
+        lease.delete()
         favicon_urls(org, force=True)
+        destination = reverse("organization") + "?saved=1"
         messages.success(request, "Organization settings saved.")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            return JsonResponse({"redirect_url": reverse("organization")})
-        return redirect("organization")
+            return JsonResponse({"redirect_url": destination})
+        return redirect(destination)
     if request.method == "POST":
         return invalid_response()
     return render(request, "organization.html", context)
@@ -1349,6 +1400,10 @@ def branding_preview(request, kind):
     if kind not in {"logo", "banner", "favicon"}:
         raise Http404
     if request.method == "POST":
+        org = Organization.objects.select_for_update().get(pk=Organization.current().pk)
+        lease = active_lease(request, org)
+        if lease is None:
+            return lock_lost_response()
         if request.POST.get("action") == "start":
             session = start_session(request)
             return JsonResponse(
@@ -1361,8 +1416,11 @@ def branding_preview(request, kind):
         if request.POST.get("action") == "discard":
             discard_session(request)
             request.session.pop("branding_field_draft", None)
+            result = {"discarded": True}
             if request.POST.get("preserve_fields") == "1":
+                draft_id = uuid4().hex
                 request.session["branding_field_draft"] = {
+                    "id": draft_id,
                     "user": request.user.pk,
                     "values": {
                         name: request.POST.get(name, "")[:limit]
@@ -1373,7 +1431,9 @@ def branding_preview(request, kind):
                         )
                     },
                 }
-            return JsonResponse({"discarded": True})
+                result["redirect_url"] = reverse("organization") + "?draft=" + draft_id
+            lease.delete()
+            return JsonResponse(result)
         try:
             files, transfer = staged_request_files(request, purpose=kind, field="image")
             if transfer and transfer.state == "consumed":

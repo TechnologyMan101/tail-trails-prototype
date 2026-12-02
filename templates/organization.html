@@ -2,8 +2,9 @@
 {% load static %}
 {% block content %}
 <div class="page-head"><div><span class="eyebrow">Administration</span><h1>Organization settings</h1><p>Customize the identity your team and visitors see.</p></div></div>
-<form class="branding-layout" method="post" enctype="multipart/form-data" data-branding-form data-cancel-url="{% url 'animals' %}" data-preview-url-template="{% url 'branding_preview' 'ASSET_KIND' %}">
-  {% csrf_token %}
+{% include '_edit_lease_notice.html' %}
+<form class="branding-layout" method="post" enctype="multipart/form-data" data-branding-form data-cancel-url="{% url 'animals' %}" data-preview-url-template="{% url 'branding_preview' 'ASSET_KIND' %}" {% include '_edit_lease_attrs.html' %}>
+  {% csrf_token %}{% include '_edit_lease_token.html' %}
   <div class="flash branding-session wide" data-branding-session hidden aria-label="Image editing session">
     <div class="branding-session-copy">
       <strong>Unsaved image changes</strong>

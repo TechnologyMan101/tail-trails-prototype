@@ -1,13 +1,16 @@
 """Behavior input, optional choices, private editor fields and medical schema."""
 
-from django.test import TestCase
+
+from .editor_client import EditorTestCase
+
 from django.urls import reverse
 from shelter.forms import AnimalForm, SubmissionForm
 from shelter.models import Animal, Submission
 from . import test_django_app as fixtures
 
 
-class BehaviorFieldTests(TestCase):
+
+class BehaviorFieldTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)

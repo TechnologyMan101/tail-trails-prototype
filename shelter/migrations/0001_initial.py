@@ -1102,5 +1102,15 @@ class Migration(migrations.Migration):
                 ],
             },
         ),
+        migrations.CreateModel(
+            name='EditLease',
+            fields=[
+                ('resource', models.CharField(max_length=40, primary_key=True, serialize=False)),
+                ('session_key', models.CharField(max_length=40)),
+                ('token', models.UUIDField()),
+                ('expires_at', models.DateTimeField()),
+                ('owner', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL)),
+            ],
+        ),
         migrations.RunPython(protect, unprotect),
     ]

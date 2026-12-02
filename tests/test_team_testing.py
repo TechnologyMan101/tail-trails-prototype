@@ -6,8 +6,10 @@ from pathlib import Path
 import io
 import tempfile
 from PIL import Image
+from .editor_client import EditorTestCase
+
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from shelter.animal_options import BREEDS
@@ -33,7 +35,8 @@ from . import test_django_app as fixtures
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
-class TeamTestingTests(TestCase):
+
+class TeamTestingTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)

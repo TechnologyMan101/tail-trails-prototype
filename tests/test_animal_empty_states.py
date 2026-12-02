@@ -1,12 +1,15 @@
 """Animal empty states across roles, result layouts and branding samples."""
 
-from django.test import TestCase
+
+from .editor_client import EditorTestCase
+
 from django.urls import reverse
 from shelter.models import Animal
 from . import test_django_app as fixtures
 
 
-class AnimalEmptyStateTests(TestCase):
+
+class AnimalEmptyStateTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)

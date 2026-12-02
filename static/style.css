@@ -183,3 +183,8 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 .review-photo-details dd{margin:0;overflow-wrap:anywhere}
 .review-photo-details time{color:var(--muted);font-size:.75rem}
 .review-photo-reason{border-top:1px solid var(--line);padding-top:8px}
+
+.edit-lease-notice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.edit-lease-notice p{margin:0}
+form[data-edit-lease-url][inert]{opacity:.7}
+form[data-edit-lease-url] [aria-disabled="true"]{opacity:.55;cursor:not-allowed}

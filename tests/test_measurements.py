@@ -1,7 +1,9 @@
 """Input granularity, metric persistence and unit preference without rounding drift."""
 
 from decimal import Decimal
-from django.test import TestCase, RequestFactory, override_settings
+from .editor_client import EditorTestCase
+
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from shelter.forms import AnimalForm
 from shelter.measurements import preferred_units, display_measurement
@@ -10,7 +12,8 @@ from . import test_django_app as fixtures
 
 
 @override_settings(DEFAULT_MEASUREMENT_UNITS="imperial")
-class MeasurementTests(TestCase):
+
+class MeasurementTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)

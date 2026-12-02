@@ -4,12 +4,12 @@
   const hex = async blob => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))]
     .map(byte => byte.toString(16).padStart(2, '0')).join('');
 
-  const jsonRequest = (url, {method = 'GET', body = null, csrf, signal, headers = {}} = {}) => new Promise((resolve, reject) => {
+  const jsonRequest = (url, {method = 'GET', body = null, csrf, signal, headers = {}, timeout = 60000} = {}) => new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(paused());
     const xhr = new XMLHttpRequest();
     const fail = (message, status = 0) => reject(Object.assign(new Error(message), {status}));
     xhr.open(method, url);
-    xhr.timeout = 60000;
+    xhr.timeout = timeout;
     xhr.setRequestHeader('Accept', 'application/json');
     if (csrf) xhr.setRequestHeader('X-CSRFToken', csrf);
     Object.entries(headers).forEach(([key, value]) => xhr.setRequestHeader(key, String(value)));
@@ -52,7 +52,44 @@
   };
 
   const memory = new Map();
-  const fileSignatures = new WeakMap();
+  const fileDigests = new WeakMap();
+  function fileDigest(file) {
+    if (!fileDigests.has(file)) fileDigests.set(file, hex(file));
+    return fileDigests.get(file);
+  }
+
+  async function checkPhotoDuplicates(files, {url, excludeBank, csrf, signal}) {
+    const entries = [];
+    const seen = new Set();
+    for (const file of files) {
+      if (signal?.aborted) throw paused();
+      const sha256 = await fileDigest(file);
+      if (!seen.has(sha256)) {
+        seen.add(sha256);
+        entries.push({file, size: file.size, sha256});
+      }
+    }
+    let matches = new Set();
+    let checkFailed = false;
+    if (url && entries.length) {
+      try {
+        const response = await jsonRequest(url, {
+          method: 'POST', csrf, signal, timeout: 8000,
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            files: entries.map(({size, sha256}) => ({size, sha256})),
+            exclude_bank: excludeBank,
+          }),
+        });
+        matches = new Set(response.duplicates);
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        checkFailed = true;
+      }
+    }
+    const kept = entries.filter((_, index) => !matches.has(index)).map(entry => entry.file);
+    return {files: kept, skipped: files.length - kept.length, checkFailed};
+  }
   function readCache(key) {
     try { return memory.get(key) || JSON.parse(localStorage.getItem(key) || 'null'); }
     catch (_) { return memory.get(key); }
@@ -71,35 +108,13 @@
     const signedFiles = [];
     for (const file of files) {
       if (signal?.aborted) throw paused();
-      if (!fileSignatures.has(file)) {
-        fileSignatures.set(file, hex(file).then(digest => JSON.stringify([file.name, file.size, digest])));
-      }
-      signedFiles.push({file, signature: await fileSignatures.get(file)});
+      const digest = await fileDigest(file);
+      signedFiles.push({file, signature: JSON.stringify([file.name, file.size, digest])});
     }
     const signatures = signedFiles.map(entry => entry.signature);
     const fingerprint = await hex(new Blob([JSON.stringify([...signatures].sort())]));
     const key = `tailtrails-upload:v2:${owner}:${purpose}:${scope}:${fingerprint}`;
-    let cached = readCache(key);
-    if (!cached) {
-      // Recover a still-active transfer created with the previous same-tab key.
-      let tab;
-      try { tab = sessionStorage.getItem('tailtrails-upload-tab'); } catch (_) { /* Storage may be disabled. */ }
-      if (tab) {
-        const previousSignatures = [];
-        for (const file of files) {
-          previousSignatures.push([file.name, file.size, file.lastModified,
-            await hex(new Blob([file.slice(0, 65536), file.slice(Math.max(0, file.size - 65536))]))]);
-        }
-        const previousHash = await hex(new Blob([JSON.stringify(previousSignatures)]));
-        const previousKey = `tailtrails-upload:${tab}:${owner}:${purpose}:${scope}:${previousHash}`;
-        const previous = readCache(previousKey);
-        if (previous) {
-          cached = {id: previous.id, order: signatures};
-          writeCache(key, cached);
-          removeCache(previousKey);
-        }
-      }
-    }
+    const cached = readCache(key);
     // Match a reselected set in the original order so bytes go to the correct server slots.
     const matched = cached?.order?.map(signature => signedFiles.find(entry => entry.signature === signature)?.file);
     return {key, cached, order: matched?.every(Boolean) ? cached.order : signatures, files: matched?.every(Boolean) ? matched : files};
@@ -210,5 +225,5 @@
       throw error;
     }
   }
-  window.TailUploads = {uploadFiles, checkResume, jsonRequest, retry};
+  window.TailUploads = {uploadFiles, checkResume, checkPhotoDuplicates, jsonRequest, retry};
 })();

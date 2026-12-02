@@ -330,7 +330,7 @@ const initializePhotoEditor = (photoEditor) => {
   const photoInput = $('[name="photos"]', photoEditor);
   $('[data-discard-transfer]',photoEditor)?.addEventListener('click',async()=>{
     const token=$('[name="upload_token"]',photoEditor), status=$('[data-discard-transfer-status]',photoEditor);
-    try{await window.TailUploads.jsonRequest(`/uploads/${token.value}/discard`,{method:'POST',csrf:$('[name="csrfmiddlewaretoken"]',photoEditor)?.value});token.value='';if(photoInput)photoInput.value='';status.textContent='Only the temporary images were discarded. Your form fields are kept.';}
+    try{await window.TailUploads.jsonRequest(`/uploads/${token.value}/discard`,{method:'POST',csrf:$('[name="csrfmiddlewaretoken"]',photoEditor)?.value});token.value='';if(photoInput)photoInput.value='';if(skippedInput)skippedInput.value='0';updateSelectionMessage();status.textContent='Only the temporary images were discarded. Your form fields are kept.';}
     catch(error){status.textContent=error.message;}
   });
 
@@ -340,97 +340,153 @@ const initializePhotoEditor = (photoEditor) => {
     if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KiB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
   };
-  let selectionCheck = 0;
-  const updateSelectionMessage = async () => {
-    const check = ++selectionCheck;
-    if (!photoInput || !selectionMessage || photoInput.disabled) return;
+  let selectionController;
+  let photoSelection;
+  const csrf = $('[name="csrfmiddlewaretoken"]', photoEditor)?.value;
+  const skippedInput = $('[name="photo_duplicates_skipped"]', photoEditor);
+  const updateSelectionMessage = () => {
+    selectionController?.abort();
+    selectionController = new AbortController();
+    const {signal} = selectionController;
+    if (!photoInput || !selectionMessage || photoInput.disabled || !window.crypto?.subtle) return;
     const files = [...photoInput.files];
+    photoSelection = null;
     if (!files.length) {
       selectionMessage.textContent = 'No new photos selected.';
       return;
     }
-    const total = files.reduce((sum, file) => sum + file.size, 0);
-    const noun = files.length === 1 ? 'photo' : 'photos';
-    const maximum = Number(photoEditor.dataset.maxFiles || 0);
-    if (maximum && files.length > maximum) {
-      selectionMessage.textContent = `${files.length} ${noun} selected. Choose no more than ${maximum}.`;
+    const maximum = Number(photoEditor.dataset.maxFiles);
+    const maxBytes = Number(photoEditor.dataset.maxPhotoBytes);
+    if (files.length > maximum || files.some(file => !file.size || file.size > maxBytes)) {
+      selectionMessage.textContent = files.length > maximum
+        ? `Choose no more than ${maximum} photos.`
+        : 'One or more selected photos is empty or exceeds the per-file limit.';
       return;
     }
-    selectionMessage.textContent = `${files.length} ${noun} selected (${formatBytes(total)} total). Upload progress will begin when you save.`;
-    const match = await window.TailUploads.checkResume(files).catch(() => null);
-    if (check !== selectionCheck || !match) return;
-    selectionMessage.textContent = match.confirmed === match.total
-      ? 'These photos are already uploaded. Save to continue.'
-      : `Unfinished upload found (${formatBytes(match.confirmed)} of ${formatBytes(match.total)} uploaded). Save to resume.`;
+    const excludeBank = removeChoices.filter(choice => choice.checked).map(choice => Number(choice.value));
+    const noun = count => count === 1 ? 'photo' : 'photos';
+    selectionMessage.textContent = 'Checking for duplicate photos…';
+    photoSelection = window.TailUploads.checkPhotoDuplicates(files, {
+      url: photoEditor.dataset.photoDuplicatesUrl, excludeBank, csrf, signal,
+    }).catch(() => ({files, skipped: 0, checkFailed: true}));
+    photoSelection.then(async ({files: ready, skipped, checkFailed}) => {
+      if (signal.aborted) return;
+      const duplicateNotice = skipped ? `${skipped} duplicate ${noun(skipped)} skipped. ` : '';
+      if (!ready.length) {
+        selectionMessage.textContent = duplicateNotice + 'No new photos to upload.';
+        return;
+      }
+      const size = formatBytes(ready.reduce((sum, file) => sum + file.size, 0));
+      selectionMessage.textContent = duplicateNotice + `${ready.length} ${noun(ready.length)} ready to upload (${size}).`
+        + (checkFailed ? ' Existing photos will be checked when you save.' : '');
+      const match = await window.TailUploads.checkResume(ready).catch(() => null);
+      if (signal.aborted || !match) return;
+      selectionMessage.textContent = duplicateNotice + (match.confirmed === match.total
+        ? 'These photos are already uploaded. Save to continue.'
+        : `Unfinished upload found (${formatBytes(match.confirmed)} of ${formatBytes(match.total)} uploaded). Save to resume.`);
+    });
   };
   photoInput?.addEventListener('change', () => {
     const token = $('[name="upload_token"]', photoEditor);
     if (token) token.value = '';
+    if (skippedInput) skippedInput.value = '0';
     updateSelectionMessage();
   });
-
   coverChoices.forEach((choice) => choice.addEventListener('change', () => {
     if (!choice.checked) return;
     const published = $(`[name="publish_photo"][value="${choice.value}"]`, photoEditor); if (published) published.checked = true; updatePublished();
     const removal = $(`[name="remove_photo"][value="${choice.value}"]`, photoEditor);
-    if (removal) removal.checked = false;
+    if (removal?.checked) {
+      removal.checked = false;
+      updateSelectionMessage();
+    }
   }));
   removeChoices.forEach((choice) => choice.addEventListener('change', () => {
+    updateSelectionMessage();
     if (!choice.checked) return;
     const cover = $(`[name="primary_photo"][value="${choice.value}"]`, photoEditor);
     if (cover) cover.checked = false;
     const published = $(`[name="publish_photo"][value="${choice.value}"]`, photoEditor); if (published) published.checked = false; updatePublished();
   }));
 
+  let submittingPhotos = false;
   photoEditor.addEventListener('submit', async (event) => {
+    if (submittingPhotos) {
+      event.preventDefault();
+      return;
+    }
     if (!photoInput || photoInput.disabled || !photoInput.files.length) return;
 
+    if (!window.crypto?.subtle) return; // The ordinary form uses server-side duplicate detection.
     event.preventDefault();
+    submittingPhotos = true;
+    const submitButtons = $$('button[type="submit"], button:not([type]), input[type="submit"]', photoEditor);
+    const unlock = () => {
+      submittingPhotos = false;
+      submitButtons.forEach(button => { button.disabled = false; });
+    };
+    submitButtons.forEach(button => { button.disabled = true; });
+    const checking = selectionController;
+    const selected = photoSelection ? await photoSelection : {files: [...photoInput.files], skipped: 0};
+    if (checking?.signal.aborted) {
+      unlock();
+      return;
+    }
     const uploadStatus = $('[data-upload-status]', photoEditor);
     const progress = $('[data-upload-progress]', photoEditor);
     const message = $('[data-upload-message]', photoEditor);
     const uploadLabel = $('[data-upload-label]', photoEditor);
-    const submitButtons = $$('button[type="submit"], button:not([type]), input[type="submit"]', photoEditor);
-    const fileCount = photoInput.files.length;
+    const fileCount = selected.files.length;
     const fileNoun = fileCount === 1 ? 'photo' : 'photos';
     const formData = new FormData(photoEditor);
-    const csrf=$('[name="csrfmiddlewaretoken"]',photoEditor)?.value;
-    const controller=new AbortController();
-    const pause=document.createElement('button');pause.type='button';pause.className='button ghost compact';pause.textContent='Pause upload';
-    pause.addEventListener('click',()=>controller.abort());uploadStatus.append(pause);
-    uploadStatus.hidden=false;
-    uploadLabel.textContent = `Overall upload progress for ${fileCount} ${fileNoun}`;
-    message.textContent = 'Preparing photos…';
-    uploadStatus.scrollIntoView({block:"nearest",behavior:"smooth"});
-    submitButtons.forEach(button=>{button.disabled=true;});
-    try{
-      const transfer=await window.TailUploads.uploadFiles([...photoInput.files],{csrf,signal:controller.signal,allowConsumedToken:$('[name="upload_token"]',photoEditor)?.value,onProgress:({confirmed,total,retry,processing,remainingSeconds})=>{
-        progress.value=total?Math.floor(100*confirmed/total):0;
-        uploadLabel.textContent=`Overall upload progress for ${fileCount} ${fileNoun}`;
-        const minutes=remainingSeconds!==null?Math.ceil(remainingSeconds/60):null;
-        message.textContent=processing?'All file bytes received. Checking images…':retry?`Connection interrupted. Retry ${retry} of 3; confirmed progress is kept.`:`Overall upload: ${progress.value}% confirmed across ${fileCount} ${fileNoun}.${minutes!==null?` Temporary upload expires in about ${minutes} minutes.`:''}`;
-      }});
-      formData.delete('photos');formData.set('upload_token',transfer.token);
-      const token=$('[name="upload_token"]',photoEditor);if(token) token.value=transfer.token;
-    }catch(error){
-      message.textContent=error.name==='AbortError'?'Upload paused. Select Save to resume from the last confirmed progress.':[400,409,413].includes(error.status)?`${error.message} Select the files again to start a corrected upload.`:`${error.message} Confirmed bytes are kept until expiry; retry with the same files to resume.`;
-      submitButtons.forEach(button=>{button.disabled=false;});pause.remove();return;
+    formData.delete('photos');
+    formData.set('photo_duplicates_skipped', selected.skipped);
+    if (!fileCount) formData.delete('upload_token');
+    uploadStatus.hidden = false;
+    progress.hidden = !fileCount;
+    uploadStatus.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+
+    if (fileCount) {
+      const controller=new AbortController();
+      const pause=document.createElement('button');pause.type='button';pause.className='button ghost compact';pause.textContent='Pause upload';
+      pause.addEventListener('click',()=>controller.abort());uploadStatus.append(pause);
+      uploadLabel.textContent = `Overall upload progress for ${fileCount} ${fileNoun}`;
+      message.textContent = 'Preparing photos…';
+      try{
+        const transfer=await window.TailUploads.uploadFiles(selected.files,{csrf,signal:controller.signal,allowConsumedToken:$('[name="upload_token"]',photoEditor)?.value,onProgress:({confirmed,total,retry,processing,remainingSeconds})=>{
+          progress.value=total?Math.floor(100*confirmed/total):0;
+          uploadLabel.textContent=`Overall upload progress for ${fileCount} ${fileNoun}`;
+          const minutes=remainingSeconds!==null?Math.ceil(remainingSeconds/60):null;
+          message.textContent=processing?'All file bytes received. Checking images…':retry?`Connection interrupted. Retry ${retry} of 3; confirmed progress is kept.`:`Overall upload: ${progress.value}% confirmed across ${fileCount} ${fileNoun}.${minutes!==null?` Temporary upload expires in about ${minutes} minutes.`:''}`;
+        }});
+        formData.set('upload_token',transfer.token);
+        const token=$('[name="upload_token"]',photoEditor);if(token) token.value=transfer.token;
+      }catch(error){
+        message.textContent=error.name==='AbortError'?'Upload paused. Select Save to resume from the last confirmed progress.':[400,409,413].includes(error.status)?`${error.message} Select the files again to start a corrected upload.`:`${error.message} Confirmed bytes are kept until expiry; retry with the same files to resume.`;
+        unlock();pause.remove();return;
+      }
+      pause.remove();
     }
-    pause.remove();
     const request = new XMLHttpRequest();
 
     uploadStatus.hidden = false;
     progress.value = 100;
-    uploadLabel.textContent = `Overall upload progress for ${fileCount} ${fileNoun}`;
-    message.textContent = 'Images uploaded. Saving the form and opening crops…';
-    submitButtons.forEach((button) => { button.disabled = true; });
+    uploadLabel.textContent = fileCount ? `Overall upload progress for ${fileCount} ${fileNoun}` : 'Checking form';
+    message.textContent = fileCount ? 'Images uploaded. Saving the form…' : 'Duplicate photos skipped. Checking for other changes…';
 
     request.open(photoEditor.method || 'POST', photoEditor.action || window.location.href);
     request.setRequestHeader('X-Photo-Form', '1');
     request.addEventListener('load', () => {
+      if (request.status === 409 && photoEditor.dataset.editLeaseUrl &&
+          request.getResponseHeader('Content-Type')?.includes('application/json') &&
+          JSON.parse(request.responseText).edit_lock_lost) {
+        photoEditor.dispatchEvent(new Event('edit-lease-lost'));
+        unlock();
+        return;
+      }
       if (request.status < 200 || request.status >= 400) {
         message.textContent = `Upload failed with status ${request.status}. Please try again.`;
-        submitButtons.forEach((button) => { button.disabled = false; });
+        unlock();
         return;
       }
       if (request.getResponseHeader('Content-Type')?.includes('application/json')) {
@@ -447,13 +503,14 @@ const initializePhotoEditor = (photoEditor) => {
       document.title = parsed.title;
       $$('dialog[open]').forEach(dialog => dialog.close());
       document.body.replaceWith(parsed.body);
+      window.TailEditLease?.initialize();
       initializePhotoEditors();
       initializeQuantityControls();
       window.scrollTo({top: 0, behavior: 'smooth'});
     });
     request.addEventListener('error', () => {
       message.textContent = 'The upload could not be completed. Check your connection and try again.';
-      submitButtons.forEach((button) => { button.disabled = false; });
+      unlock();
     });
     request.send(formData);
   });
@@ -660,6 +717,10 @@ const brandingForm = $('[data-branding-form]');
 if (brandingForm) {
   const csrfToken = $('[name="csrfmiddlewaretoken"]', brandingForm)?.value;
   const previewTemplate = brandingForm.dataset.previewUrlTemplate;
+  const editHeaders = () => ({
+    'X-CSRFToken': csrfToken,
+    'X-Edit-Lease': $('[name="edit_lease_token"]', brandingForm)?.value || '',
+  });
   let imageSession = null;
   let startingSession = null;
   let previewCount = 0;
@@ -675,7 +736,7 @@ if (brandingForm) {
     if (!startingSession) {
       startingSession = (async () => {
         const data = new FormData(); data.append('action', 'start');
-        const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:{'X-CSRFToken':csrfToken}, body:data});
+        const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:editHeaders(), body:data});
         if (!response.ok) throw new Error('Could not start image editing session.');
         const result = await response.json();
         imageSession = performance.now() + result.remaining_seconds * 1000;
@@ -696,7 +757,7 @@ if (brandingForm) {
     event.target.disabled = true;
     try {
       const data = new FormData(); data.append('action', 'discard');
-      const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:{'X-CSRFToken':csrfToken}, body:data});
+      const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:editHeaders(), body:data});
       if (!response.ok) throw new Error('Changes could not be canceled. Try again.');
       window.location.assign(brandingForm.dataset.cancelUrl);
     } catch (error) { showSaveErrors({__all__:[{message:error.message}]}); event.target.disabled = false; }
@@ -710,9 +771,10 @@ if (brandingForm) {
       ['name', 'primary_color', 'secondary_color'].forEach((name) => {
         const field = $(`[name="${name}"]`, brandingForm); if (field) data.append(name, field.value);
       });
-      const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:{'X-CSRFToken':csrfToken}, body:data});
+      const response = await fetch(previewTemplate.replace('ASSET_KIND', 'logo'), {method:'POST', headers:editHeaders(), body:data});
       if (!response.ok) throw new Error('Image changes could not be discarded. Try again.');
-      window.location.reload();
+      const result = await response.json();
+      window.location.assign(result.redirect_url);
     } catch (error) {
       sessionStatus.textContent = error.message;
       discardButton.disabled = false;
@@ -766,6 +828,12 @@ if (brandingForm) {
         if (request.status >= 200 && request.status < 300 && result.redirect_url) {
           saveMessage.textContent = 'Settings saved. Opening the saved settings…';
           window.location.assign(result.redirect_url);
+          return;
+        }
+        if (result.edit_lock_lost) {
+          brandingForm.dispatchEvent(new Event('edit-lease-lost'));
+          saveMessage.textContent = result.error;
+          restore();
           return;
         }
         if (result.errors) {
@@ -860,7 +928,7 @@ if (brandingForm) {
         const result = await new Promise((resolve, reject) => {
           const request = new XMLHttpRequest(); previewRequest = request;
           request.open('POST', previewTemplate.replace('ASSET_KIND', kind));
-          request.setRequestHeader('X-CSRFToken', csrfToken);
+          Object.entries(editHeaders()).forEach(([key, value]) => request.setRequestHeader(key, value));
           request.onload = () => {
             try {
               const data = JSON.parse(request.responseText);

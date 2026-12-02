@@ -6,7 +6,9 @@ import tempfile
 import uuid
 from datetime import timedelta
 from pathlib import Path
-from django.test import TestCase, override_settings
+from .editor_client import EditorClient, EditorTestCase
+
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.core.management import call_command
@@ -21,7 +23,8 @@ from . import test_django_app as fixtures
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(), PHOTO_WEB_SIZE=(120, 90))
-class TransferTests(TestCase):
+
+class TransferTests(EditorTestCase):
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)
@@ -342,7 +345,7 @@ class TransferTests(TestCase):
         from django.conf import settings
         from django.test import Client
 
-        self.client = Client(enforce_csrf_checks=True)
+        self.client = EditorClient(enforce_csrf_checks=True)
         login = reverse("login")
 
         def csrf():

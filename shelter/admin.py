@@ -11,7 +11,6 @@ from .models import (
     User,
     VolunteerHour,
 )
-from .history import record_change, snapshot
 
 
 @admin.register(User)
@@ -50,59 +49,30 @@ class PhotoInline(admin.TabularInline):
         )
 
 
-@admin.register(Animal)
-class AnimalAdmin(admin.ModelAdmin):
-    def save_model(self, request, obj, form, change):
-        before = snapshot(Animal.objects.get(pk=obj.pk)) if change else {}
-        super().save_model(request, obj, form, change)
-        record_change(
-            obj,
-            request.user,
-            before=before,
-            action="Profile updated" if change else "Profile created",
-        )
+class ReadOnlyEditorAdmin(admin.ModelAdmin):
+    """Protected records are changed through the Tail Trails editors."""
 
-    def save_formset(self, request, form, formset, change):
-        changed = formset.has_changed()
-        super().save_formset(request, form, formset, change)
-        if changed:
-            record_change(
-                form.instance,
-                request.user,
-                action="Gallery updated",
-                details=[
-                    {
-                        "field": "Gallery",
-                        "before": "",
-                        "after": "Staff updated gallery metadata or removed gallery entries.",
-                    }
-                ],
-            )
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False
 
+
+@admin.register(Animal)
+class AnimalAdmin(ReadOnlyEditorAdmin):
     list_display = ("animal_id", "name", "species", "status", "is_archived", "held_at")
     search_fields = ("animal_id", "name", "breed")
     list_filter = ("species", "status", "is_archived", "held_at")
     inlines = [PhotoInline]
-    readonly_fields = ("deceased_at", "deceased_by", "deceased_reason")
 
-    def get_form(self, request, obj=None, **kwargs):
-        form = super().get_form(request, obj, **kwargs)
-        if "status" in form.base_fields:
-            if obj and obj.status == "Deceased":
-                form.base_fields["status"].disabled = True
-            else:
-                form.base_fields["status"].choices = [
-                    (value, label)
-                    for value, label in Animal.STATUSES
-                    if value != "Deceased"
-                ]
-                form.base_fields[
-                    "status"
-                ].help_text = "Use the animal edit page to confirm deceased status with your password."
-        return form
+
+@admin.register(Organization)
+class OrganizationAdmin(ReadOnlyEditorAdmin):
+    pass
 
 
 @admin.register(SubmissionPhoto)
@@ -130,4 +100,4 @@ class SubmissionPhotoAdmin(admin.ModelAdmin):
         )
 
 
-admin.site.register([Organization, Submission, VolunteerHour])
+admin.site.register([Submission, VolunteerHour])

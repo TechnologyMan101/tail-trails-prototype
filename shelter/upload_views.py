@@ -1,17 +1,21 @@
 """Small authenticated requests, owner-bound offsets, checksums and retries."""
 
 import json
+import re
 from pathlib import Path
 from uuid import UUID, uuid4
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.cache import never_cache
 from .views import roles
-from .models import UploadTransfer, UploadTransferFile, User
+from .models import Animal, UploadTransfer, UploadTransferFile, User
+from .listing import staff_user
+from .photo_batches import existing_originals
 from .transfers import (
     cleanup_transfers,
     get_locked,
@@ -20,7 +24,7 @@ from .transfers import (
     uploaded_file,
     discard_locked,
 )
-from .images import validate_photo_upload, SUPPORTED_PHOTO_EXTENSIONS
+from .images import PhotoDuplicates, validate_photo_upload, SUPPORTED_PHOTO_EXTENSIONS
 from .branding_images import validate_branding_upload, BRANDING_EXTENSIONS
 
 
@@ -33,6 +37,53 @@ def error(exc, status=400):
         },
         status=status,
     )
+
+
+@roles("Administrator", "Employee", "Volunteer")
+@require_POST
+@never_cache
+def photo_duplicates(request, pk):
+    staff = staff_user(request.user)
+    animals = Animal.objects.all() if staff else Animal.objects.filter(is_archived=False)
+    animal = get_object_or_404(animals, pk=pk)
+    try:
+        raw = request.read(4097)
+        if len(raw) > 4096:
+            return error("Photo checksum list is too large.", 413)
+        data = json.loads(raw)
+        files = data["files"]
+        removals = data.get("exclude_bank", [])
+        if not isinstance(files, list) or not 1 <= len(files) <= 20:
+            raise ValueError
+        if not isinstance(removals, list) or len(removals) > 20 or any(
+            type(pk) is not int or not 0 < pk < 2**63 for pk in removals
+        ):
+            raise ValueError
+        if any(
+            not isinstance(file, dict)
+            or type(file.get("size")) is not int
+            or not 0 < file["size"] <= settings.MAX_PHOTO_SIZE_MB * 1024 * 1024
+            or not isinstance(file.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", file["sha256"])
+            for file in files
+        ):
+            raise ValueError
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return error("Invalid photo checksum list.")
+    # A hash alone cannot prove possession. Do not expose unpublished bank matches
+    # to volunteers. The save path still checks the uploaded bytes against the bank.
+    duplicates = PhotoDuplicates(existing_originals(
+        animal,
+        contributor=None if staff else request.user,
+        exclude_bank=removals if staff else (),
+        public_bank_only=not staff,
+    ))
+    return JsonResponse({
+        "duplicates": [
+            index for index, file in enumerate(files)
+            if duplicates.matches_original(file["size"], file["sha256"])
+        ],
+    })
 
 
 @roles("Administrator", "Employee", "Volunteer")

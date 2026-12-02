@@ -67,10 +67,12 @@ def cleanup_expired_batches(limit=None):
 SUGGESTION_FIELDS = ("observations", "temperament", "good_with", "energy_level", "notes")
 
 
-def existing_originals(animal, *, contributor=None, exclude_bank=()):
+def existing_originals(animal, *, contributor=None, exclude_bank=(), public_bank_only=False):
     if animal is None:
         return []
     bank = animal.photos.exclude(pk__in=exclude_bank)
+    if public_bank_only:
+        bank = bank.filter(is_published=True)
     originals = [photo.original_image for photo in bank]
     if contributor is not None:
         originals.extend(
