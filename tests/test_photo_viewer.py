@@ -40,6 +40,35 @@ class PhotoViewerTests(TestCase):
         self.assertContains(page, "Image no longer available")
         self.assertContains(page, "data-upload-photo-viewer")
 
+    def test_my_contributions_displays_preview_slots_without_review_details(self):
+        first = self.photos[0]
+        first.image = "submissions/web/volunteer.jpg"
+        first.status = "Approved"
+        first.rejection_reason = "Staff notes stay private"
+        first.save()
+        self.client.force_login(self.volunteer)
+        page = self.client.get(reverse("submissions"))
+        self.assertContains(page, "Submitted photos (20)")
+        self.assertContains(page, first.url)
+        self.assertContains(page, "data-photo-open", count=3)
+        self.assertContains(page, "Image no longer available")
+        self.assertContains(page, "View all 20 submitted photos")
+        self.assertNotContains(page, "Staff notes stay private")
+        self.assertNotContains(page, "Download original")
+
+    def test_pending_photo_groups_match_viewer_order(self):
+        other_animal = type(self.available).objects.exclude(pk=self.available.pk).first()
+        other = Submission.objects.create(animal=other_animal, user=self.volunteer)
+        photo = SubmissionPhoto.objects.create(submission=other)
+        self.client.force_login(self.employee)
+        queue = self.client.get(reverse("submissions"), {"kind": "photos"})
+        self.assertContains(queue, f'id="photo-group-{self.available.pk}"')
+        self.assertContains(queue, f'data-photo-id="{self.photos[-1].pk}"')
+        self.assertContains(queue, "data-select-photo-group")
+        result = self.api(kind="review", photo=photo.pk).json()
+        self.assertEqual(result["index"], 0 if other_animal.pk < self.available.pk else 20)
+        self.assertEqual(self.api(kind="review", index=result["index"]).json()["id"], photo.pk)
+
     def test_permissions_for_bank_review_and_other_contribution(self):
         self.client.force_login(self.volunteer)
         for kind in ["bank", "review"]:

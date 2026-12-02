@@ -537,7 +537,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Selection reports file count and total size. Temporary transfer paths fit the PostgreSQL schema. Animal/branding transfers use checksummed 4 MiB chunks and overall confirmed progress. Transient failures retry with backoff; Pause/Save resumes bytes. After reload or sign-in, reselect the same files in the same browser; the form shows any confirmed progress before you save. Ready tokens survive form errors and consumed receipts prevent duplicate final saves. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Failed crop batches remove generated files and keep sources for retry. Thumbnails open an accessible large viewer: arrows/swipes, full-group index across pages, and stable unavailable contribution slots. Processed-image access keeps the same permissions."
+    "Animal and branding uploads show overall confirmed progress and send checksummed 4 MiB chunks. Transient failures retry automatically. After pausing, reloading or signing back in, reselect the same files in the same browser and save to resume. Ready transfers survive form errors and repeat saves cannot duplicate records. Each photo keeps its own crop and orientation when paging. Failed cropping keeps sources for retry. The large photo viewer supports arrows, swipes, a full-group index and placeholders for unavailable images."
 )
 head("Organization assets")
 table(
@@ -566,8 +566,8 @@ para(
 page("6. Volunteer contributions and hours")
 head("Submission and review")
 para("Written suggestions and photo candidates are reviewed independently. Accepting a suggestion files it as reviewed without editing the animal. Staff make any desired record changes through the normal editor. Rejected suggestions are filed separately; review reasons remain staff-only.")
-para("The Photos queue has separate Pending/Approved/Rejected tabs and bulk review. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
-para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. Own-contribution media stays private, and direct public URLs require publication. Repeat uploads have independent storage names.")
+para("The Photos queue has separate Pending/Approved/Rejected tabs. Pending photos are grouped by animal, with select-all for each group on the current page. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
+para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions shows up to three clickable thumbnails per contribution, with the full set in the viewer. Own-contribution media stays private. Repeat uploads have independent storage names.")
 para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")
@@ -589,7 +589,7 @@ para(
 )
 head("Account controls")
 para(
-    "User management supports name/email search, role/status filters, sortable columns and pagination. Activation requires confirmation. Account and foster phone fields format 10 digits as (555) 123-4567; passwords require matching confirmation plus a letter, number and symbol. Password visibility controls are provided. Logout returns to sign-in."
+    "User management supports name/email search, role/status filters, sortable columns and pagination. Activation requires confirmation. Account and foster phone fields cap and format 10 digits as (555) 123-4567; passwords require matching confirmation plus a letter, number and symbol. Password visibility controls are provided. Logout returns to sign-in."
 )
 head("Role changes preserve volunteer records")
 para(

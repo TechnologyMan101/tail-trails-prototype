@@ -73,7 +73,7 @@ function setup({cached = true, hasImage = true} = {}) {
     fetch: async (...args) => { fetches.push(args); return {ok: true, json: async () => ({remaining_seconds: 1800})}; },
     URL: {createObjectURL: () => 'blob:preview', revokeObjectURL() {}},
   });
-  return {form, nodes, image, selection, cropInput, fileInput, pendingInput, window, requests, fetches, captures, navigations};
+  return {form, nodes, stage, image, selection, cropInput, fileInput, pendingInput, window, requests, fetches, captures, navigations};
 }
 
 (async () => {
@@ -84,6 +84,13 @@ function setup({cached = true, hasImage = true} = {}) {
   assert.equal(initial.fetches.length, 0, 'Initial layout and resize must not start the timer');
   assert.equal(initial.nodes['branding-session'].hidden, true);
   initial.selection.dispatchEvent(event('keydown', {key: 'ArrowRight'}));
+  const editedCrop = initial.cropInput.value;
+  initial.stage.parentElement.clientWidth = 0;
+  initial.window.dispatchEvent(event('resize'));
+  assert.equal(initial.cropInput.value, editedCrop, 'Hiding a crop must preserve its saved coordinates');
+  initial.stage.parentElement.clientWidth = 600;
+  initial.window.dispatchEvent(event('resize'));
+  assert.equal(initial.cropInput.value, editedCrop, 'Showing the crop again must preserve its saved coordinates');
   await settle();
   assert.equal(initial.fetches.length, 1);
   assert.equal(initial.nodes['branding-countdown'].textContent, '30:00');

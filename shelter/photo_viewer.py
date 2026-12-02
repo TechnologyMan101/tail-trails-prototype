@@ -50,6 +50,8 @@ def photo_viewer(request):
         if status not in {"Pending", "Approved", "Rejected"}:
             status = "Pending"
         photos = photos.filter(status=status)
+        if status == "Pending":
+            photos = photos.order_by("submission__animal_id", "-pk")
         animal_id = request.GET.get("animal", "")
         if animal_id:
             photos = (
@@ -82,6 +84,12 @@ def photo_viewer(request):
             index = photos.filter(
                 Q(position__lt=photo.position)
                 | Q(position=photo.position, pk__lt=photo.pk)
+            ).count()
+        elif kind == "review" and status == "Pending":
+            animal_id = photo.submission.animal_id
+            index = photos.filter(
+                Q(submission__animal_id__lt=animal_id)
+                | Q(submission__animal_id=animal_id, pk__gt=photo.pk)
             ).count()
         else:
             index = photos.filter(

@@ -34,7 +34,7 @@ document.addEventListener('input', (event) => {
   const input = event.target;
   if (input.dataset?.phoneInput === undefined || event.isComposing) return;
   const digitsBeforeCaret = phoneDigits(input.value.slice(0, input.selectionStart)).length;
-  const digits = phoneDigits(input.value);
+  const digits = phoneDigits(input.value).slice(0, 10);
   let formatted = digits;
   if (digits.length > 3) formatted = '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6);
   if (digits.length > 6) formatted += '-' + digits.slice(6);
@@ -462,12 +462,13 @@ const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxW
     let y = Math.max(0, Math.min(stageHeight - height, candidate.y));
     return {x, y, width, height};
   };
-  const write = (notify = false) => {
+  const write = (notify = false, persist = true) => {
     if (!ready) return;
     crop = constrain(crop);
     Object.assign(selection.style, {
       left: `${crop.x}px`, top: `${crop.y}px`, width: `${crop.width}px`, height: `${crop.height}px`,
     });
+    if (!persist) return;
     const value = JSON.stringify({
       x: crop.x / stageWidth,
       y: crop.y / stageHeight,
@@ -509,9 +510,9 @@ const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxW
     crop = constrain({x: centerX - width / 2, y: centerY - height / 2, width, height});
   };
   const layout = (useStoredCrop = true) => {
-    if (!image.naturalWidth || !image.naturalHeight) return false;
-    const retained = ready ? savedCrop() : null;
-    const shellWidth = Math.max(1, stage.parentElement.clientWidth);
+    const shellWidth = stage.parentElement.clientWidth;
+    if (!shellWidth || !image.naturalWidth || !image.naturalHeight) return false;
+    const retained = savedCrop();
     const availableWidth = Math.min(maxWidth, shellWidth);
     const availableHeight = Math.min(maxHeight, Math.max(320, window.innerHeight * 0.68));
     const scale = Math.min(availableWidth / image.naturalWidth, availableHeight / image.naturalHeight);
@@ -528,9 +529,9 @@ const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxW
     image.hidden = false;
     selection.hidden = false;
     ready = true;
-    if (useStoredCrop) fromNormalized(retained || savedCrop());
+    if (useStoredCrop) fromNormalized(retained);
     else centered();
-    write();
+    write(false, !useStoredCrop || !(retained.width > 0 && retained.height > 0));
     return true;
   };
   const setRatio = (nextRatio, reset = true) => {
@@ -1200,3 +1201,21 @@ if(cropCards.length > 1){
   const show=()=>{cropCards.forEach((card,i)=>{card.hidden=i!==index;});label.textContent=`Photo ${index+1} of ${cropCards.length}`;prev.disabled=index===0;next.disabled=index===cropCards.length-1;window.dispatchEvent(new Event('resize'));};
   prev.addEventListener('click',()=>{index--;show();});next.addEventListener('click',()=>{index++;show();});nav.append(prev,label,next);list.before(nav);show();
 }
+
+$$('[data-photo-review-group]').forEach(group => {
+  const selectAll = $('[data-select-photo-group]', group);
+  const photos = $$('input[name="photo"]', group);
+  selectAll.closest('label').hidden = false;
+  const syncSelection = () => {
+    const selected = photos.filter(photo => photo.checked).length;
+    selectAll.checked = selected === photos.length;
+    selectAll.indeterminate = selected > 0 && selected < photos.length;
+  };
+  selectAll.addEventListener('change', () => {
+    photos.forEach(photo => { photo.checked = selectAll.checked; });
+    syncSelection();
+  });
+  group.addEventListener('change', syncSelection);
+  window.addEventListener('pageshow', syncSelection);
+  syncSelection();
+});

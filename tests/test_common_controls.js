@@ -30,6 +30,12 @@ const button = input.wrapper.children[1];
 button.handlers.click(); assert.equal(input.type, 'text'); assert.equal(button.attributes['aria-pressed'], 'true');
 button.handlers.click(); assert.equal(input.type, 'password'); assert.equal(button.attributes['aria-label'], 'Show New password');
 vm.runInContext('initializePasswordControls()', context); assert.equal(input.wrapper.children.length, 2);
+const phone = {dataset: {phoneInput: ''}, value: '(619) 555-0199123', selectionStart: 17,
+  setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; },
+};
+handlers.input({target: phone});
+assert.equal(phone.value, '(619) 555-0199');
+assert.equal(phone.selectionStart, 14);
 console.log('Common controls passed: outside dismissal, Escape, password visibility and idempotency.');
 
 // Exercise the real conditional-field synchronizer after changing selectors.

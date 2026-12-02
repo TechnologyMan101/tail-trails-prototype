@@ -160,3 +160,13 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 
 .history-entry summary::after{content:"+";font-size:24px;font-weight:700;color:var(--primary)}.history-entry[open] summary::after{content:"−"}
 .photo-preview-button{display:block;position:relative;width:100%;aspect-ratio:4/3;border:0;padding:0;overflow:hidden;background:#e8eeea;cursor:zoom-in}.photo-preview-button img{display:block;width:100%;height:100%;object-fit:contain}.photo-preview-button>.photo-unavailable{height:100%;min-height:0}.photo-preview-button:focus-visible{outline:3px solid var(--secondary);outline-offset:-4px}.upload-photo-viewer{width:min(1100px,calc(100vw - 24px));height:min(850px,calc(100dvh - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:18px;background:#10231e;color:#fff;overflow:hidden}.upload-photo-viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px}.upload-photo-viewer header,.upload-photo-viewer footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.upload-photo-viewer h2{font:600 17px "DM Sans",sans-serif;overflow-wrap:anywhere;margin:0;max-height:65px;overflow:auto}.upload-photo-viewer .button{min-width:44px;min-height:44px}.upload-viewer-stage{min-height:0;display:grid;place-items:center;overflow:hidden;touch-action:pan-y}.upload-viewer-stage img{width:100%;height:100%;min-height:0;object-fit:contain}.upload-viewer-stage .photo-unavailable{background:transparent;color:#dce8e0}.upload-photo-viewer .field-help{margin:0;color:#c4d6cb;font-size:12px}.upload-photo-viewer footer span{text-align:center;min-width:70px}@media(max-width:520px){.upload-photo-viewer{padding:10px}.upload-photo-viewer .button{padding:9px}.upload-photo-viewer footer{gap:6px}}
+
+.photo-review-groups{display:grid;gap:16px;margin-top:14px}
+.photo-review-group-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px}
+.photo-review-group-heading h2{margin:0}
+.photo-review-group-heading small{font:600 .75rem var(--sans, sans-serif);color:var(--muted)}
+.photo-group-select{display:inline-flex;margin-top:12px}
+.photo-review-group .submission-photo-grid{margin-bottom:0}
+.contribution-photo-preview h3{margin:0}
+.contribution-photo-preview .submission-photo-grid{grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),180px));margin-bottom:10px}
+.contribution-photo-preview figcaption{overflow-wrap:anywhere}

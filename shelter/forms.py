@@ -52,6 +52,7 @@ class PhoneField(forms.CharField):
         attrs={
             "autocomplete": "tel-national",
             "data-phone-input": "",
+            "maxlength": 14,
             "placeholder": "(555) 123-4567",
             "pattern": r"(?:[0-9]{10}|\([0-9]{3}\) [0-9]{3}-[0-9]{4})",
             "title": "Enter 10 digits including the area code.",

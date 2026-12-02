@@ -15,7 +15,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Q, Sum, Max, Value, DecimalField, F
+from django.db.models import Q, Sum, Max, Value, DecimalField, F, Count, Prefetch
 from django.db.models.functions import Coalesce, Lower
 from django.http import (
     FileResponse,
@@ -861,6 +861,17 @@ def submissions(request):
             status = "Pending"
         counts = {value: data.filter(status=value).count() for value in statuses}
         data = data.filter(status=status)
+        if kind == "photos" and status == "Pending":
+            data = data.order_by("submission__animal_id", "-pk")
+    else:
+        data = data.annotate(photo_count=Count("photos")).order_by("-created_at", "-pk")
+        data = data.prefetch_related(
+            Prefetch(
+                "photos",
+                queryset=SubmissionPhoto.objects.order_by("pk")[:3],
+                to_attr="preview_photos",
+            )
+        )
     page = Paginator(data, 12 if kind == "photos" else 10).get_page(
         request.GET.get("page")
     )
@@ -899,7 +910,7 @@ def contribution_detail(request, pk):
         {
             "contribution": contribution,
             "volunteer_view": volunteer_view,
-            "page_obj": Paginator(contribution.photos.all(), 10).get_page(
+            "page_obj": Paginator(contribution.photos.order_by("pk"), 10).get_page(
                 request.GET.get("page")
             ),
         },
