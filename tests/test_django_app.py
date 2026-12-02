@@ -116,10 +116,16 @@ class TailTrailsTests(TestCase):
             status="Not Available",
         )
         AnimalPhoto.objects.create(
-            animal=cls.available, external_url="https://example.com/one.jpg", position=0
+            animal=cls.available,
+            external_url="https://example.com/one.jpg",
+            position=0,
+            is_published=True,
         )
         AnimalPhoto.objects.create(
-            animal=cls.available, external_url="https://example.com/two.jpg", position=1
+            animal=cls.available,
+            external_url="https://example.com/two.jpg",
+            position=1,
+            is_published=True,
         )
 
     def login(self, user):
@@ -906,7 +912,7 @@ class TailTrailsTests(TestCase):
         self.assertEqual(self.available.photos.count(), 2)
         self.assertFalse(self.available.photos.filter(pk=original.pk).exists())
         generated = self.available.photos.exclude(original_image="").get()
-        self.assertEqual(self.available.primary_photo.pk, generated.pk)
+        self.assertFalse(generated.is_published)
         self.assertEqual(generated.original_filename, "new.png")
         self.assertTrue(generated.original_image.name.endswith(".png"))
         self.assertTrue(generated.image.name.endswith(".jpg"))
@@ -926,9 +932,7 @@ class TailTrailsTests(TestCase):
         self.assertIn("attachment", download["Content-Disposition"])
         self.assertIn("new.png", download["Content-Disposition"])
         profile = self.client.get(reverse("animal_profile", args=[self.available.pk]))
-        self.assertContains(profile, generated.image.url)
-        self.assertContains(profile, "2 photos")
-        self.assertContains(profile, "data-gallery-next")
+        self.assertNotContains(profile, generated.image.url)
         editor = self.client.get(reverse("animal_edit", args=[self.available.pk]))
         original_url = reverse("original_photo", args=["animal", generated.pk])
         self.assertContains(editor, f'href="{original_url}"')
@@ -971,47 +975,36 @@ class TailTrailsTests(TestCase):
         for value in ("image/heic", "image/heif", ".heic", ".heif"):
             self.assertContains(editor, value)
 
-    def test_photo_input_is_disabled_at_five_existing_photos(self):
-        self.login(self.employee)
-        for position in range(2, 5):
+    def test_photo_input_is_disabled_at_twenty_bank_photos(self):
+        for n in range(18):
             AnimalPhoto.objects.create(
-                animal=self.available,
-                external_url=f"https://example.com/{position}.jpg",
-                position=position,
+                animal=self.available, external_url=f"https://example.com/{n}.jpg"
             )
-        editor = self.client.get(reverse("animal_edit", args=[self.available.pk]))
-        self.assertTrue(
-            editor.context["form"].fields["photos"].widget.attrs["disabled"]
-        )
-        self.assertContains(editor, "Maximum reached")
-        self.assertContains(editor, 'data-photo-limit-reached="true"')
-
-    def test_selecting_two_photos_with_four_existing_keeps_server_error(self):
         self.login(self.employee)
-        AnimalPhoto.objects.create(
-            animal=self.available,
-            external_url="https://example.com/three.jpg",
-            position=2,
-        )
-        AnimalPhoto.objects.create(
-            animal=self.available,
-            external_url="https://example.com/four.jpg",
-            position=3,
-        )
-        uploads = [
-            SimpleUploadedFile("one.png", PNG_BYTES, content_type="image/png"),
-            SimpleUploadedFile("two.png", PNG_BYTES, content_type="image/png"),
-        ]
+        page = self.client.get(reverse("animal_edit", args=[self.available.pk]))
+        self.assertTrue(page.context["form"].fields["photos"].widget.attrs["disabled"])
+        self.assertContains(page, "Bank full")
+
+    def test_selecting_two_photos_with_nineteen_existing_keeps_server_error(self):
+        for n in range(17):
+            AnimalPhoto.objects.create(
+                animal=self.available, external_url=f"https://example.com/{n}.jpg"
+            )
+        self.login(self.employee)
         response = self.client.post(
             reverse("animal_edit", args=[self.available.pk]),
-            self.animal_form_data(photos=uploads),
+            self.animal_form_data(
+                photos=[
+                    SimpleUploadedFile("one.png", PNG_BYTES),
+                    SimpleUploadedFile("two.png", PNG_BYTES),
+                ]
+            ),
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(
-            response, "An animal gallery can contain no more than five photos."
+            response, "An animal photo bank can contain no more than 20 photos."
         )
-        self.assertContains(response, 'class="field-error-list"')
-        self.assertEqual(self.available.photos.count(), 4)
+        self.assertEqual(self.available.photos.count(), 19)
 
     def test_upload_progress_is_accessible(self):
         self.login(self.employee)
@@ -1094,21 +1087,25 @@ class TailTrailsTests(TestCase):
         self.assertFalse(PhotoUploadBatch.objects.filter(pk=batch.pk).exists())
         self.assertFalse(Path(path).exists())
 
-    def test_cancelling_staff_batch_preserves_existing_gallery_changes(self):
+    def test_cancelling_staff_batch_does_not_undo_saved_bank_edits(self):
         self.login(self.employee)
         existing = self.available.photos.first()
-        upload = SimpleUploadedFile(
-            "replacement.png", PNG_BYTES, content_type="image/png"
-        )
         response = self.client.post(
             reverse("animal_edit", args=[self.available.pk]),
-            self.animal_form_data(photos=upload, remove_photo=str(existing.pk)),
+            self.animal_form_data(
+                photos=SimpleUploadedFile("new.png", PNG_BYTES, content_type="image/png"),
+                remove_photo=str(existing.pk),
+            ),
         )
         self.assertEqual(response.status_code, 302)
-        batch = PhotoUploadBatch.objects.get(user=self.employee)
-        self.assertTrue(self.available.photos.filter(pk=existing.pk).exists())
-        self.client.post(reverse("photo_batch_cancel", args=[batch.pk]))
-        self.assertTrue(self.available.photos.filter(pk=existing.pk).exists())
+        self.assertFalse(self.available.photos.filter(pk=existing.pk).exists())
+        self.client.post(
+            reverse(
+                "photo_batch_cancel",
+                args=[PhotoUploadBatch.objects.get(user=self.employee).pk],
+            )
+        )
+        self.assertFalse(self.available.photos.filter(pk=existing.pk).exists())
 
     def test_example_password_uses_monospace_code_styling(self):
         page = self.client.get(reverse("login"))
@@ -1146,7 +1143,7 @@ class TailTrailsTests(TestCase):
         second = self.available.photos.order_by("position", "id")[1]
         response = self.client.post(
             reverse("animal_edit", args=[self.available.pk]),
-            self.animal_form_data(primary_photo=str(second.pk)),
+            self.animal_form_data(primary_photo=str(second.pk),publish_photo=[second.pk]),
         )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.available.primary_photo.pk, second.pk)
@@ -1154,9 +1151,9 @@ class TailTrailsTests(TestCase):
         self.assertContains(editor, f'name="primary_photo" value="{second.pk}" checked')
         self.assertContains(editor, "Current cover")
 
-    def test_request_limit_allows_five_max_size_photos(self):
+    def test_request_limit_allows_twenty_max_size_photos(self):
         self.assertEqual(settings.MAX_PHOTO_SIZE_MB, 25)
-        self.assertGreaterEqual(settings.DATA_UPLOAD_MAX_MEMORY_SIZE, 160 * 1024 * 1024)
+        self.assertGreaterEqual(settings.DATA_UPLOAD_MAX_MEMORY_SIZE, 520 * 1024 * 1024)
 
     @override_settings(MAX_PHOTO_SIZE_MB=1)
     def test_per_file_photo_limit_is_enforced(self):
@@ -1192,7 +1189,7 @@ class TailTrailsTests(TestCase):
             animal=self.available,
             user=self.volunteer,
             observations="Friendly",
-            status="Approved",
+            status="Accepted",
         )
         rejected = Submission.objects.create(
             animal=self.hidden,
@@ -1232,76 +1229,76 @@ class TailTrailsTests(TestCase):
         self.assertContains(page, "data-photo-editor")
         self.assertContains(page, "data-file-selection-message")
         self.assertContains(page, "data-upload-progress")
-        self.assertContains(page, "2 of 5 official gallery spaces are currently used")
-        self.assertContains(page, "they do not reserve gallery space")
+        self.assertContains(page, "up to 20 candidate photos")
+        self.assertContains(page, "Submissions do not reserve bank space")
 
-    def test_staff_submission_review_shows_candidate_and_official_photos(self):
-        submission = Submission.objects.create(
-            animal=self.available, user=self.volunteer, observations="Photo update"
+    def test_staff_photo_queue_is_separate_from_suggestion_queue(self):
+        sub = Submission.objects.create(
+            animal=self.available, user=self.volunteer, observations="A suggestion"
         )
         candidate = store_cropped_photo(
-            SubmissionPhoto(submission=submission),
-            PNG_BYTES,
-            "candidate.png",
+            SubmissionPhoto(submission=sub), PNG_BYTES, "candidate.png"
         )
         self.login(self.employee)
-        page = self.client.get(reverse("submissions"))
-        self.assertContains(page, candidate.image.url)
-        self.assertContains(page, "Submitted candidate photos")
-        self.assertContains(page, "Current official gallery")
-        self.assertContains(page, 'name="approve_photo"')
-        self.assertContains(page, 'name="replace_photo"', count=2)
-        self.assertContains(
-            page, reverse("original_photo", args=["submission", candidate.pk])
-        )
+        suggestions = self.client.get(reverse("submissions"))
+        self.assertContains(suggestions, "A suggestion")
+        self.assertNotContains(suggestions, candidate.image.url)
+        photos = self.client.get(reverse("submissions"), {"kind": "photos"})
+        self.assertContains(photos, candidate.image.url)
+        self.assertContains(photos, "Approve selected into bank")
+        self.assertNotContains(photos, "Current official gallery")
 
-    def test_approval_can_select_candidate_subset_and_rechecks_capacity(self):
-        submission = Submission.objects.create(
+    def test_photo_approval_rechecks_bank_capacity_and_selected_subset(self):
+        for n in range(17):
+            AnimalPhoto.objects.create(
+                animal=self.available, external_url=f"https://example.com/{n}.jpg"
+            )
+        sub = Submission.objects.create(
             animal=self.available,
             user=self.volunteer,
-            observations="Several candidates",
+            observations="Suggestions stay pending",
         )
         candidates = [
             store_cropped_photo(
-                SubmissionPhoto(submission=submission),
-                make_png((20, 20), (number * 30, 80, 120)),
-                f"candidate-{number}.png",
+                SubmissionPhoto(submission=sub), PNG_BYTES, f"candidate{n}.png"
             )
-            for number in range(1, 5)
+            for n in range(2)
         ]
         self.login(self.employee)
-        over_capacity = self.client.post(
-            reverse("review_submission", args=[submission.pk, "approve"]),
-            {"approve_photo": [str(photo.pk) for photo in candidates]},
+        response = self.client.post(
+            reverse("review_photos"),
+            {"action": "approve", "photo": [p.pk for p in candidates]},
             follow=True,
         )
-        submission.refresh_from_db()
-        self.assertEqual(submission.status, "Pending")
-        self.assertContains(over_capacity, "keep the gallery at five or fewer")
-        response = self.client.post(
-            reverse("review_submission", args=[submission.pk, "approve"]),
-            {"approve_photo": [str(photo.pk) for photo in candidates[:3]]},
+        self.assertContains(response, "bank would exceed 20 photos")
+        self.assertEqual(self.available.photos.count(), 19)
+        self.client.post(
+            reverse("review_photos"), {"action": "approve", "photo": [candidates[0].pk]}
         )
-        self.assertEqual(response.status_code, 302)
-        submission.refresh_from_db()
-        self.assertEqual(submission.status, "Approved")
-        self.assertEqual(self.available.photos.count(), 5)
+        self.assertEqual(self.available.photos.count(), 20)
+        candidates[0].refresh_from_db()
+        candidates[1].refresh_from_db()
+        sub.refresh_from_db()
+        self.assertEqual(candidates[0].status, "Approved")
+        self.assertEqual(candidates[1].status, "Pending")
+        self.assertEqual(sub.status, "Pending")
 
-    def test_submission_approval_updates_record(self):
-        submission = Submission.objects.create(
+    def test_accepting_suggestion_never_updates_animal(self):
+        sub = Submission.objects.create(
             animal=self.available,
             user=self.volunteer,
             observations="Calm during brushing",
         )
+        before = self.available.behavior_notes
         self.login(self.employee)
         response = self.client.post(
-            reverse("review_submission", args=[submission.pk, "approve"])
+            reverse("review_submission", args=[sub.pk, "accept"])
         )
         self.assertEqual(response.status_code, 302)
-        submission.refresh_from_db()
+        sub.refresh_from_db()
         self.available.refresh_from_db()
-        self.assertEqual(submission.status, "Approved")
-        self.assertIn("Calm during brushing", self.available.behavior_notes)
+        self.assertEqual(sub.status, "Accepted")
+        self.assertEqual(self.available.behavior_notes, before)
 
     def test_reverse_proxy_prefix(self):
         from config.wsgi import application
@@ -1397,7 +1394,7 @@ class TailTrailsTests(TestCase):
         self.login(self.admin)
         page = self.client.get(reverse("system_information"))
         self.assertContains(page, "25 MiB")
-        self.assertContains(page, "160 MiB")
+        self.assertContains(page, "520 MiB")
 
     def test_system_information_uses_an_admin_only_sse_stream(self):
         self.login(self.admin)
@@ -1475,7 +1472,7 @@ class TailTrailsTests(TestCase):
             self.assertIn("Strict-Transport-Security", configuration)
             self.assertIn("127.0.0.1:8000", configuration)
         self.assertIn("return 301 https://$host$request_uri", nginx)
-        self.assertIn("client_max_body_size 160m", nginx)
+        self.assertIn("client_max_body_size 520m", nginx)
         self.assertIn("proxy_buffering off", nginx)
         self.assertNotIn("X-Forwarded-Prefix", nginx)
         self.assertIn("<VirtualHost *:80>", apache)

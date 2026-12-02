@@ -190,7 +190,7 @@ def media_file(request, path):
     if not path.startswith("branding/"):
         visible = AnimalPhoto.objects.filter(image=path)
         if not staff_user(request.user):
-            visible = visible.filter(animal__is_archived=False)
+            visible = visible.filter(animal__is_archived=False, is_published=True)
             if not request.user.is_authenticated:
                 visible = visible.filter(animal__status="Available")
         contributed = SubmissionPhoto.objects.filter(image=path)
@@ -296,6 +296,7 @@ def animal_profile(request, pk):
         {
             "animal": animal,
             "staff_view": staff_user(request.user),
+            "profile_photos": list(animal.published_photos),
             "result_position": position + 1 if position is not None else None,
             "result_total": len(ids),
             "previous_animal": ids[position - 1]
@@ -318,7 +319,7 @@ def animal_history(request, pk):
         "animal_history.html",
         {
             "animal": animal,
-            "page_obj": Paginator(entries, 25).get_page(request.GET.get("page")),
+            "page_obj": Paginator(entries, 10).get_page(request.GET.get("page")),
         },
     )
 
@@ -338,29 +339,16 @@ def animal_edit(request, pk=None):
         remove_ids = {
             int(x) for x in request.POST.getlist("remove_photo") if x.isdigit()
         }
+        publish_ids = {
+            int(x) for x in request.POST.getlist("publish_photo") if x.isdigit()
+        }
         primary_photo_id = request.POST.get("primary_photo", "")
-        make_new_primary = request.POST.get("make_new_primary") == "1"
-        current_count = (
-            animal.photos.exclude(id__in=remove_ids).count() if animal else 0
-        )
         uploads = request.FILES.getlist("photos")
-        if current_count + len(uploads) > 5:
+        if (animal.photos.exclude(id__in=remove_ids).count() if animal else 0) + len(
+            uploads
+        ) > 20:
             form.add_error(
-                "photos", "An animal gallery can contain no more than five photos."
-            )
-        if primary_photo_id and animal:
-            if (
-                not primary_photo_id.isdigit()
-                or not animal.photos.filter(pk=primary_photo_id).exists()
-            ):
-                form.add_error(
-                    "photos", "Choose a cover photo from this animal's gallery."
-                )
-            elif int(primary_photo_id) in remove_ids:
-                form.add_error("photos", "The cover photo cannot also be removed.")
-        if make_new_primary and not uploads:
-            form.add_error(
-                "photos", "Select at least one new photo before making it the cover."
+                "photos", "An animal photo bank can contain no more than 20 photos."
             )
         if form.is_valid():
             try:
@@ -399,48 +387,51 @@ def animal_edit(request, pk=None):
                         action="Profile updated" if pk else "Profile created",
                     )
                     form.save_m2m()
-                    if not uploads:
-                        before_gallery = list(
-                            obj.photos.order_by("position", "id").values_list(
-                                "pk", flat=True
-                            )
+                    from .gallery import save_selection
+
+                    previous_gallery = list(
+                        obj.photos.values_list("pk", "is_published")
+                    )
+                    save_selection(
+                        obj,
+                        remove_ids=remove_ids,
+                        publish_ids=publish_ids,
+                        primary_id=int(primary_photo_id)
+                        if primary_photo_id.isdigit()
+                        else None,
+                    )
+                    after_gallery = list(obj.photos.values_list("pk", "is_published"))
+                    if previous_gallery != after_gallery:
+                        record_change(
+                            obj,
+                            request.user,
+                            action="Photo bank updated",
+                            details=[
+                                {
+                                    "field": "Published photo IDs",
+                                    "before": ", ".join(
+                                        str(i)
+                                        for i, public in previous_gallery
+                                        if public
+                                    ),
+                                    "after": ", ".join(
+                                        str(i) for i, public in after_gallery if public
+                                    ),
+                                },
+                                {
+                                    "field": "Deleted photos",
+                                    "before": "",
+                                    "after": str(len(remove_ids)),
+                                },
+                            ],
                         )
-                        if remove_ids:
-                            for photo in obj.photos.filter(id__in=remove_ids):
-                                delete_photo_files(photo)
-                                photo.delete()
-                        photos = list(obj.photos.order_by("position", "id"))
-                        chosen_id = int(primary_photo_id) if primary_photo_id else None
-                        if chosen_id:
-                            photos.sort(key=lambda photo: photo.pk != chosen_id)
-                        for position, photo in enumerate(photos):
-                            photo.position = position
-                        AnimalPhoto.objects.bulk_update(photos, ["position"])
-                        after_gallery = [photo.pk for photo in photos]
-                        if before_gallery != after_gallery:
-                            record_change(
-                                obj,
-                                request.user,
-                                action="Gallery updated",
-                                details=[
-                                    {
-                                        "field": "Official photo IDs (cover first)",
-                                        "before": ", ".join(map(str, before_gallery)),
-                                        "after": ", ".join(map(str, after_gallery)),
-                                    }
-                                ],
-                            )
                     batch = (
                         create_photo_batch(
                             user=request.user,
                             animal=obj,
                             workflow=PhotoUploadBatch.Workflow.STAFF,
                             uploads=uploads,
-                            make_primary=make_new_primary,
-                            form_data={
-                                "remove_ids": sorted(remove_ids),
-                                "primary_photo_id": primary_photo_id,
-                            },
+                            form_data={},
                         )
                         if uploads
                         else None
@@ -485,6 +476,15 @@ def animal_edit(request, pk=None):
             "form": form,
             "animal": animal,
             "selected_primary_id": selected_primary_id,
+            "selected_public_ids": {
+                int(x) for x in request.POST.getlist("publish_photo") if x.isdigit()
+            }
+            if request.method == "POST"
+            else set(
+                animal.photos.filter(is_published=True).values_list("pk", flat=True)
+            )
+            if animal
+            else set(),
             "resumable_batch": resumable,
         },
     )
@@ -702,7 +702,13 @@ def photo_batch_cancel(request, batch_id):
             "animal": animal_id,
             "data": {
                 name: batch.submission_data.get(name, "")
-                for name in ("observations", "temperament", "good_with", "energy_level", "notes")
+                for name in (
+                    "observations",
+                    "temperament",
+                    "good_with",
+                    "energy_level",
+                    "notes",
+                )
             },
         }
     messages.success(
@@ -761,42 +767,53 @@ def submission_animal_search(request):
 @roles("Administrator", "Employee", "Volunteer")
 def submissions(request):
     volunteer_view = request.user.role == "Volunteer" and not request.user.is_superuser
-    base = Submission.objects.select_related(
-        "animal", "user", "reviewed_by"
-    ).prefetch_related("photos", "animal__photos")
+    kind = "contributions" if volunteer_view else request.GET.get("kind", "suggestions")
+    if kind not in {"contributions", "suggestions", "photos"}:
+        kind = "suggestions"
+    base = Submission.objects.select_related("animal", "user", "reviewed_by")
     selected_animal = None
-    animal_query = ""
+    animal_query = request.GET.get("animal_query", "").strip()[:160]
     if volunteer_view:
-        data = base.filter(user=request.user)
-        counts, status = {}, ""
+        base = base.filter(user=request.user)
     else:
         animal_id = request.GET.get("animal", "")
-        animal_query = request.GET.get("animal_query", "").strip()[:160]
         if animal_id:
-            # An invalid or deleted selection must not silently broaden the queue.
             try:
-                pk = int(animal_id)
-                if not 0 < pk <= 2**63 - 1:
+                animal_id = int(animal_id)
+                if not 0 < animal_id <= 2**63 - 1:
                     raise ValueError
             except (ValueError, TypeError):
                 base = base.none()
             else:
-                selected_animal = Animal.objects.filter(pk=pk).first()
-                base = base.filter(animal_id=pk)
+                selected_animal = Animal.objects.filter(pk=animal_id).first()
+                base = base.filter(animal_id=animal_id)
         elif animal_query:
             base = base.filter(
                 Q(animal__name__icontains=animal_query)
                 | Q(animal__animal_id__icontains=animal_query)
             )
+    counts, status = {}, ""
+    if kind == "photos":
+        data = SubmissionPhoto.objects.filter(submission__in=base).select_related(
+            "submission__animal", "submission__user", "reviewed_by"
+        )
+        statuses = ("Pending", "Approved", "Rejected")
+    else:
+        data = base
+        if not volunteer_view:
+            data = data.exclude(
+                observations="", temperament="", good_with="", energy_level="", notes=""
+            )
+        statuses = ("Pending", "Accepted", "Rejected")
+    if not volunteer_view:
         status = request.GET.get("status", "Pending")
-        if status not in {"Pending", "Approved", "Rejected"}:
+        if status not in statuses:
             status = "Pending"
-        counts = {
-            value: base.filter(status=value).count()
-            for value in ("Pending", "Approved", "Rejected")
-        }
-        data = base.filter(status=status)
-    page = Paginator(data, 20).get_page(request.GET.get("page"))
+        counts = {value: data.filter(status=value).count() for value in statuses}
+        data = data.filter(status=status)
+    page = Paginator(data, 12 if kind == "photos" else 10).get_page(
+        request.GET.get("page")
+    )
     return render(
         request,
         "submissions.html",
@@ -804,6 +821,7 @@ def submissions(request):
             "submissions": page.object_list,
             "page_obj": page,
             "status": status,
+            "kind": kind,
             "counts": counts,
             "volunteer_view": volunteer_view,
             "selected_animal": selected_animal,
@@ -817,87 +835,165 @@ def submissions(request):
     )
 
 
+@roles("Administrator", "Employee", "Volunteer")
+def contribution_detail(request, pk):
+    contribution = get_object_or_404(
+        Submission.objects.select_related("animal", "user"), pk=pk
+    )
+    volunteer_view = not staff_user(request.user)
+    if volunteer_view and contribution.user_id != request.user.pk:
+        raise Http404
+    return render(
+        request,
+        "contribution_detail.html",
+        {
+            "contribution": contribution,
+            "volunteer_view": volunteer_view,
+            "page_obj": Paginator(contribution.photos.all(), 10).get_page(
+                request.GET.get("page")
+            ),
+        },
+    )
+
+
 @require_POST
 @roles("Administrator", "Employee")
 def review_submission(request, pk, action):
+    if action not in {"accept", "reject"}:
+        raise Http404
     with transaction.atomic():
         submission = get_object_or_404(
-            Submission.objects.select_for_update().prefetch_related("photos"),
-            pk=pk,
-            status="Pending",
+            Submission.objects.select_for_update(), pk=pk, status="Pending"
         )
-        animal = Animal.objects.select_for_update().get(pk=submission.animal_id)
-        if action == "approve":
-            submitted_photos = submission.photos.order_by("pk")
-            selected_ids = {
-                int(x) for x in request.POST.getlist("approve_photo") if x.isdigit()
-            }
-            selected_photos = list(submitted_photos.filter(pk__in=selected_ids))
-            remove_ids = {
-                int(x) for x in request.POST.getlist("replace_photo") if x.isdigit()
-            }
-            official_photos = animal.photos.order_by("position", "id")
-            valid_remove_ids = set(
-                official_photos.filter(pk__in=remove_ids).values_list("pk", flat=True)
-            )
-            remaining = official_photos.exclude(pk__in=valid_remove_ids).count()
-            if remaining + len(selected_photos) > 5:
-                messages.error(
-                    request,
-                    "Select fewer submitted photos or enough official photos to keep the gallery at five or fewer.",
-                )
-                return redirect(f"{reverse('submissions')}?status=Pending")
-            for photo in official_photos.filter(pk__in=valid_remove_ids):
-                delete_photo_files(photo)
-                photo.delete()
-            additions = [submission.observations]
-            if submission.temperament or submission.good_with:
-                additions.append(
-                    f"Observed: {submission.temperament}; Good with: {submission.good_with}"
-                )
-            before = snapshot(animal)
-            animal.behavior_notes = "\n".join(
-                x for x in [animal.behavior_notes, *additions] if x
-            )
-            animal.general_notes = "\n".join(
-                x for x in [animal.general_notes, submission.notes] if x
-            )
-            animal.save(update_fields=["behavior_notes", "general_notes", "updated_at"])
-            start = animal.photos.count()
-            for offset, photo in enumerate(selected_photos):
-                AnimalPhoto.objects.create(
-                    animal=animal,
-                    image=photo.image.name,
-                    original_image=photo.original_image.name,
-                    original_filename=photo.original_filename,
-                    position=start + offset,
-                )
-            record_change(
-                animal,
-                request.user,
-                before=before,
-                action="Volunteer contribution approved",
-                details=[
-                    {
-                        "field": "Gallery",
-                        "before": "",
-                        "after": f"Added {len(selected_photos)} contributed photo(s); removed {len(valid_remove_ids)} official photo(s).",
-                    }
-                ],
-            )
-            submission.status = "Approved"
-        elif action == "reject":
-            submission.status = "Rejected"
-            submission.rejection_reason = request.POST.get("reason", "").strip()
-        else:
-            from django.http import Http404
-
-            raise Http404
+        submission.status = "Accepted" if action == "accept" else "Rejected"
+        submission.rejection_reason = (
+            request.POST.get("reason", "").strip()[:1000] if action == "reject" else ""
+        )
         submission.reviewed_by = request.user
         submission.reviewed_at = timezone.now()
-        submission.save()
-    messages.success(request, f"Submission {submission.status.lower()}.")
-    return redirect(f"{reverse('submissions')}?status={submission.status}")
+        submission.save(
+            update_fields=["status", "rejection_reason", "reviewed_by", "reviewed_at"]
+        )
+    messages.success(
+        request,
+        "Suggestion filed as "
+        + submission.status.lower()
+        + ". The animal profile was not changed. Photos are reviewed separately.",
+    )
+    return redirect(
+        reverse("submissions") + "?kind=suggestions&status=" + submission.status
+    )
+
+
+@require_POST
+@roles("Administrator", "Employee")
+def review_photos(request):
+    action = request.POST.get("action")
+    if action not in {"approve", "reject"}:
+        raise Http404
+    ids = {int(x) for x in request.POST.getlist("photo") if x.isdigit()}
+    if not ids or len(ids) > 20:
+        messages.error(request, "Select between one and 20 pending photos.")
+        return redirect(reverse("submissions") + "?kind=photos")
+    try:
+        with transaction.atomic():
+            # Lock animals in a consistent order before the candidate rows.
+            animal_ids = sorted(
+                set(
+                    SubmissionPhoto.objects.filter(pk__in=ids).values_list(
+                        "submission__animal_id", flat=True
+                    )
+                )
+            )
+            animals = {
+                a.pk: a
+                for a in Animal.objects.select_for_update()
+                .filter(pk__in=animal_ids)
+                .order_by("pk")
+            }
+            photos = list(
+                SubmissionPhoto.objects.select_for_update()
+                .filter(pk__in=ids)
+                .select_related("submission")
+            )
+            if len(photos) != len(ids) or any(p.status != "Pending" for p in photos):
+                raise ValidationError(
+                    "Some selected photos have already been reviewed. Reload the queue."
+                )
+            if action == "approve":
+                for animal_id, animal in animals.items():
+                    if (
+                        animal.photos.count()
+                        + sum(p.submission.animal_id == animal_id for p in photos)
+                        > 20
+                    ):
+                        raise ValidationError(
+                            f"{animal.name}'s bank would exceed 20 photos. Delete bank images or select fewer candidates."
+                        )
+                if any(not p.image or not p.original_image for p in photos):
+                    raise ValidationError(
+                        "A selected photo is no longer available. Reject it instead."
+                    )
+            for photo in photos:
+                animal = animals[photo.submission.animal_id]
+                if action == "approve":
+                    AnimalPhoto.objects.create(
+                        animal=animal,
+                        source_photo=photo,
+                        image=photo.image.name,
+                        original_image=photo.original_image.name,
+                        original_filename=photo.original_filename,
+                        position=animal.photos.count(),
+                    )
+                else:
+                    delete_photo_files(photo)
+                photo.status = "Approved" if action == "approve" else "Rejected"
+                photo.reviewed_by = request.user
+                photo.reviewed_at = timezone.now()
+                photo.rejection_reason = (
+                    request.POST.get("reason", "").strip()[:1000]
+                    if action == "reject"
+                    else ""
+                )
+                photo.save(
+                    update_fields=[
+                        "status",
+                        "reviewed_by",
+                        "reviewed_at",
+                        "rejection_reason",
+                    ]
+                )
+            if action == "approve":
+                for animal_id, animal in animals.items():
+                    record_change(
+                        animal,
+                        request.user,
+                        action="Contributed photos added to bank",
+                        details=[
+                            {
+                                "field": "Unpublished photos added",
+                                "before": "",
+                                "after": str(
+                                    sum(
+                                        p.submission.animal_id == animal_id
+                                        for p in photos
+                                    )
+                                ),
+                            }
+                        ],
+                    )
+        messages.success(
+            request,
+            f"{len(photos)} photo(s) "
+            + (
+                "approved into the private bank. Select up to five in the animal editor to publish."
+                if action == "approve"
+                else "rejected. Image files were deleted."
+            ),
+        )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect(reverse("submissions") + "?kind=photos")
 
 
 @roles("Administrator", "Employee")
@@ -982,7 +1078,11 @@ def volunteer_hours(request):
                 ]
             ],
             "selected": selected,
-            "entries": selected.hour_entries.all() if selected else [],
+            "entries": Paginator(selected.hour_entries.all(), 20).get_page(
+                request.GET.get("activity_page")
+            )
+            if selected
+            else [],
             "form": form,
             "editing_entry": entry if selected else None,
         },

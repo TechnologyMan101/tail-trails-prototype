@@ -38,7 +38,7 @@ class SubmissionUITests(TestCase):
             animal=cls.available,
             user=cls.volunteer,
             observations="Second submission",
-            status="Approved",
+            status="Accepted",
         )
 
     def test_volunteer_checkbox_groups_use_fieldsets_and_real_labels(self):
@@ -133,7 +133,7 @@ class SubmissionUITests(TestCase):
             page, self.available.name + " · " + self.available.animal_id
         )
         self.assertEqual(page.context["counts"]["Pending"], 1)
-        self.assertEqual(page.context["counts"]["Approved"], 1)
+        self.assertEqual(page.context["counts"]["Accepted"], 1)
         self.assertNotContains(page, "Lookup Animal")
         self.client.force_login(self.volunteer)
         self.assertNotContains(

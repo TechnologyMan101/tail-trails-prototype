@@ -17,6 +17,10 @@ urlpatterns = [
     path("hours/<int:pk>/delete", views.hour_delete, name="hour_delete"),
     path("submissions", views.submissions, name="submissions"),
     path(
+        "contributions/<int:pk>", views.contribution_detail, name="contribution_detail"
+    ),
+    path("submission-photos/review", views.review_photos, name="review_photos"),
+    path(
         "submissions/animals",
         views.submission_animal_search,
         name="submission_animal_search",

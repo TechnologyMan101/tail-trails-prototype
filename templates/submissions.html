@@ -1,8 +1,8 @@
-{% extends 'base.html' %}
-{% block content %}
-<div class="page-head"><div><span class="eyebrow">{% if volunteer_view %}Your contributions{% else %}Review queue{% endif %}</span><h1>{% if volunteer_view %}My contributions{% else %}Volunteer submissions{% endif %}</h1><p>{% if volunteer_view %}Your submitted text and photos. Review details are reserved for staff.{% else %}Review candidate photos and notes before they become part of the official animal record.{% endif %}</p></div></div>
+{% extends 'base.html' %}{% block content %}
+<div class="page-head"><div><span class="eyebrow">{% if volunteer_view %}Your contributions{% else %}Staff review{% endif %}</span><h1>{% if volunteer_view %}My contributions{% else %}Suggestions and photos{% endif %}</h1><p>{% if volunteer_view %}Your submitted suggestions and photos. Review details are reserved for staff.{% else %}Suggestions inform staff edits. Accepting a suggestion never changes the animal profile. Photo approval only adds to the private bank; publication is a separate choice.{% endif %}</p></div></div>
+{% if not volunteer_view %}<nav class="review-sections" aria-label="Review type"><a class="button {% if kind == 'suggestions' %}primary{% else %}ghost{% endif %}" href="{% querystring kind='suggestions' status='Pending' page=None %}">Written suggestions</a><a class="button {% if kind == 'photos' %}primary{% else %}ghost{% endif %}" href="{% querystring kind='photos' status='Pending' page=None %}">Photo approvals</a></nav>{% endif %}
 {% if not volunteer_view %}<form class="filter-panel submission-filters" method="get">
-  <input type="hidden" name="status" value="{{ status }}">
+  <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="status" value="{{ status }}">
   <div class="queue-animal-picker" data-queue-animal-picker data-search-url="{% url 'submission_animal_search' %}">
     <label for="queue-animal-query">Animal</label>
     <input type="hidden" name="animal" value="{{ animal_filter_id }}" data-queue-animal-id>
@@ -15,47 +15,15 @@
       <div class="queue-animal-pages"><button type="button" class="button ghost compact" data-queue-animal-previous>Previous</button><button type="button" class="button ghost compact" data-queue-animal-next>Next</button></div>
     </div>
   </div>
-  <div class="filter-actions"><button class="button primary" type="submit">Filter</button><a class="button ghost" href="{% url 'submissions' %}?status={{ status }}">Clear</a></div>
+  <div class="filter-actions"><button class="button primary" type="submit">Filter</button><a class="button ghost" href="{% url 'submissions' %}?kind={{ kind }}&amp;status={{ status }}">Clear</a></div>
 </form><nav class="tabs" aria-label="Submission status">{% for key,value in counts.items %}<a class="{% if status == key %}active{% endif %}" href="{% querystring status=key page=None %}">{{ key }} <b>{{ value }}</b></a>{% endfor %}</nav>{% endif %}
-<div class="submission-list">
-  {% for s in submissions %}
-    <article class="submission-card">
-      <div class="submission-top"><div>{% if not volunteer_view %}<span class="status-badge static">{{ s.status }}</span>{% endif %}<h2>{{ s.animal.name }} <small>{{ s.animal.animal_id }}</small></h2><p>{% if volunteer_view %}Submitted{% else %}Submitted by {{ s.user.full_name }}{% endif %} · {{ s.created_at }}</p></div>{% if not volunteer_view or not s.animal.is_archived %}<a class="text-link" href="{% url 'animal_profile' s.animal.pk %}">View animal →</a>{% endif %}</div>
-      <div class="submission-body">
-        {% if s.observations %}<p>{{ s.observations }}</p>{% endif %}
-        {% if s.temperament %}<p><strong>Temperament:</strong> {{ s.temperament }}</p>{% endif %}
-        {% if s.good_with %}<p><strong>Good with:</strong> {{ s.good_with }}</p>{% endif %}
-        {% if s.energy_level %}<p><strong>Energy level:</strong> {{ s.energy_level }}</p>{% endif %}
-        {% if s.notes %}<p><strong>Notes:</strong> {{ s.notes }}</p>{% endif %}
-        {% if not volunteer_view and s.status == 'Rejected' and s.rejection_reason %}<p class="rejection-reason"><strong>Reason:</strong> {{ s.rejection_reason }}</p>{% endif %}
-        {% if not volunteer_view and s.reviewed_by %}<p class="review-meta">Reviewed by {{ s.reviewed_by.full_name }} · {{ s.reviewed_at }}</p>{% endif %}
-      </div>
-      {% if volunteer_view %}
-        {% if s.photos.exists %}<h3>Submitted photos</h3><div class="submission-photo-grid">{% for photo in s.photos.all %}<figure class="submission-photo"><img src="{{ photo.image.url }}" alt="Submitted photo {{ forloop.counter }} for {{ s.animal.name }}"><figcaption>Candidate {{ forloop.counter }}</figcaption></figure>{% endfor %}</div>{% endif %}
-      {% elif s.status == 'Pending' %}
-        <form class="approval-form" method="post" action="{% url 'review_submission' s.pk 'approve' %}">
-          {% csrf_token %}
-          <div class="capacity-note" role="status"><strong>Approval-time capacity:</strong> {{ s.animal.photos.count }} official + {{ s.photos.count }} submitted. Select the submitted photos to add and any official photos to remove. The gallery is rechecked when you approve and can never exceed five.</div>
-          {% if s.photos.exists %}
-            <fieldset><legend>Submitted candidate photos</legend><div class="submission-photo-grid">
-              {% for photo in s.photos.all %}<article class="submission-photo review-photo"><img src="{{ photo.image.url }}" alt="Submitted photo {{ forloop.counter }} for {{ s.animal.name }}"><label><input type="checkbox" name="approve_photo" value="{{ photo.pk }}" checked> Add to official gallery</label>{% if photo.original_image %}<a class="original-download" href="{% url 'original_photo' 'submission' photo.pk %}">⇩ Download original</a>{% endif %}</article>{% endfor %}
-            </div></fieldset>
-          {% else %}<p class="muted-note">This submission contains no candidate photos.</p>{% endif %}
-          {% if s.animal.photos.exists %}
-            <fieldset><legend>Current official gallery</legend><p class="fieldset-help">Only select an official photo if it should be removed when this submission is approved.</p><div class="submission-photo-grid">
-              {% for photo in s.animal.photos.all %}<article class="submission-photo review-photo official-photo"><img src="{{ photo.url }}" alt="Official photo {{ forloop.counter }} for {{ s.animal.name }}"><label><input type="checkbox" name="replace_photo" value="{{ photo.pk }}"> Remove official photo</label></article>{% endfor %}
-            </div></fieldset>
-          {% endif %}
-          <button class="button primary" type="submit">Approve selected update</button>
-        </form>
-        <form class="rejection-form" method="post" action="{% url 'review_submission' s.pk 'reject' %}">{% csrf_token %}<label for="reason-{{ s.pk }}">Rejection reason (optional)</label><input id="reason-{{ s.pk }}" name="reason" placeholder="Explain what should be changed"><button class="button danger" type="submit">Reject</button></form>
-      {% else %}
-        {% if s.photos.exists %}<h3>Submitted photos</h3><div class="submission-photo-grid">{% for photo in s.photos.all %}<figure class="submission-photo"><img src="{{ photo.image.url }}" alt="Submitted photo {{ forloop.counter }} for {{ s.animal.name }}"><figcaption>Candidate {{ forloop.counter }}</figcaption></figure>{% endfor %}</div>{% endif %}
-      {% endif %}
-    </article>
-  {% empty %}
-    <div class="empty"><h2>{% if volunteer_view %}No contributions yet{% else %}No {{ status|lower }} submissions{% endif %}</h2>{% if volunteer_view %}<p>Your submissions will appear here after you send an animal update.</p>{% endif %}</div>
-  {% endfor %}
-</div>
-{% include '_pagination.html' %}
-{% endblock %}
+
+{% if kind == 'photos' %}
+<form method="post" action="{% url 'review_photos' %}" class="photo-review-bank">{% csrf_token %}
+{% if status == 'Pending' %}<div class="capacity-note"><strong>Photos only:</strong> select candidates below to approve into each animal’s private bank (20 max), or reject and delete their files. Approved photos start unpublished.</div>{% endif %}
+<div class="submission-photo-grid">{% for photo in submissions %}<article class="submission-photo review-photo">{% include '_submitted_photo.html' %}<div class="photo-review-info"><h2>{{ photo.submission.animal.name }}</h2><small>{{ photo.submission.animal.animal_id }} · {{ photo.submission.user.full_name }}</small><p>{{ photo.original_filename }}</p>{% if status == 'Pending' %}<label class="archive-choice"><input type="checkbox" name="photo" value="{{ photo.pk }}">Select photo</label>{% endif %}{% if photo.original_image %}<a class="original-download" href="{% url 'original_photo' 'submission' photo.pk %}">Download original</a>{% endif %}{% if photo.reviewed_by %}<small>Reviewed by {{ photo.reviewed_by.full_name }} · {{ photo.reviewed_at }}</small>{% endif %}{% if photo.rejection_reason %}<p>Staff reason: {{ photo.rejection_reason }}</p>{% endif %}<a class="text-link" href="{% url 'animal_edit' photo.submission.animal.pk %}">Manage animal’s bank →</a></div></article>{% empty %}<div class="empty"><p>No {{ status|lower }} photos.</p></div>{% endfor %}</div>
+{% if status == 'Pending' and submissions %}<div class="photo-review-actions"><label>Rejection reason (staff only, optional)<input name="reason" maxlength="1000"></label><div class="filter-actions"><button class="button primary" name="action" value="approve">Approve selected into bank</button><button class="button danger" name="action" value="reject">Reject selected and delete images</button></div></div>{% endif %}</form>
+{% else %}<div class="submission-list">{% for s in submissions %}<article class="submission-card"><div class="submission-top"><div>{% if not volunteer_view %}<span class="status-badge static">{{ s.status }}</span>{% endif %}<h2>{{ s.animal.name }} <small>{{ s.animal.animal_id }}</small></h2><p>{% if volunteer_view %}Submitted{% else %}From {{ s.user.full_name }}{% endif %} · {{ s.created_at }}</p></div><a class="text-link" href="{% url 'contribution_detail' s.pk %}">View contribution →</a></div>
+<div class="submission-body">{% include '_suggestion_values.html' with s=s %}{% if not volunteer_view and s.reviewed_by %}<p class="review-meta">Reviewed by {{ s.reviewed_by.full_name }} · {{ s.reviewed_at }}</p>{% endif %}{% if not volunteer_view and s.rejection_reason %}<p>Staff reason: {{ s.rejection_reason }}</p>{% endif %}</div>
+{% if not volunteer_view and status == 'Pending' %}<div class="suggestion-actions"><a class="button ghost" href="{% url 'animal_edit' s.animal.pk %}" target="_blank" rel="noopener">Open profile editor ↗</a><form method="post" action="{% url 'review_submission' s.pk 'accept' %}">{% csrf_token %}<button class="button primary">Accept and archive suggestion</button></form><form class="suggestion-rejection" method="post" action="{% url 'review_submission' s.pk 'reject' %}">{% csrf_token %}<label>Rejection reason (staff only, optional)<input name="reason" maxlength="1000"></label><button class="button danger">Reject suggestion</button></form></div><p class="field-help">These actions file the written suggestion only. Make any desired profile edits yourself. Photos are reviewed in Photo approvals.</p>{% endif %}</article>{% empty %}<div class="empty"><h2>{% if volunteer_view %}No contributions yet{% else %}No {{ status|lower }} suggestions{% endif %}</h2></div>{% endfor %}</div>{% endif %}
+{% include '_pagination.html' %}{% endblock %}

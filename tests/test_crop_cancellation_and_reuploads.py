@@ -5,7 +5,7 @@ from pathlib import Path
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from shelter.images import delete_photo_files, store_cropped_photo
+from shelter.images import store_cropped_photo
 from shelter.models import (
     AnimalPhoto,
     Organization,
@@ -195,55 +195,33 @@ class CropCancellationAndReuploadTests(TestCase):
         self.assertNotEqual(photo.original_image.name, official.original_image.name)
         self.assertEqual(Path(official.original_image.path).read_bytes(), self.raw)
 
-    def test_retained_approved_photo_and_identical_reupload_do_not_overwrite_or_cross_permissions(
-        self,
-    ):
+    def test_deleted_contribution_and_identical_reupload_are_independent(self):
         _, pk = self.finalize(self.batch())
         submitted = SubmissionPhoto.objects.get(submission_id=pk)
         old_original, old_web = (
             Path(submitted.original_image.path),
             Path(submitted.image.path),
         )
-        old_bytes = old_web.read_bytes()
         self.client.force_login(self.employee)
-        response = self.client.post(
-            reverse("review_submission", args=[pk, "approve"]),
-            {"approve_photo": [submitted.pk]},
+        self.client.post(
+            reverse("review_photos"), {"action": "approve", "photo": [submitted.pk]}
         )
-        self.assertEqual(response.status_code, 302)
-        official = self.available.photos.get(image=submitted.image.name)
+        official = self.available.photos.get(source_photo=submitted)
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(
                 reverse("animal_edit", args=[self.available.pk]),
-                self.animal_form_data(remove_photo=[str(official.pk)]),
+                self.animal_form_data(remove_photo=[official.pk]),
             )
-        self.assertFalse(AnimalPhoto.objects.filter(pk=official.pk).exists())
-        self.assertEqual(old_original.read_bytes(), self.raw)
-        self.assertEqual(old_web.read_bytes(), old_bytes)
-        self.client.post(
-            reverse("animal_edit", args=[self.available.pk]),
-            self.animal_form_data(photos=self.upload()),
-        )
-        batch = PhotoUploadBatch.objects.get(
-            user=self.employee, status=PhotoUploadBatch.Status.PENDING
-        )
-        self.finalize(batch)
-        replacement = self.available.photos.filter(external_url="").get()
-        self.assertNotEqual(
-            replacement.original_image.name, submitted.original_image.name
-        )
-        self.assertNotEqual(replacement.image.name, submitted.image.name)
-        self.assertEqual(replacement.original_filename, "same photo.png")
+        self.assertFalse(old_web.exists())
+        self.assertFalse(old_original.exists())
+        _, new_pk = self.finalize(self.batch(self.other))
+        replacement = SubmissionPhoto.objects.get(submission_id=new_pk)
         self.assertEqual(Path(replacement.original_image.path).read_bytes(), self.raw)
-        with self.captureOnCommitCallbacks(execute=True):
-            delete_photo_files(replacement)
-            replacement.delete()
-        self.assertTrue(old_web.exists())
-        self.assertTrue(old_original.exists())
-        self.client.force_login(self.other)
-        self.assertEqual(self.client.get(submitted.image.url).status_code, 404)
+        self.assertNotEqual(str(old_original), replacement.original_image.path)
         self.client.force_login(self.volunteer)
-        self.assertEqual(self.client.get(submitted.image.url).status_code, 200)
+        self.assertEqual(self.client.get(replacement.image.url).status_code, 404)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(replacement.image.url).status_code, 200)
 
     def test_reupload_as_branding_and_other_contribution_remains_independent(self):
         _, sub_id = self.finalize(self.batch())

@@ -51,9 +51,9 @@ def cleanup_expired_batches(limit=None):
     return removed
 
 
-def create_photo_batch(
-    *, user, animal, workflow, uploads, form_data=None, make_primary=False
-):
+def create_photo_batch(*, user, animal, workflow, uploads, form_data=None):
+    if not 1 <= len(uploads) <= 20:
+        raise ValidationError("Choose between one and 20 photos.")
     cleanup_expired_batches(limit=25)
     if (
         PhotoUploadBatch.objects.filter(user=user, status__in=ACTIVE_STATUSES).count()
@@ -70,7 +70,6 @@ def create_photo_batch(
                 animal=animal,
                 workflow=workflow,
                 submission_data=form_data or {},
-                make_primary=make_primary,
                 expires_at=timezone.now()
                 + timedelta(minutes=max(1, settings.PHOTO_BATCH_TTL_MINUTES)),
             )
@@ -110,7 +109,6 @@ def _read_pending(photo):
 
 
 def finalize_photo_batch(batch_id, user, crop_payload):
-    from .images import delete_photo_files
     from .history import record_change
 
     pending_files = []
@@ -141,55 +139,24 @@ def finalize_photo_batch(batch_id, user, crop_payload):
             animal = (
                 type(batch.animal).objects.select_for_update().get(pk=batch.animal_id)
             )
-            official = animal.photos.order_by("position", "id")
-            remove_ids = {
-                int(value)
-                for value in batch.submission_data.get("remove_ids", [])
-                if str(value).isdigit()
-            }
-            valid_remove_ids = set(
-                official.filter(pk__in=remove_ids).values_list("pk", flat=True)
-            )
-            if official.exclude(pk__in=valid_remove_ids).count() + len(photos) > 5:
-                batch.status = PhotoUploadBatch.Status.PENDING
-                batch.save(update_fields=["status", "updated_at"])
+            if animal.photos.count() + len(photos) > 20:
                 raise ValidationError(
-                    "The gallery changed while you were cropping. Remove enough existing photos before finalizing this batch."
+                    "The photo bank changed while you were cropping. It can contain no more than 20 photos. Delete bank images and try again."
                 )
-            for old_photo in official.filter(pk__in=valid_remove_ids):
-                delete_photo_files(old_photo)
-                old_photo.delete()
             start = animal.photos.count()
             created = []
             for offset, pending in enumerate(photos):
                 values = crop_payload.get(str(pending.pk), {})
-                raw = _read_pending(pending)
                 created.append(
                     store_cropped_photo(
                         AnimalPhoto(animal=animal, position=start + offset),
-                        raw,
+                        _read_pending(pending),
                         pending.original_filename,
                         crop=values.get("crop"),
                         orientation=values.get("orientation", "landscape"),
                     )
                 )
                 pending_files.append(pending)
-            ordered = list(animal.photos.order_by("position", "id"))
-            chosen = (
-                created[0].pk
-                if batch.make_primary and created
-                else batch.submission_data.get("primary_photo_id")
-            )
-            if (
-                chosen
-                and str(chosen).isdigit()
-                and any(photo.pk == int(chosen) for photo in ordered)
-            ):
-                chosen = int(chosen)
-                ordered.sort(key=lambda photo: photo.pk != chosen)
-            for position, photo in enumerate(ordered):
-                photo.position = position
-            AnimalPhoto.objects.bulk_update(ordered, ["position"])
             record_change(
                 animal,
                 user,
@@ -198,7 +165,7 @@ def finalize_photo_batch(batch_id, user, crop_payload):
                     {
                         "field": "Gallery",
                         "before": "",
-                        "after": f"Added {len(created)} cropped photo(s); removed {len(valid_remove_ids)} photo(s).",
+                        "after": f"Added {len(created)} unpublished photo(s) to the bank.",
                     }
                 ],
             )

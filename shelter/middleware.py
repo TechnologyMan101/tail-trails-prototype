@@ -43,3 +43,25 @@ class MeasurementUnitsMiddleware:
                 path="/",
             )
         return response
+
+
+class UploadLimitsMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.conf import settings
+        from django.http import HttpResponse
+        from .upload_limits import AggregateUploadLimit
+
+        try:
+            length = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            return HttpResponse("Invalid request size.", status=400)
+        if length > settings.MAX_REQUEST_SIZE_MB * 1024 * 1024:
+            return HttpResponse(
+                "This upload exceeds the request limit. Select fewer or smaller photos and try again.",
+                status=413,
+            )
+        request.upload_handlers.insert(0, AggregateUploadLimit(request))
+        return self.get_response(request)

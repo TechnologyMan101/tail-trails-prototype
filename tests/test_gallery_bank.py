@@ -1,0 +1,233 @@
+"""Separate bank/publication and independent suggestion/photo review boundaries."""
+
+import tempfile
+from pathlib import Path
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
+from shelter.models import (
+    AnimalPhoto,
+    Submission,
+    SubmissionPhoto,
+    AnimalChange,
+    PhotoUploadBatch,
+)
+from shelter.images import store_cropped_photo
+from shelter.photo_batches import finalize_photo_batch, create_photo_batch
+from . import test_django_app as fixtures
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(), PHOTO_WEB_SIZE=(120, 90))
+class GalleryBankTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        fixtures.TailTrailsTests.setUpTestData.__func__(cls)
+
+    animal_form_data = fixtures.TailTrailsTests.animal_form_data
+
+    def candidate(self, **kwargs):
+        sub = Submission.objects.create(
+            animal=self.available, user=self.volunteer, **kwargs
+        )
+        return store_cropped_photo(
+            SubmissionPhoto(submission=sub), fixtures.PNG_BYTES, "candidate.png"
+        )
+
+    def test_suggestions_and_photos_are_independent_and_never_auto_publish(self):
+        photo = self.candidate(
+            observations="Consider this note", temperament="Shy", energy_level="High"
+        )
+        self.client.force_login(self.employee)
+        before = self.available.behavior_notes
+        self.client.post(
+            reverse("review_submission", args=[photo.submission_id, "accept"])
+        )
+        photo.refresh_from_db()
+        self.available.refresh_from_db()
+        self.assertEqual(photo.status, "Pending")
+        self.assertEqual(self.available.behavior_notes, before)
+        self.client.post(
+            reverse("review_photos"), {"photo": [photo.pk], "action": "approve"}
+        )
+        bank = AnimalPhoto.objects.get(source_photo=photo)
+        self.assertFalse(bank.is_published)
+        self.client.logout()
+        self.assertNotContains(
+            self.client.get(reverse("animal_profile", args=[self.available.pk])),
+            photo.image.url,
+        )
+        self.assertEqual(self.client.get(photo.image.url).status_code, 404)
+        self.client.force_login(self.employee)
+        self.assertEqual(self.client.get(photo.image.url).status_code, 200)
+        self.client.post(
+            reverse("animal_edit", args=[self.available.pk]),
+            self.animal_form_data(publish_photo=[bank.pk], primary_photo=bank.pk),
+        )
+        self.client.logout()
+        self.assertEqual(self.client.get(photo.image.url).status_code, 200)
+        self.assertContains(
+            self.client.get(reverse("animal_profile", args=[self.available.pk])),
+            photo.image.url,
+        )
+        self.client.force_login(self.employee)
+        self.client.post(
+            reverse("animal_edit", args=[self.available.pk]), self.animal_form_data()
+        )
+        self.client.logout()
+        self.assertEqual(self.client.get(photo.image.url).status_code, 404)
+
+    def test_publication_limit_cover_and_foreign_ids_are_validated_atomically(self):
+        for n in range(5):
+            AnimalPhoto.objects.create(
+                animal=self.available, external_url=f"https://example.com/bank{n}.jpg"
+            )
+        ids = list(self.available.photos.values_list("pk", flat=True))
+        self.client.force_login(self.employee)
+        url = reverse("animal_edit", args=[self.available.pk])
+        for data in [
+            self.animal_form_data(publish_photo=ids[:6]),
+            self.animal_form_data(publish_photo=ids[:2], primary_photo=ids[-1]),
+            self.animal_form_data(publish_photo=[999999]),
+        ]:
+            page = self.client.post(url, data)
+            self.assertEqual(page.status_code, 200)
+            self.assertTrue(page.context["form"].errors)
+        self.assertEqual(self.available.published_photos.count(), 2)
+        self.client.post(
+            url, self.animal_form_data(publish_photo=ids[:5], primary_photo=ids[4])
+        )
+        self.assertEqual(self.available.published_photos.count(), 5)
+        self.assertEqual(self.available.primary_photo.pk, ids[4])
+
+    def test_rejection_deletes_files_but_keeps_readable_metadata(self):
+        photo = self.candidate(observations="Written suggestion")
+        files = [Path(photo.image.path), Path(photo.original_image.path)]
+        self.client.force_login(self.employee)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("review_photos"),
+                {"photo": [photo.pk], "action": "reject", "reason": "STAFF-REASON"},
+            )
+        photo.refresh_from_db()
+        photo.submission.refresh_from_db()
+        self.assertEqual(photo.status, "Rejected")
+        self.assertEqual(photo.submission.status, "Pending")
+        self.assertTrue(all(not p.exists() for p in files))
+        self.client.force_login(self.volunteer)
+        page = self.client.get(
+            reverse("contribution_detail", args=[photo.submission_id])
+        )
+        self.assertContains(page, "Image no longer available")
+        self.assertNotContains(page, "STAFF-REASON")
+        self.assertNotContains(page, "Rejected")
+
+    def test_twenty_uploads_remain_unpublished_and_stale_bank_finalization_fails(self):
+        self.available.photos.all().delete()
+        batch = create_photo_batch(
+            user=self.employee,
+            animal=self.available,
+            workflow="staff",
+            uploads=[
+                SimpleUploadedFile(
+                    f"{i}.png", fixtures.PNG_BYTES, content_type="image/png"
+                )
+                for i in range(20)
+            ],
+        )
+        finalize_photo_batch(batch.pk, self.employee, {})
+        self.assertEqual(self.available.photos.count(), 20)
+        self.assertEqual(self.available.published_photos.count(), 0)
+        other = create_photo_batch(
+            user=self.employee,
+            animal=self.available,
+            workflow="staff",
+            uploads=[
+                SimpleUploadedFile(
+                    "overflow.png", fixtures.PNG_BYTES, content_type="image/png"
+                )
+            ],
+        )
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            finalize_photo_batch(other.pk, self.employee, {})
+        other.refresh_from_db()
+        self.assertEqual(other.status, PhotoUploadBatch.Status.PENDING)
+
+    def test_repeated_review_cannot_duplicate_or_delete_approved_bank_photo(self):
+        photo = self.candidate()
+        self.client.force_login(self.employee)
+        url = reverse("review_photos")
+        self.client.post(url, {"photo": [photo.pk], "action": "approve"})
+        self.client.post(url, {"photo": [photo.pk], "action": "approve"})
+        self.client.post(url, {"photo": [photo.pk], "action": "reject"})
+        self.assertEqual(AnimalPhoto.objects.filter(source_photo=photo).count(), 1)
+        photo.refresh_from_db()
+        self.assertTrue(Path(photo.image.path).exists())
+
+    def test_volunteers_cannot_review_or_read_other_contributions(self):
+        photo = self.candidate()
+        self.client.force_login(self.volunteer)
+        self.assertEqual(
+            self.client.post(
+                reverse("review_photos"), {"photo": [photo.pk], "action": "approve"}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("review_submission", args=[photo.submission_id, "accept"])
+            ).status_code,
+            403,
+        )
+        self.client.force_login(self.employee)
+        private = Submission.objects.create(
+            animal=self.available, user=self.employee, observations="private"
+        )
+        self.client.force_login(self.volunteer)
+        self.assertEqual(
+            self.client.get(
+                reverse("contribution_detail", args=[private.pk])
+            ).status_code,
+            404,
+        )
+
+    def test_history_is_readable_and_bounded_and_queue_pages_are_bounded(self):
+        for n in range(25):
+            AnimalChange.objects.create(
+                animal=self.available,
+                actor=self.employee,
+                action=f"Change {n}",
+                details=[{"field": "Name", "before": "old", "after": "new"}],
+            )
+            Submission.objects.create(
+                animal=self.available,
+                user=self.volunteer,
+                observations=f"Suggestion {n}",
+            )
+        self.client.force_login(self.employee)
+        page = self.client.get(reverse("animal_history", args=[self.available.pk]))
+        self.assertEqual(len(page.context["page_obj"]), 10)
+        self.assertContains(page, "Previous value")
+        self.assertContains(page, "Saved value")
+        self.assertContains(page, "Page 1 of 3")
+        self.assertEqual(
+            len(self.client.get(reverse("submissions")).context["page_obj"]), 10
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("animal_history", args=[self.available.pk])
+            ).status_code,
+            405,
+        )
+
+    @override_settings(MAX_REQUEST_SIZE_MB=1)
+    def test_declared_oversized_request_is_rejected(self):
+        self.client.force_login(self.employee)
+        page = self.client.generic(
+            "POST",
+            reverse("animal_edit", args=[self.available.pk]),
+            b"",
+            CONTENT_LENGTH=str(2 * 1024 * 1024),
+        )
+        self.assertEqual(page.status_code, 413)

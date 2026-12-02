@@ -9,25 +9,25 @@
 <nav class="profile-result-nav" aria-label="Animals in these search results">{% if previous_animal %}<a class="button ghost compact" href="{% url 'animal_profile' previous_animal %}{% querystring %}">← Previous Animal</a>{% endif %}{% if result_position %}<span>{{ result_position }} of {{ result_total }} animals</span>{% endif %}{% if next_animal %}<a class="button ghost compact" href="{% url 'animal_profile' next_animal %}{% querystring %}">Next Animal →</a>{% endif %}</nav>
 {% if staff_view %}<p><a class="button ghost compact" href="{% url 'animal_history' animal.pk %}">View Animal History</a></p>{% endif %}
 <section class="profile-hero">
-  <div class="gallery {% if animal.photos.count < 2 %}single-photo-gallery{% endif %}" data-gallery>
+  <div class="gallery {% if profile_photos|length < 2 %}single-photo-gallery{% endif %}" data-gallery>
     {% with first=animal.primary_photo %}
       <button class="gallery-main" type="button" data-gallery-open {% if not first %}disabled{% endif %} aria-label="Open {{ animal.name }} photo gallery">
         {% if first %}<img data-gallery-main src="{{ first.url }}" alt="{{ animal.name }} photo 1">{% else %}<span>🐾</span>{% endif %}
       </button>
     {% endwith %}
 
-    {% if animal.photos.count > 1 %}
+    {% if profile_photos|length > 1 %}
       <button class="gallery-arrow previous" type="button" data-gallery-inline-prev aria-label="Previous photo">‹</button>
       <button class="gallery-arrow next" type="button" data-gallery-inline-next aria-label="Next photo">›</button>
       <div class="gallery-thumbs" role="list" aria-label="{{ animal.name }} photo gallery">
-        {% for photo in animal.photos.all %}
-          <button type="button" class="gallery-thumb {% if forloop.first %}active{% endif %}" data-gallery-src="{{ photo.url }}" data-gallery-alt="{{ animal.name }} photo {{ forloop.counter }}" aria-label="View photo {{ forloop.counter }} of {{ animal.photos.count }}">
+        {% for photo in profile_photos %}
+          <button type="button" class="gallery-thumb {% if forloop.first %}active{% endif %}" data-gallery-src="{{ photo.url }}" data-gallery-alt="{{ animal.name }} photo {{ forloop.counter }}" aria-label="View photo {{ forloop.counter }} of {{ profile_photos|length }}">
             <img src="{{ photo.url }}" alt="">
           </button>
         {% endfor %}
       </div>
     {% endif %}
-    <span class="gallery-count"><span data-gallery-position>{% if animal.photos.count %}1{% else %}0{% endif %}</span> / {{ animal.photos.count }} photo{{ animal.photos.count|pluralize }}</span>
+    <span class="gallery-count"><span data-gallery-position>{% if profile_photos|length %}1{% else %}0{% endif %}</span> / {{ profile_photos|length }} photo{{ profile_photos|length|pluralize }}</span>
   </div>
 
   <div class="profile-summary">

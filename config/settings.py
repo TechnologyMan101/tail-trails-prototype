@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "shelter",
 ]
 MIDDLEWARE = [
+    "shelter.middleware.UploadLimitsMiddleware",
     "shelter.middleware.MeasurementUnitsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -112,10 +113,11 @@ SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
 SECURE_HSTS_PRELOAD = SECURE_HSTS_SECONDS > 0
 MAX_PHOTO_SIZE_MB = int(os.getenv("MAX_PHOTO_SIZE_MB", "25"))
-MAX_REQUEST_SIZE_MB = int(os.getenv("MAX_REQUEST_SIZE_MB", "160"))
+MAX_REQUEST_SIZE_MB = int(os.getenv("MAX_REQUEST_SIZE_MB", "520"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_REQUEST_SIZE_MB * 1024 * 1024
 # Files above this threshold are streamed to disk; this is not the upload limit.
-FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FILES = 20
 PHOTO_WEB_SIZE = (
     int(os.getenv("PHOTO_WEB_WIDTH", "1600")),
     int(os.getenv("PHOTO_WEB_HEIGHT", "1200")),

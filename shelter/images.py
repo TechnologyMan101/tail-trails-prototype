@@ -123,25 +123,19 @@ def store_cropped_photo(instance, raw, source_name, crop=None, orientation="land
 
 
 def delete_photo_files(photo):
+    """Explicit deletion releases bytes even when contribution metadata remains."""
     from django.db import transaction
-    from django.db.models import Q
+    from django.utils import timezone
     from .models import AnimalPhoto, SubmissionPhoto
 
     for field_name in ("image", "original_image"):
         field = getattr(photo, field_name, None)
-        if field:
-            name, storage = field.name, field.storage
-            model, pk = type(photo), photo.pk
-
-            def remove_if_unreferenced(name=name, storage=storage, model=model, pk=pk):
-                for reference_model in (AnimalPhoto, SubmissionPhoto):
-                    references = reference_model.objects.filter(
-                        Q(image=name) | Q(original_image=name)
-                    )
-                    if reference_model is model:
-                        references = references.exclude(pk=pk)
-                    if references.exists():
-                        return
-                storage.delete(name)
-
-            transaction.on_commit(remove_if_unreferenced)
+        if not field:
+            continue
+        name, storage = field.name, field.storage
+        # Clear shared references in this transaction. History rows retain names/status.
+        SubmissionPhoto.objects.filter(**{field_name: name}).update(
+            **{field_name: "", "removed_at": timezone.now()}
+        )
+        AnimalPhoto.objects.filter(**{field_name: name}).update(**{field_name: ""})
+        transaction.on_commit(lambda name=name, storage=storage: storage.delete(name))

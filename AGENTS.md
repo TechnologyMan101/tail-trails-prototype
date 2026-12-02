@@ -12,14 +12,14 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Use optional known-value checkboxes for staff and volunteer Temperament/Good With. Empty official selections display as Unknown. Energy level is optional Low/Medium/High, with the editor behavior fields and volunteer updates. Preserve energy through photo finalization and cancellation. Mark private editor fields according to the staff profile visibility rules.
 - Volunteer observation/choice/note/photo fields are individually optional; require at least one meaningful field or photo. Checkbox suggestions contain known choices only.
 - Volunteers see only their own contributions, without review status, reviewer identity or internal rejection reasons. Staff-only notes, deceased confirmation details and original downloads must stay restricted, including direct media URLs.
-- Gallery removal must preserve image/original files still referenced by a contribution. Delete unreferenced files after the database transaction commits.
+- The animal bank holds at most 20 photos; publish at most five, with a published cover. New images start unpublished. Explicit deletion/rejection removes bytes after commit and clears shared file references; retained contribution metadata uses the server-rendered Image no longer available placeholder. Enforce media permissions on direct URLs.
 - Keep Docker Compose folder bind mounts beside the Compose file. Do not add named volumes. Publish the application port only on IPv4/IPv6 loopback using TAILTRAILS_PORT from .env; leave HTTPS/HSTS to the reverse proxy.
 - For schema changes, regenerate shelter/migrations/0001_initial.py and retain the permanent deceased-status database triggers. Keep exactly one initial schema and test against an empty database.
 - Use locked, hashed dependencies from requirements.lock. When adding dependencies, update requirements.in and regenerate the lock, preserving unrelated pins unless explicitly updating them. SVG logo rendering requires Cairo, which Docker installs.
 - Branding images upload once into private BrandingUploadSession/PendingBrandingUpload records. Final saves send tokens/crops, not the files again. Validate owner, asset kind and expiry; keep drafts on validation failure, and clean pending files on success, discard or expiry using the shared cleanup schedule. Apply settings/crops atomically and defer replaced-file deletion until commit.
 - Store weights/heights as kg (3 decimals) and cm (1 decimal). DEFAULT_MEASUREMENT_UNITS defaults to imperial; browser preferences may override it. Unit switches must not rewrite authoritative inputs or round saved values. Use one Measurements selector for both editing sub-boxes. Profile unit changes update in place, preserve scroll/search context and respect standard digit limits. Recorded/conversion notes belong only in the editor. Match server/browser half-up conversions. Weeks accept only whole ages; Months/Years allow one decimal.
 - Crop help should describe choosing the visible area, without pipeline details. Image-only cancellation must preserve other work: staff profiles stay saved, volunteer text returns to the form without submitting, and branding name/colors survive image discard. General branding Cancel discards all unsaved settings.
-- Repeated identical uploads must receive independent storage names; deleting a gallery association must preserve files still referenced by a contribution. Keep cross-user and cross-workflow re-upload regression coverage.
+- Repeated identical uploads use independent storage names. Text suggestions are Accepted/Rejected separately from per-photo approval. Never apply suggestion fields to animal records automatically. Photo approval adds only to the unpublished bank. Lock the animal and recheck capacity on all bank mutations. Keep cross-user and cross-workflow deletion/re-upload coverage.
 - Keep uploaded originals private. Rasterize supported static SVG logos; never serve uploaded SVG markup directly or permit external resource fetching.
 
 ## First-run setup
@@ -40,6 +40,7 @@ DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
 node --check static/app.js
 node tests/test_unsigned_inputs.js
 node tests/test_branding_ui.js
+node tests/test_public_gallery.js
 node tests/test_common_controls.js
 node tests/test_submission_picker.js
 node tests/test_measurement_controls.js

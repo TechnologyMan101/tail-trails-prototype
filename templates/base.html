@@ -43,7 +43,7 @@
         {% if user.role == 'Volunteer' %}<a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ My contributions</a>{% endif %}
         {% if user.role == 'Employee' or user.role == 'Administrator' %}
           <a class="nav-link {% if request.resolver_match.url_name == 'animal_new' %}active{% endif %}" href="{% url 'animal_new' %}">＋ Add animal</a>
-          <a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ Submissions</a>
+          <a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ Suggestions &amp; photos</a>
           <a class="nav-link {% if request.resolver_match.url_name == 'volunteer_hours' %}active{% endif %}" href="{% url 'volunteer_hours' %}">◷ Volunteer hours</a>
         {% endif %}
         {% if user.role == 'Administrator' %}

@@ -316,7 +316,11 @@ class Animal(models.Model):
 
     @property
     def primary_photo(self):
-        return self.photos.order_by("position", "id").first()
+        return self.photos.filter(is_published=True).order_by("position", "id").first()
+
+    @property
+    def published_photos(self):
+        return self.photos.filter(is_published=True).order_by("position", "id")
 
     @property
     def size_class(self):
@@ -366,6 +370,14 @@ class AnimalPhoto(models.Model):
     )
     original_filename = models.CharField(max_length=255, blank=True)
     external_url = models.URLField(blank=True)
+    is_published = models.BooleanField(default=False, db_index=True)
+    source_photo = models.OneToOneField(
+        "SubmissionPhoto",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="bank_photo",
+    )
     caption = models.CharField(max_length=180, blank=True)
     position = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -410,7 +422,6 @@ class PhotoUploadBatch(models.Model):
         max_length=20, choices=Status.choices, default=Status.PENDING
     )
     submission_data = models.JSONField(default=dict, blank=True)
-    make_primary = models.BooleanField(default=False)
     expires_at = models.DateTimeField(default=default_photo_batch_expiry, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -433,7 +444,7 @@ class PendingPhoto(models.Model):
 
 
 class Submission(models.Model):
-    STATUS = [(x, x) for x in ("Pending", "Approved", "Rejected")]
+    STATUS = [(x, x) for x in ("Pending", "Accepted", "Rejected")]
     animal = models.ForeignKey(
         Animal, related_name="submissions", on_delete=models.CASCADE
     )
@@ -472,6 +483,29 @@ class SubmissionPhoto(models.Model):
         upload_to="private-originals/submissions/%Y/%m/", blank=True
     )
     original_filename = models.CharField(max_length=255, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=[(s, s) for s in ("Pending", "Approved", "Rejected")],
+        default="Pending",
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="reviewed_photos",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def url(self):
+        return self.image.url if self.image else ""
+
+    class Meta:
+        ordering = ["-submission__created_at", "id"]
 
 
 class VolunteerHour(models.Model):

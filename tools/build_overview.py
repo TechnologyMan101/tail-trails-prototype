@@ -283,7 +283,7 @@ bullets(
     [
         "One-time Demo/Production setup, structured animal intake and role-based access for staff and volunteers.",
         "Ordered photo galleries with interactive cropping, optimized JPGs and protected original-file downloads.",
-        "Volunteer observations and photo candidates enter a staff review queue; approval rechecks official gallery capacity.",
+        "Volunteer observations and photo candidates enter a staff review queue; photo approval rechecks private bank capacity.",
         "Volunteer activity management, administrator total-hour corrections, organization branding and read-only system information.",
         "Docker Compose deployment with folder-based persistence and Git workflows for Linux, macOS and Windows PowerShell.",
     ]
@@ -374,6 +374,7 @@ code("""tail-trails/
 │   ├── views.py             Roles, workflows, downloads and SSE
 │   ├── photo_batches.py     Pending uploads, deadlines and finalization
 │   ├── images.py            Animal originals and web-JPG generation
+│   ├── gallery.py           Bank publication and explicit deletion
 │   ├── branding_images.py   Branding previews, crops and variants
 │   ├── branding_uploads.py  Private single-upload staging and cleanup
 │   ├── diagnostics.py       Read-only system snapshots
@@ -419,7 +420,7 @@ para(
 )
 head("Primary entities")
 para(
-    "User, Organization and Animal hold accounts, branding and records. AnimalPhoto holds the gallery; Submission/SubmissionPhoto hold proposals. Photo and branding upload sessions retain temporary crops. Installation controls setup. AnimalChange stores per-animal history. VolunteerHour and the manual adjustment supply total hours."
+    "User, Organization and Animal hold accounts, branding and records. AnimalPhoto holds the private bank and publication choices; Submission/SubmissionPhoto hold proposals. Photo and branding upload sessions retain temporary crops. Installation controls setup. AnimalChange stores per-animal history. VolunteerHour and the manual adjustment supply total hours."
 )
 
 # 4
@@ -501,7 +502,7 @@ para("Start with an empty database. A single initial application schema creates 
 
 page("5. Animal photos and branding")
 para(
-    "Public cards and profiles use optimized assets. Original files remain available for authorized backend purposes with their original download filenames. Each official gallery allows five photos, with cover selection, thumbnails, previous/next controls and a keyboard-accessible large-image view."
+    "Public cards and profiles use optimized assets. Original files remain available for authorized backend purposes with their original download filenames. Each animal bank allows 20 images, with up to five chosen for publication. Public galleries have a cover, thumbnails, previous/next controls and an accessible large-image view."
 )
 table(
     [
@@ -512,7 +513,7 @@ table(
         ],
         [
             "Per-file / request size",
-            "25 MiB per photo; 160 MiB complete request to allow five files plus overhead. The reverse proxy must permit the same request size.",
+            "25 MiB per photo; 520 MiB complete request to allow twenty files plus overhead. The reverse proxy must permit the same request size.",
         ],
         [
             "Web output",
@@ -535,7 +536,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Selection reports file count and total size. Save begins one aggregate multipart progress bar, followed by processing and cropping. Corrected retries retain progress behavior. At five official photos, file selection is disabled; over-capacity multi-file selections are still rejected by the server. Management cards use bounded 4:3 previews; missing images receive styled placeholders."
+    "Selection reports file count and total size. Save begins one aggregate multipart progress bar, followed by processing and cropping. Corrected retries retain progress behavior. At 20 bank photos, file selection is disabled; over-capacity selections are rejected by the server. Management cards use bounded 4:3 previews; missing images receive styled placeholders."
 )
 head("Organization assets")
 table(
@@ -563,18 +564,10 @@ para(
 # 6
 page("6. Volunteer contributions and hours")
 head("Submission and review")
-para("Approval-display changes and new logging are deferred. This package retains the existing review flow and per-animal history.", "small")
-para(
-    "Volunteers submit observations, checkbox suggestions, Low/Medium/High energy, notes and candidate photos. Checkboxes contain known suggestions only; each field is optional, and at least one observation, choice, note or photo is required. My contributions shows their own text/photos without review status, reviewer or rejection reasons. Staff search animals by name/ID with 20 suggestions per page in a bounded, keyboard-accessible picker."
-)
-bullets(
-    [
-        "Volunteers may propose five candidate photos regardless of gallery occupancy. Candidates do not reserve slots or become public automatically.",
-        "Each candidate is cropped after upload succeeds. Image cancellation returns written fields to the form without submitting the proposal.",
-        "Staff review candidate previews beside the official gallery, choosing candidates to add and official photos to remove.",
-        "Approval locks the submission/animal and rechecks current gallery capacity. A result above five official photos is rejected.",
-    ]
-)
+para("Written suggestions and photo candidates are reviewed independently. Accepting a suggestion files it as reviewed without editing the animal. Staff make any desired record changes through the normal editor. Rejected suggestions are filed separately; review reasons remain staff-only.")
+para("The Photos queue has separate Pending/Approved/Rejected tabs and bulk review. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
+para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. Own-contribution media stays private, and direct public URLs require publication. Repeat uploads have independent storage names.")
+para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")
 para(
@@ -724,6 +717,7 @@ para(
 )
 code("""# Automated checks (Python environment + locked dependencies)
 DB_ENGINE=sqlite python manage.py test
+node tests/test_public_gallery.js
 node tests/test_common_controls.js
 node tests/test_measurement_controls.js
 node tests/test_submission_picker.js

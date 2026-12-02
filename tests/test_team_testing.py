@@ -22,7 +22,6 @@ from shelter.images import store_cropped_photo
 from shelter.models import (
     Animal,
     AnimalChange,
-    AnimalPhoto,
     Submission,
     SubmissionPhoto,
     User,
@@ -228,45 +227,36 @@ class TeamTestingTests(TestCase):
         self.assertEqual(self.client.post(url, {"action": "delete"}).status_code, 405)
         self.assertEqual(AnimalChange.objects.filter(pk=entry.pk).count(), 1)
 
-    def test_approved_photo_and_original_survive_gallery_removal(self):
-        submission = Submission.objects.create(
-            animal=self.available, user=self.volunteer, observations="Look at this"
+    def test_bank_deletion_removes_contribution_bytes_and_shows_placeholder(self):
+        sub = Submission.objects.create(
+            animal=self.available, user=self.volunteer, observations="Look"
         )
         photo = store_cropped_photo(
-            SubmissionPhoto(submission=submission), fixtures.PNG_BYTES, "kept.png"
+            SubmissionPhoto(submission=sub), fixtures.PNG_BYTES, "deleted.png"
         )
-        web_path, original_path = (
-            Path(photo.image.path),
-            Path(photo.original_image.path),
-        )
+        web, original = Path(photo.image.path), Path(photo.original_image.path)
+        url = photo.image.url
         self.client.force_login(self.employee)
         self.client.post(
-            reverse("review_submission", args=[submission.pk, "approve"]),
-            {"approve_photo": [photo.pk]},
+            reverse("review_photos"), {"action": "approve", "photo": [photo.pk]}
         )
-        official = self.available.photos.get(image=photo.image.name)
+        bank = self.available.photos.get(source_photo=photo)
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
                 reverse("animal_edit", args=[self.available.pk]),
-                self.animal_form_data(remove_photo=[official.pk]),
+                self.animal_form_data(remove_photo=[bank.pk]),
             )
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(web_path.is_file())
-        self.assertTrue(original_path.is_file())
-        self.assertFalse(AnimalPhoto.objects.filter(pk=official.pk).exists())
+        self.assertFalse(web.exists())
+        self.assertFalse(original.exists())
+        photo.refresh_from_db()
+        self.assertFalse(photo.image)
+        self.assertFalse(photo.original_image)
         self.client.force_login(self.volunteer)
-        self.assertEqual(self.client.get(photo.image.url).status_code, 200)
-        self.assertEqual(
-            self.client.get(
-                reverse("original_photo", args=["submission", photo.pk])
-            ).status_code,
-            403,
-        )
-        page = self.client.get(reverse("submissions"))
-        self.assertContains(page, photo.image.url)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        page = self.client.get(reverse("contribution_detail", args=[sub.pk]))
+        self.assertContains(page, "Image no longer available")
         self.assertNotContains(page, "Approved")
-        self.client.logout()
-        self.assertEqual(self.client.get(photo.image.url).status_code, 404)
 
     def test_other_volunteer_cannot_fetch_candidate_image(self):
         sub = Submission.objects.create(animal=self.available, user=self.volunteer)

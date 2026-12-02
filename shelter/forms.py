@@ -136,7 +136,7 @@ class AnimalForm(forms.ModelForm):
     )
     photos = MultipleFileField(
         required=False,
-        help_text=f"JPG, PNG, HEIC, or HEIF, up to {settings.MAX_PHOTO_SIZE_MB} MiB each; five total.",
+        help_text=f"JPG, PNG, HEIC, or HEIF, up to {settings.MAX_PHOTO_SIZE_MB} MiB each; 20 per upload.",
     )
 
     def __init__(self, *args, **kwargs):
@@ -367,7 +367,7 @@ class AnimalForm(forms.ModelForm):
         if self.instance.status == "Deceased":
             self.fields["status"].disabled = True
             self.fields["status"].help_text = "This confirmed status is permanent."
-        if self.instance.pk and self.instance.photos.count() >= 5:
+        if self.instance.pk and self.instance.photos.count() >= 20:
             self.fields["photos"].widget.attrs.update(
                 {
                     "disabled": True,
@@ -496,7 +496,7 @@ class SubmissionForm(forms.ModelForm):
     )
     photos = MultipleFileField(
         required=False,
-        help_text=f"Up to five JPG, PNG, HEIC, or HEIF files, {settings.MAX_PHOTO_SIZE_MB} MiB each.",
+        help_text=f"Up to 20 JPG, PNG, HEIC, or HEIF files, {settings.MAX_PHOTO_SIZE_MB} MiB each.",
     )
 
     class Meta:
@@ -509,9 +509,9 @@ class SubmissionForm(forms.ModelForm):
 
     def clean_photos(self):
         photos = self.cleaned_data.get("photos", [])
-        if len(photos) > 5:
+        if len(photos) > 20:
             raise forms.ValidationError(
-                "A submission can contain no more than five photos."
+                "A submission can contain no more than 20 photos."
             )
         for photo in photos:
             if photo.size > settings.MAX_PHOTO_SIZE_MB * 1024 * 1024:

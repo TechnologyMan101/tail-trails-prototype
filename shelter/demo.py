@@ -172,7 +172,7 @@ def seed_demo_records():
         animal.save()
         for position, url in enumerate(photo_sets[animal.animal_id]):
             AnimalPhoto.objects.create(
-                animal=animal, external_url=url, position=position
+                animal=animal, external_url=url, position=position, is_published=True
             )
     volunteer = User.objects.get(username="volunteer@tailtrails.test")
     VolunteerHour.objects.create(

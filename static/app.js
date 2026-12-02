@@ -48,7 +48,7 @@ const showUnavailablePhoto = (photo) => {
   icon.setAttribute('aria-hidden', 'true');
   icon.textContent = '▧';
   const label = document.createElement('span');
-  label.textContent = 'Photo unavailable';
+  label.textContent = 'Image no longer available';
   placeholder.append(icon, label);
   photo.hidden = true;
   photo.after(placeholder);
@@ -256,9 +256,18 @@ const initializePhotoEditor = (photoEditor) => {
     syncDeceasedFields();
   }
   $('[data-animal-errors]', photoEditor)?.focus();
-  const newCover = $('[name="make_new_primary"]', photoEditor);
   const coverChoices = $$('[name="primary_photo"]', photoEditor);
   const removeChoices = $$('[name="remove_photo"]', photoEditor);
+  const publishChoices=$$('[name="publish_photo"]',photoEditor);
+  const updatePublished=()=>{
+    const chosen=publishChoices.filter(choice=>choice.checked);
+    publishChoices.forEach(choice=>choice.setCustomValidity(''));
+    if(chosen.length>5)chosen[0].setCustomValidity('Select no more than five public photos.');
+    const count=$('[data-public-selection-count]',photoEditor);if(count)count.textContent=`${chosen.length} of 5 public photo slots selected.`;
+  };
+  publishChoices.forEach(choice=>choice.addEventListener('change',()=>{if(!choice.checked){const cover=$(`[name="primary_photo"][value="${choice.value}"]`,photoEditor);if(cover)cover.checked=false;}updatePublished();}));
+  updatePublished();
+
   const photoInput = $('[name="photos"]', photoEditor);
   const selectionMessage = $('[data-file-selection-message]', photoEditor);
 
@@ -282,12 +291,9 @@ const initializePhotoEditor = (photoEditor) => {
   };
   photoInput?.addEventListener('change', updateSelectionMessage);
 
-  newCover?.addEventListener('change', () => {
-    if (newCover.checked) coverChoices.forEach((choice) => { choice.checked = false; });
-  });
   coverChoices.forEach((choice) => choice.addEventListener('change', () => {
     if (!choice.checked) return;
-    if (newCover) newCover.checked = false;
+    const published = $(`[name="publish_photo"][value="${choice.value}"]`, photoEditor); if (published) published.checked = true; updatePublished();
     const removal = $(`[name="remove_photo"][value="${choice.value}"]`, photoEditor);
     if (removal) removal.checked = false;
   }));
@@ -295,6 +301,7 @@ const initializePhotoEditor = (photoEditor) => {
     if (!choice.checked) return;
     const cover = $(`[name="primary_photo"][value="${choice.value}"]`, photoEditor);
     if (cover) cover.checked = false;
+    const published = $(`[name="publish_photo"][value="${choice.value}"]`, photoEditor); if (published) published.checked = false; updatePublished();
   }));
 
   photoEditor.addEventListener('submit', (event) => {
@@ -1113,3 +1120,14 @@ $$('[data-display-measurement-units]').forEach((select) => {
     window.history.replaceState(window.history.state, '', url);
   });
 });
+
+// Keep large crop batches compact while preserving every crop input for one save.
+const cropCards = $$('[data-photo-cropper]');
+if(cropCards.length > 1){
+  const list=$('.batch-crop-list'); const nav=document.createElement('nav'); nav.className='crop-step-nav'; nav.setAttribute('aria-label','Photo crop pages');
+  const prev=document.createElement('button'), next=document.createElement('button'), label=document.createElement('span');
+  prev.type=next.type='button';prev.className=next.className='button ghost';prev.textContent='Previous photo';next.textContent='Next photo';label.setAttribute('aria-live','polite');
+  let index=0;
+  const show=()=>{cropCards.forEach((card,i)=>{card.hidden=i!==index;});label.textContent=`Photo ${index+1} of ${cropCards.length}`;prev.disabled=index===0;next.disabled=index===cropCards.length-1;window.dispatchEvent(new Event('resize'));};
+  prev.addEventListener('click',()=>{index--;show();});next.addEventListener('click',()=>{index++;show();});nav.append(prev,label,next);list.before(nav);show();
+}
