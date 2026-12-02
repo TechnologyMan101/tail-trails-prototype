@@ -63,10 +63,14 @@
   {% endif %}
 </div>
 
-<dialog class="gallery-lightbox" data-gallery-dialog>
+<dialog class="gallery-lightbox" data-gallery-dialog aria-label="Animal photos">
   <button type="button" data-gallery-close aria-label="Close">×</button>
   <button type="button" data-gallery-prev aria-label="Previous photo">‹</button>
   <img data-gallery-lightbox alt="">
+  <footer class="gallery-lightbox-caption">
+    <span data-gallery-dialog-position aria-live="polite"></span>
+    <span data-gallery-dialog-help>Use the arrow keys or swipe left or right.</span>
+  </footer>
   <button type="button" data-gallery-next aria-label="Next photo">›</button>
 </dialog>
 {% endblock %}

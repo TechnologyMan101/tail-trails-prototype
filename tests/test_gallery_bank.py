@@ -129,7 +129,7 @@ class GalleryBankTests(TestCase):
             workflow="staff",
             uploads=[
                 SimpleUploadedFile(
-                    f"{i}.png", fixtures.PNG_BYTES, content_type="image/png"
+                    f"{i}.png", fixtures.make_png((128 + i, 90), "red"), content_type="image/png"
                 )
                 for i in range(20)
             ],
@@ -164,6 +164,34 @@ class GalleryBankTests(TestCase):
         self.assertEqual(AnimalPhoto.objects.filter(source_photo=photo).count(), 1)
         photo.refresh_from_db()
         self.assertTrue(Path(photo.image.path).exists())
+
+    def test_bank_review_refuses_an_existing_original_and_groups_review_history(self):
+        candidate = self.candidate()
+        store_cropped_photo(
+            AnimalPhoto(animal=self.available), fixtures.PNG_BYTES, "different-name.png"
+        )
+        self.client.force_login(self.employee)
+        url = reverse("review_photos")
+        response = self.client.post(
+            url, {"photo": [candidate.pk], "action": "approve"}, follow=True
+        )
+        self.assertContains(response, "matches a photo already in the bank")
+        candidate.refresh_from_db()
+        self.assertEqual(candidate.status, "Pending")
+        pending = self.client.get(reverse("submissions"), {"kind": "photos"})
+        self.assertContains(pending, "⇩ Download original")
+        approved = self.candidate()
+        approved.status = "Approved"
+        approved.save(update_fields=["status"])
+        self.client.post(url, {"photo": [candidate.pk], "action": "reject"})
+        for status in ("Approved", "Rejected"):
+            queue = self.client.get(
+                reverse("submissions"), {"kind": "photos", "status": status}
+            )
+            self.assertContains(queue, f'id="photo-group-{self.available.pk}"')
+            self.assertNotContains(queue, "data-select-photo-group")
+            if status == "Rejected":
+                self.assertContains(queue, "Original unavailable")
 
     def test_volunteers_cannot_review_or_read_other_contributions(self):
         photo = self.candidate()

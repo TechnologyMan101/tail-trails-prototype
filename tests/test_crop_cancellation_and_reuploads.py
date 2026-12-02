@@ -58,7 +58,7 @@ class CropCancellationAndReuploadTests(TestCase):
             str(photo.pk): {"crop": {}, "orientation": "landscape"}
             for photo in batch.photos.all()
         }
-        return finalize_photo_batch(batch.pk, batch.user, payload)
+        return finalize_photo_batch(batch.pk, batch.user, payload)[:2]
 
     def stage_brand(self, kind="logo"):
         self.client.force_login(self.admin)
@@ -197,6 +197,45 @@ class CropCancellationAndReuploadTests(TestCase):
         official = self.available.photos.exclude(external_url__gt="").get()
         self.assertNotEqual(photo.original_image.name, official.original_image.name)
         self.assertEqual(Path(official.original_image.path).read_bytes(), self.raw)
+
+    def test_existing_bank_duplicate_does_not_save_unchanged_profile(self):
+        self.client.force_login(self.employee)
+        url = reverse("animal_edit", args=[self.available.pk])
+        data = self.animal_form_data()
+        self.client.post(url, data)
+        self.available.refresh_from_db()
+        originally_updated = self.available.updated_at
+        store_cropped_photo(AnimalPhoto(animal=self.available, position=2), self.raw, "bank.png")
+        response = self.client.post(url, {**data, "photos": self.upload()}, follow=True)
+        self.assertContains(response, "Ignored 1 duplicate photo. No changes were saved.")
+        self.available.refresh_from_db()
+        self.assertEqual(self.available.updated_at, originally_updated)
+        self.assertFalse(PhotoUploadBatch.objects.exists())
+        response = self.client.post(url, {**data, "photos": self.upload(), "name": "Edited Milo"}, follow=True)
+        self.assertContains(response, "Ignored 1 duplicate photo.")
+        self.available.refresh_from_db()
+        self.assertEqual(self.available.name, "Edited Milo")
+        self.assertFalse(PhotoUploadBatch.objects.exists())
+
+    def test_volunteer_duplicate_only_does_not_submit_and_mixed_upload_keeps_new_photo(self):
+        self.client.force_login(self.volunteer)
+        self.finalize(self.batch())
+        url = reverse("submit_update", args=[self.available.pk])
+        count = Submission.objects.count()
+        response = self.client.post(url, {"photos": self.upload()}, follow=True)
+        self.assertContains(response, "Ignored 1 duplicate photo.")
+        self.assertContains(response, "No update was submitted.")
+        self.assertEqual(Submission.objects.count(), count)
+        fresh = fixtures.make_png((100, 90), "green")
+        response = self.client.post(url, {
+            "photos": [self.upload(), SimpleUploadedFile("new.png", fresh, content_type="image/png")],
+            "notes": "Keep these notes.",
+        }, follow=True)
+        self.assertContains(response, "Ignored 1 duplicate photo.")
+        self.assertEqual(response.context["batch"].photos.count(), 1)
+        self.assertEqual(Submission.objects.count(), count)
+        _, pk = self.finalize(response.context["batch"])
+        self.assertEqual(Submission.objects.get(pk=pk).notes, "Keep these notes.")
 
     def test_deleted_contribution_and_identical_reupload_are_independent(self):
         _, pk = self.finalize(self.batch())

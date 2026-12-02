@@ -258,7 +258,7 @@ class TransferTests(TestCase):
             workflow="staff",
             uploads=[
                 SimpleUploadedFile(
-                    f"{i}.png", fixtures.PNG_BYTES, content_type="image/png"
+                    f"{i}.png", fixtures.make_png((128 + i, 90), "red"), content_type="image/png"
                 )
                 for i in range(2)
             ],

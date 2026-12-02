@@ -110,6 +110,8 @@ if (gallery) {
   const thumbs = $$('.gallery-thumb', gallery);
   const dialog = $('[data-gallery-dialog]');
   const position = $('[data-gallery-position]', gallery);
+  const dialogPosition = dialog?.querySelector('[data-gallery-dialog-position]');
+  const dialogHelp = dialog?.querySelector('[data-gallery-dialog-help]');
   const items = thumbs.length
     ? thumbs.map((thumb) => ({src: thumb.dataset.gallerySrc, alt: thumb.dataset.galleryAlt}))
     : main ? [{src: main.src, alt: main.alt}] : [];
@@ -123,6 +125,7 @@ if (gallery) {
       main.alt = items[index].alt;
     }
     if (position) position.textContent = String(index + 1);
+    if (dialogPosition) dialogPosition.textContent = `Photo ${index + 1} of ${items.length}`;
     thumbs.forEach((thumb, thumbIndex) => thumb.classList.toggle('active', thumbIndex === index));
     const lightboxImage = dialog ? $('[data-gallery-lightbox]', dialog) : null;
     if (lightboxImage) {
@@ -142,14 +145,34 @@ if (gallery) {
   });
   if (dialog) {
     $('[data-gallery-close]', dialog)?.addEventListener('click', () => dialog.close());
-    $('[data-gallery-prev]', dialog)?.addEventListener('click', () => select(index - 1));
-    $('[data-gallery-next]', dialog)?.addEventListener('click', () => select(index + 1));
+    const previous = $('[data-gallery-prev]', dialog);
+    const next = $('[data-gallery-next]', dialog);
+    previous.hidden = next.hidden = dialogHelp.hidden = items.length < 2;
+    previous.addEventListener('click', () => select(index - 1));
+    next.addEventListener('click', () => select(index + 1));
+    let touchStart = null;
+    dialog.addEventListener('touchstart', (event) => {
+      touchStart = event.touches.length === 1 ? event.touches[0] : null;
+    }, {passive: true});
+    dialog.addEventListener('touchcancel', () => { touchStart = null; });
+    dialog.addEventListener('touchend', (event) => {
+      if (!touchStart || items.length < 2) return;
+      const end = event.changedTouches[0];
+      const dx = end.clientX - touchStart.clientX;
+      const dy = end.clientY - touchStart.clientY;
+      touchStart = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        select(index + (dx < 0 ? 1 : -1));
+      }
+    }, {passive: true});
     dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
     dialog.addEventListener('close', () => document.documentElement.classList.remove('lightbox-open'));
     document.addEventListener('keydown', (event) => {
-      if (!dialog.open) return;
-      if (event.key === 'ArrowLeft') select(index - 1);
-      if (event.key === 'ArrowRight') select(index + 1);
+      if (!dialog.open || items.length < 2) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        select(index + (event.key === 'ArrowRight' ? 1 : -1));
+      }
     });
   }
 }
@@ -403,10 +426,16 @@ const initializePhotoEditor = (photoEditor) => {
     submitButtons.forEach((button) => { button.disabled = true; });
 
     request.open(photoEditor.method || 'POST', photoEditor.action || window.location.href);
+    request.setRequestHeader('X-Photo-Form', '1');
     request.addEventListener('load', () => {
       if (request.status < 200 || request.status >= 400) {
         message.textContent = `Upload failed with status ${request.status}. Please try again.`;
         submitButtons.forEach((button) => { button.disabled = false; });
+        return;
+      }
+      if (request.getResponseHeader('Content-Type')?.includes('application/json')) {
+        const {redirect_url: destination} = JSON.parse(request.responseText);
+        window.location.assign(destination);
         return;
       }
       const responseUrl = new URL(request.responseURL || window.location.href);
@@ -1205,6 +1234,7 @@ if(cropCards.length > 1){
 $$('[data-photo-review-group]').forEach(group => {
   const selectAll = $('[data-select-photo-group]', group);
   const photos = $$('input[name="photo"]', group);
+  if (!selectAll) return;
   selectAll.closest('label').hidden = false;
   const syncSelection = () => {
     const selected = photos.filter(photo => photo.checked).length;

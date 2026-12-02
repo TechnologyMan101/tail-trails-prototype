@@ -503,7 +503,7 @@ para("Start with an empty database. A single initial application schema creates 
 
 page("5. Animal photos and branding")
 para(
-    "Public cards and profiles use optimized assets. Original files remain available for authorized backend purposes with their original download filenames. Each animal bank allows 20 images, with up to five chosen for publication. Public galleries have a cover, thumbnails, previous/next controls and an accessible large-image view."
+    "Public cards and profiles use optimized assets. Original files remain available for authorized backend purposes with their original download filenames. Each animal bank allows 20 images, with up to five chosen for publication. Public galleries have a cover, thumbnails, and a numbered viewer with keyboard arrows and touch swipes."
 )
 table(
     [
@@ -566,8 +566,8 @@ para(
 page("6. Volunteer contributions and hours")
 head("Submission and review")
 para("Written suggestions and photo candidates are reviewed independently. Accepting a suggestion files it as reviewed without editing the animal. Staff make any desired record changes through the normal editor. Rejected suggestions are filed separately; review reasons remain staff-only.")
-para("The Photos queue has separate Pending/Approved/Rejected tabs. Pending photos are grouped by animal, with select-all for each group on the current page. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
-para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions shows up to three clickable thumbnails per contribution, with the full set in the viewer. Own-contribution media stays private. Repeat uploads have independent storage names.")
+para("The Photos queue has separate Pending/Approved/Rejected tabs. All tabs group by animal. Pending groups offer select-all on the current page. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
+para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions shows up to three clickable thumbnails per contribution, with the full set in the viewer. Own-contribution media stays private. Exact duplicate originals in the bank, the same selection, or the volunteer’s own active uploads are ignored. Duplicate-only unchanged forms do not save.")
 para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")

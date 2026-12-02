@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .images import store_cropped_photo
+from .images import PhotoDuplicates, store_cropped_photo
 from .models import (
     AnimalPhoto,
     PendingPhoto,
@@ -62,6 +62,40 @@ def cleanup_expired_batches(limit=None):
             batch.delete()
             removed += 1
     return removed
+
+
+SUGGESTION_FIELDS = ("observations", "temperament", "good_with", "energy_level", "notes")
+
+
+def existing_originals(animal, *, contributor=None, exclude_bank=()):
+    if animal is None:
+        return []
+    bank = animal.photos.exclude(pk__in=exclude_bank)
+    originals = [photo.original_image for photo in bank]
+    if contributor is not None:
+        originals.extend(
+            photo.original_image
+            for photo in SubmissionPhoto.objects.filter(
+                submission__animal_id=animal.pk,
+                submission__user=contributor,
+                status__in=("Pending", "Approved"),
+            ).exclude(original_image="")
+        )
+    return originals
+
+
+def screen_photo_uploads(uploads, animal=None, *, contributor=None, exclude_bank=()):
+    if not uploads:
+        return [], 0
+    duplicates = PhotoDuplicates(
+        existing_originals(animal, contributor=contributor, exclude_bank=exclude_bank)
+    )
+    kept = [upload for upload in uploads if not duplicates.already_seen(upload)]
+    return kept, len(uploads) - len(kept)
+
+
+def duplicate_photo_message(count):
+    return f"Ignored {count} duplicate photo{'s' if count != 1 else ''}."
 
 
 def create_photo_batch(*, user, animal, workflow, uploads, form_data=None):
@@ -141,7 +175,7 @@ def finalize_photo_batch(batch_id, user, crop_payload):
 def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
     from .history import record_change
 
-    pending_files = []
+    unique_photos = []
     with transaction.atomic():
         batch = (
             PhotoUploadBatch.objects.select_for_update()
@@ -152,30 +186,33 @@ def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
             raise ValidationError("This photo upload can no longer be finalized.")
         if timezone.now() >= batch.expires_at:
             raise ValidationError("This photo crop session has expired.")
-        if (
-            batch.workflow == PhotoUploadBatch.Workflow.VOLUNTEER
-            and batch.animal.is_archived
-        ):
-            raise ValidationError(
-                "This animal record has been archived. Discard this upload or contact staff."
-            )
         photos = list(batch.photos.select_for_update().order_by("position", "id"))
         if not photos:
             raise ValidationError("This upload batch contains no photos.")
+        animal = type(batch.animal).objects.select_for_update().get(pk=batch.animal_id)
+        if batch.workflow == PhotoUploadBatch.Workflow.VOLUNTEER and animal.is_archived:
+            raise ValidationError("This animal record has been archived.")
+        contributor = user if batch.workflow == PhotoUploadBatch.Workflow.VOLUNTEER else None
+        duplicates = PhotoDuplicates(existing_originals(animal, contributor=contributor))
+        for pending in photos:
+            pending.original.open("rb")
+            try:
+                if not duplicates.already_seen(pending.original):
+                    unique_photos.append(pending)
+            finally:
+                pending.original.close()
+        duplicate_count = len(photos) - len(unique_photos)
         batch.status = PhotoUploadBatch.Status.FINALIZING
         batch.save(update_fields=["status", "updated_at"])
 
         if batch.workflow == PhotoUploadBatch.Workflow.STAFF:
-            animal = (
-                type(batch.animal).objects.select_for_update().get(pk=batch.animal_id)
-            )
-            if animal.photos.count() + len(photos) > 20:
+            if unique_photos and animal.photos.count() + len(unique_photos) > 20:
                 raise ValidationError(
                     "The photo bank changed while you were cropping. It can contain no more than 20 photos. Delete bank images and try again."
                 )
             start = animal.photos.count()
             created = []
-            for offset, pending in enumerate(photos):
+            for offset, pending in enumerate(unique_photos):
                 values = crop_payload.get(str(pending.pk), {})
                 created.append(
                     store_cropped_photo(
@@ -191,32 +228,34 @@ def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
                     for field in (created[-1].image, created[-1].original_image)
                     if field
                 )
-                pending_files.append(pending)
-            record_change(
-                animal,
-                user,
-                action="Photos added",
-                details=[
-                    {
-                        "field": "Gallery",
-                        "before": "",
-                        "after": f"Added {len(created)} unpublished photo(s) to the bank.",
-                    }
-                ],
-            )
-            result = ("animal", animal.pk)
+            if created:
+                record_change(
+                    animal,
+                    user,
+                    action="Photos added",
+                    details=[
+                        {
+                            "field": "Gallery",
+                            "before": "",
+                            "after": f"Added {len(created)} unpublished photo(s) to the bank.",
+                        }
+                    ],
+                )
+            result = ("animal", animal.pk) if created else ("duplicate_staff", animal.pk)
         else:
             data = batch.submission_data
-            submission = Submission.objects.create(
-                animal=batch.animal,
-                user=user,
-                observations=data.get("observations", ""),
-                temperament=data.get("temperament", ""),
-                good_with=data.get("good_with", ""),
-                energy_level=data.get("energy_level", ""),
-                notes=data.get("notes", ""),
-            )
-            for pending in photos:
+            submission = None
+            if unique_photos or any(data.get(key) for key in SUGGESTION_FIELDS):
+                submission = Submission.objects.create(
+                    animal=batch.animal,
+                    user=user,
+                    observations=data.get("observations", ""),
+                    temperament=data.get("temperament", ""),
+                    good_with=data.get("good_with", ""),
+                    energy_level=data.get("energy_level", ""),
+                    notes=data.get("notes", ""),
+                )
+            for pending in unique_photos:
                 values = crop_payload.get(str(pending.pk), {})
                 raw = _read_pending(pending)
                 generated = store_cropped_photo(
@@ -231,18 +270,17 @@ def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
                     for field in (generated.image, generated.original_image)
                     if field
                 )
-                pending_files.append(pending)
-            result = ("submission", submission.pk)
+            result = ("submission", submission.pk if submission else None)
         batch.status = PhotoUploadBatch.Status.COMPLETED
         batch.save(update_fields=["status", "updated_at"])
 
-        for pending in pending_files:
+        for pending in photos:
             name, storage = pending.original.name, pending.original.storage
             transaction.on_commit(
                 lambda name=name, storage=storage: storage.delete(name), robust=True
             )
             pending.delete()
-    return result
+    return (*result, duplicate_count)
 
 
 def parse_crop_payload(post_data, photos):

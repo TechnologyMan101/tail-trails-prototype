@@ -1,1 +1,17 @@
-<article class="submission-photo review-photo">{% include '_submitted_photo.html' with viewer_kind='review' %}<div class="photo-review-info">{% if not grouped %}<h2>{{ photo.submission.animal.name }}</h2>{% endif %}<small>{% if not grouped %}{{ photo.submission.animal.animal_id }} · {% endif %}{{ photo.submission.user.full_name }}</small><p>{{ photo.original_filename }}</p>{% if status == 'Pending' %}<label class="archive-choice"><input type="checkbox" name="photo" value="{{ photo.pk }}">Select photo</label>{% endif %}{% if photo.original_image %}<a class="original-download" href="{% url 'original_photo' 'submission' photo.pk %}">Download original</a>{% endif %}{% if photo.reviewed_by %}<small>Reviewed by {{ photo.reviewed_by.full_name }} · {{ photo.reviewed_at }}</small>{% endif %}{% if photo.rejection_reason %}<p>Staff reason: {{ photo.rejection_reason }}</p>{% endif %}{% if not grouped %}<a class="text-link" href="{% url 'animal_edit' photo.submission.animal.pk %}">Manage animal’s bank →</a>{% endif %}</div></article>
+<article class="submission-photo review-photo">
+  {% include '_submitted_photo.html' with viewer_kind='review' %}
+  <div class="photo-review-info">
+    <p class="review-photo-filename">{{ photo.original_filename|default:"Unnamed photo" }}</p>
+    <dl class="review-photo-details">
+      <div><dt>Submitted by</dt><dd>{{ photo.submission.user.full_name }}</dd></div>
+      {% if photo.reviewed_by %}<div><dt>Reviewed by</dt><dd>{{ photo.reviewed_by.full_name }}{% if photo.reviewed_at %}<br><time datetime="{{ photo.reviewed_at|date:'c' }}">{{ photo.reviewed_at }}</time>{% endif %}</dd></div>{% endif %}
+      {% if photo.rejection_reason %}<div class="review-photo-reason"><dt>Staff reason</dt><dd>{{ photo.rejection_reason }}</dd></div>{% endif %}
+    </dl>
+    {% if status == 'Pending' %}<label class="archive-choice"><input type="checkbox" name="photo" value="{{ photo.pk }}">Select photo</label>{% endif %}
+  </div>
+  {% if photo.original_image %}
+    <a class="original-download" href="{% url 'original_photo' 'submission' photo.pk %}" aria-label="Download original file for {{ photo.original_filename|default:'submitted photo' }}">⇩ Download original</a>
+  {% else %}
+    <span class="original-unavailable">Original unavailable</span>
+  {% endif %}
+</article>

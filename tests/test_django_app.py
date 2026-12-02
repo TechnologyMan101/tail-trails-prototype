@@ -995,8 +995,8 @@ class TailTrailsTests(TestCase):
             reverse("animal_edit", args=[self.available.pk]),
             self.animal_form_data(
                 photos=[
-                    SimpleUploadedFile("one.png", PNG_BYTES),
-                    SimpleUploadedFile("two.png", PNG_BYTES),
+                    SimpleUploadedFile("one.png", PNG_BYTES, content_type="image/png"),
+                    SimpleUploadedFile("two.png", make_png((120, 80), "purple"), content_type="image/png"),
                 ]
             ),
         )

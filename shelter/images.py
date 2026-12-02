@@ -1,3 +1,4 @@
+import hashlib
 import io
 import uuid
 from pathlib import Path
@@ -44,6 +45,34 @@ def validate_photo_upload(upload):
     ):
         raise ValidationError(f"{upload.name} must be JPG, PNG, HEIC, or HEIF.")
     validate_source_image(upload)
+
+
+class PhotoDuplicates:
+    """Compare original bytes, independent of filenames and crops."""
+
+    def __init__(self, originals=()):
+        self.originals = {original.name: original for original in originals if original}
+        self.digests_by_size = {}
+
+    def already_seen(self, source):
+        size = source.size
+        if size not in self.digests_by_size:
+            digests = self.digests_by_size[size] = set()
+            for original in self.originals.values():
+                try:
+                    if original.size == size:
+                        with original.open("rb") as stream:
+                            digests.add(hashlib.file_digest(stream, "sha256").digest())
+                except FileNotFoundError:
+                    # A removed or missing original cannot identify an upload.
+                    continue
+        source.seek(0)
+        digest = hashlib.file_digest(source.file, "sha256").digest()
+        source.seek(0)
+        digests = self.digests_by_size[size]
+        duplicate = digest in digests
+        digests.add(digest)
+        return duplicate
 
 
 def store_cropped_photo(instance, raw, source_name, crop=None, orientation="landscape"):

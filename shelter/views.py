@@ -71,7 +71,7 @@ from .models import (
     User,
     VolunteerHour,
 )
-from .images import delete_photo_files
+from .images import PhotoDuplicates, delete_photo_files
 from .installation import (
     authorized_setup,
     setup_code,
@@ -85,6 +85,10 @@ from .history import record_change, snapshot
 from .photo_batches import (
     cancel_photo_batch,
     create_photo_batch,
+    screen_photo_uploads,
+    existing_originals,
+    duplicate_photo_message,
+    SUGGESTION_FIELDS,
     finalize_photo_batch,
     parse_crop_payload,
 )
@@ -328,18 +332,24 @@ def animal_history(request, pk):
     )
 
 
+def photo_form_redirect(request, destination):
+    if request.headers.get("X-Photo-Form") == "1":
+        return JsonResponse({"redirect_url": destination})
+    return redirect(destination)
+
+
 @roles("Administrator", "Employee")
 @transaction.atomic
 def animal_edit(request, pk=None):
     animal = get_object_or_404(Animal, pk=pk) if pk else None
-    before = snapshot(animal) if animal else {}
+    before = {}
     transfer = None
     transfer_error = None
     if request.method == "POST":
         try:
             source_files, transfer = staged_request_files(request)
             if transfer and transfer.state == "consumed":
-                return redirect(transfer.result["redirect_url"])
+                return photo_form_redirect(request, transfer.result["redirect_url"])
         except ValidationError as exc:
             source_files = request.FILES
             transfer_error = exc
@@ -359,13 +369,6 @@ def animal_edit(request, pk=None):
             int(x) for x in request.POST.getlist("publish_photo") if x.isdigit()
         }
         primary_photo_id = request.POST.get("primary_photo", "")
-        uploads = request.FILES.getlist("photos")
-        if (animal.photos.exclude(id__in=remove_ids).count() if animal else 0) + len(
-            uploads
-        ) > 20:
-            form.add_error(
-                "photos", "An animal photo bank can contain no more than 20 photos."
-            )
         if form.is_valid():
             try:
                 with transaction.atomic():
@@ -380,7 +383,24 @@ def animal_edit(request, pk=None):
                             raise ValidationError(
                                 "This animal was confirmed deceased while you were editing. Reload the record."
                             )
+                    uploads, duplicates = screen_photo_uploads(
+                        form.cleaned_data["photos"], animal, exclude_bank=remove_ids,
+                    )
+                    if (animal.photos.exclude(id__in=remove_ids).count() if animal else 0) + len(uploads) > 20:
+                        raise ValidationError("An animal photo bank can contain no more than 20 photos.")
                     obj = form.save(commit=False)
+                    published = set(locked.photos.filter(is_published=True).values_list("pk", flat=True)) if animal else set()
+                    cover = locked.primary_photo if animal else None
+                    requested_cover = int(primary_photo_id) if primary_photo_id.isdigit() else None
+                    if (
+                        animal and duplicates and not uploads and not remove_ids
+                        and publish_ids == published and requested_cover in (None, cover.pk if cover else None)
+                        and all(getattr(obj, field) == getattr(locked, field) for field in before)
+                    ):
+                        edit_url = reverse("animal_edit", args=[obj.pk])
+                        consume_transfer(transfer, {"redirect_url": edit_url})
+                        messages.info(request, duplicate_photo_message(duplicates) + " No changes were saved.")
+                        return photo_form_redirect(request, edit_url)
                     confirming_deceased = (
                         obj.status == "Deceased" and not form.was_deceased
                     )
@@ -412,9 +432,7 @@ def animal_edit(request, pk=None):
                         obj,
                         remove_ids=remove_ids,
                         publish_ids=publish_ids,
-                        primary_id=int(primary_photo_id)
-                        if primary_photo_id.isdigit()
-                        else None,
+                        primary_id=requested_cover,
                     )
                     after_gallery = list(obj.photos.values_list("pk", "is_published"))
                     if previous_gallery != after_gallery:
@@ -452,18 +470,18 @@ def animal_edit(request, pk=None):
                         if uploads
                         else None
                     )
+                if duplicates:
+                    messages.info(request, duplicate_photo_message(duplicates))
+                destination = reverse("photo_batch_crop", args=[batch.pk]) if batch else reverse("animal_profile", args=[obj.pk])
+                consume_transfer(transfer, {"redirect_url": destination})
                 if batch:
-                    consume_transfer(
-                        transfer,
-                        {"redirect_url": reverse("photo_batch_crop", args=[batch.pk])},
-                    )
                     messages.success(
                         request,
                         f"{obj.name}’s profile is saved. Crop the uploaded photos next. Canceling discards only these uploads, not the saved profile.",
                     )
-                    return redirect("photo_batch_crop", batch_id=batch.pk)
+                    return photo_form_redirect(request, destination)
                 messages.success(request, f"Animal profile {obj.animal_id} saved.")
-                return redirect("animal_profile", pk=obj.pk)
+                return photo_form_redirect(request, destination)
             except ValidationError as exc:
                 form.add_error("photos", " ".join(exc.messages))
     else:
@@ -594,7 +612,7 @@ def submit_update(request, pk):
         try:
             source_files, transfer = staged_request_files(request)
             if transfer and transfer.state == "consumed":
-                return redirect(transfer.result["redirect_url"])
+                return photo_form_redirect(request, transfer.result["redirect_url"])
         except ValidationError as exc:
             source_files = request.FILES
             transfer_error = exc
@@ -602,43 +620,38 @@ def submit_update(request, pk):
         if transfer_error:
             form.add_error("photos", transfer_error)
         if form.is_valid():
-            uploads = request.FILES.getlist("photos")
-            if uploads:
-                try:
+            try:
+                animal = get_object_or_404(Animal.objects.select_for_update(), pk=pk, is_archived=False)
+                uploads, duplicates = screen_photo_uploads(
+                    form.cleaned_data["photos"], animal, contributor=request.user,
+                )
+                data = {key: form.cleaned_data.get(key, "") for key in SUGGESTION_FIELDS}
+                if duplicates:
+                    messages.info(request, duplicate_photo_message(duplicates))
+                if uploads:
                     batch = create_photo_batch(
                         user=request.user,
                         animal=animal,
                         workflow=PhotoUploadBatch.Workflow.VOLUNTEER,
                         uploads=uploads,
-                        form_data={
-                            key: form.cleaned_data.get(key, "")
-                            for key in (
-                                "observations",
-                                "temperament",
-                                "good_with",
-                                "energy_level",
-                                "notes",
-                            )
-                        },
+                        form_data=data,
                     )
-                    consume_transfer(
-                        transfer,
-                        {"redirect_url": reverse("photo_batch_crop", args=[batch.pk])},
-                    )
-                    messages.success(
-                        request,
-                        "Upload complete. Crop each photo before submitting your update.",
-                    )
-                    return redirect("photo_batch_crop", batch_id=batch.pk)
-                except ValidationError as exc:
-                    form.add_error("photos", " ".join(exc.messages))
-            else:
-                submission = form.save(commit=False)
-                submission.animal = animal
-                submission.user = request.user
-                submission.save()
+                    destination = reverse("photo_batch_crop", args=[batch.pk])
+                    consume_transfer(transfer, {"redirect_url": destination})
+                    messages.success(request, "Upload complete. Crop each photo before submitting your update.")
+                    return photo_form_redirect(request, destination)
+                if not any(data.values()):
+                    destination = reverse("submit_update", args=[animal.pk])
+                    consume_transfer(transfer, {"redirect_url": destination})
+                    messages.info(request, "No update was submitted.")
+                    return photo_form_redirect(request, destination)
+                Submission.objects.create(animal=animal, user=request.user, **data)
+                destination = reverse("submissions")
+                consume_transfer(transfer, {"redirect_url": destination})
                 messages.success(request, "Your update was submitted for staff review.")
-                return redirect("submissions")
+                return photo_form_redirect(request, destination)
+            except ValidationError as exc:
+                form.add_error("photos", " ".join(exc.messages))
     else:
         draft = request.session.get("volunteer_submission_draft", {})
         initial = None
@@ -687,13 +700,21 @@ def photo_batch_crop(request, batch_id):
         else:
             try:
                 payload = parse_crop_payload(request.POST, list(batch.photos.all()))
-                result_kind, result_id = finalize_photo_batch(
+                result_kind, result_id, duplicates = finalize_photo_batch(
                     batch.pk, request.user, payload
                 )
-                messages.success(request, "All photo crops were saved.")
+                if duplicates:
+                    messages.info(request, duplicate_photo_message(duplicates))
+                if result_kind == "duplicate_staff":
+                    messages.info(request, "No new photos were saved.")
+                elif result_id is None:
+                    messages.info(request, "No update was submitted.")
+                    return redirect("submit_update", pk=batch.animal_id)
+                else:
+                    messages.success(request, "Your changes were saved." if duplicates else "All photo crops were saved.")
                 return (
                     redirect("animal_profile", pk=result_id)
-                    if result_kind == "animal"
+                    if result_kind in ("animal", "duplicate_staff")
                     else redirect("submissions")
                 )
             except (ValidationError, OSError) as exc:
@@ -861,7 +882,7 @@ def submissions(request):
             status = "Pending"
         counts = {value: data.filter(status=value).count() for value in statuses}
         data = data.filter(status=status)
-        if kind == "photos" and status == "Pending":
+        if kind == "photos":
             data = data.order_by("submission__animal_id", "-pk")
     else:
         data = data.annotate(photo_count=Count("photos")).order_by("-created_at", "-pk")
@@ -995,6 +1016,21 @@ def review_photos(request):
                     raise ValidationError(
                         "A selected photo is no longer available. Reject it instead."
                     )
+                bank_checks = {
+                    pk: PhotoDuplicates(existing_originals(animal))
+                    for pk, animal in animals.items()
+                }
+                for photo in photos:
+                    try:
+                        with photo.original_image.open("rb") as source:
+                            duplicate = bank_checks[photo.submission.animal_id].already_seen(source)
+                    except FileNotFoundError as exc:
+                        raise ValidationError("A selected photo is no longer available. Reject it instead.") from exc
+                    if duplicate:
+                        raise ValidationError(
+                            f"{photo.original_filename} matches a photo already in the bank "
+                            "or another selected photo. Unselect the duplicate before approving."
+                        )
             for photo in photos:
                 animal = animals[photo.submission.animal_id]
                 if action == "approve":
