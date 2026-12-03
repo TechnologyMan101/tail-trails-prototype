@@ -32,7 +32,14 @@
       <div class="top-actions">
         {% if user.is_authenticated %}
           <span class="role-pill">{{ user.role }}</span>
-          <details class="user-menu"><summary aria-label="Account menu for {{ user.full_name }}"><span class="account-name">{{ user.full_name }}</span><span class="mobile-account-label">Account</span><span aria-hidden="true">⌄</span></summary><div>{% if not setup_in_progress %}<a href="{% url 'account' %}">Account settings</a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Log out</button></form></div></details>
+          <details class="user-menu">
+            <summary aria-label="Account menu for {{ user.full_name }}"><span class="account-name">{{ user.full_name }}</span><span class="mobile-account-label">Account</span><span class="account-chevron" aria-hidden="true"></span></summary>
+            <div class="account-menu">
+              <div class="account-menu-identity"><strong>{{ user.full_name }}</strong><span class="role-pill">{{ user.role }}</span></div>
+              {% if not setup_in_progress %}<a href="{% url 'account' %}">Account settings</a>{% endif %}
+              <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Log out</button></form>
+            </div>
+          </details>
         {% elif not setup_in_progress %}
           <a class="button ghost compact" href="{% url 'login' %}" aria-label="Staff / volunteer login"><span class="login-full-label">Staff / volunteer login</span><span class="mobile-account-label">Sign in</span></a>
         {% endif %}

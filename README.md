@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-This release updates mobile navigation, makes animal search layouts switch in place, improves banner visibility and reports upload chunking and gallery limits in System Information. This release has no new database migrations.
+This release preserves banner framing across screen sizes, adds Desktop and Mobile live previews, and adapts the account menu as available width changes. This release has no new database migrations.
 
 ## Install with Docker Compose
 
@@ -187,7 +187,7 @@ Each selected branding image uploads once, with progress, into a private tempora
 
 Selecting an image, removing a saved image or moving/resizing a crop starts the shared `PHOTO_BATCH_TTL_MINUTES` timer (30 minutes by default). Opening the page, resizing the window and name/color-only edits do not. Pending references are restricted to their administrator, asset type and unexpired session. Invalid forms retain pending files and crops for retry. Saving applies all settings/crops in one transaction, clears temporary uploads and reopens the settings editor. Each branding section lets Administrators download the saved original using its upload filename. Unset or missing originals show **Original unavailable**. Cancel changes and Discard image changes remove the session's pending files. Discard image changes restores the form with unsaved name/colors kept; Cancel changes abandons all unsaved settings. Saved branding is unchanged by either action; abandoned sessions become unusable at expiry and are removed at startup, opportunistically or by the same cleanup service as animal uploads (`PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES`, default 60). Unused selections from the same session are removed with it.
 
-Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage banner uses a light tint over the visible image and a darker surface behind the headline. On narrow screens the image sits above the copy.
+Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage displays the full saved banner crop in a lightly tinted strip above the copy. Desktop and Mobile in Organization settings preview the same component and show pending banner crop changes before saving.
 
 ## Environment and reverse proxy
 

@@ -12,6 +12,7 @@ def organization(request):
             "org": org,
             "measurement_units": preferred_units(request),
             "app_version": settings.APP_VERSION,
+            "branding_banner_size": settings.BRANDING_BANNER_SIZE,
             "is_demo": bool(installation and installation.mode == "demo"),
             "setup_in_progress": bool(installation and not installation.is_complete),
             **(favicon_urls(org) if org else {}),

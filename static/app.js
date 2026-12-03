@@ -895,6 +895,30 @@ if (brandingForm) {
     const fileInput = $(`[name="${kind}_upload"]`, cropper);
     const cropInput = $(`[name="${kind}_crop"]`, cropper);
     const pendingInput = $(`[name="${kind}_pending_token"]`, cropper);
+    const removeInput = $(`[name="${kind}_remove"]`, cropper);
+    const banner = kind === 'banner' ? $('[data-live-banner]', brandingForm) : null;
+    const bannerCrop = banner?.querySelector('[data-live-banner-crop]');
+    const bannerSource = banner?.querySelector('img');
+    const ratio = Number(cropper.dataset.ratio || 1);
+    const renderBannerCrop = () => {
+      if (!bannerCrop) return;
+      banner.hidden = Boolean(removeInput?.checked);
+      if (banner.hidden || !image.naturalWidth || !image.naturalHeight) {
+        if (!bannerSource.getAttribute('src') && bannerCrop.hidden) banner.hidden = true;
+        return;
+      }
+      const crop = JSON.parse(cropInput.value || '{}');
+      if (!(crop.width > 0 && crop.height > 0)) return;
+      const context = bannerCrop.getContext('2d', {alpha:false});
+      if (!context) return;
+      bannerCrop.width = 720;
+      bannerCrop.height = Math.max(1, Math.round(720 / ratio));
+      context.drawImage(image, crop.x * image.naturalWidth, crop.y * image.naturalHeight,
+        crop.width * image.naturalWidth, crop.height * image.naturalHeight,
+        0, 0, bannerCrop.width, bannerCrop.height);
+      bannerSource.hidden = true;
+      bannerCrop.hidden = false;
+    };
     let previewVersion = 0;
     let previewRequest = null;
     let previewController = null;
@@ -904,13 +928,14 @@ if (brandingForm) {
       image,
       selection,
       cropInput,
-      ratio: Number(cropper.dataset.ratio || 1),
+      ratio,
       maxWidth: kind === 'banner' ? 900 : 430,
       maxHeight: kind === 'banner' ? 520 : 520,
     });
     const imageReady = (useStoredCrop = false) => {
       if (!controller.layout(useStoredCrop)) return;
       placeholder.hidden = true;
+      if (!useStoredCrop) renderBannerCrop();
     };
     const storedPreviewUnavailable = () => {
       image.hidden = true;
@@ -927,8 +952,12 @@ if (brandingForm) {
         image.addEventListener('error', storedPreviewUnavailable, {once: true});
       }
     }
-    $(`[name="${kind}_remove"]`, cropper)?.addEventListener('change', () => { startImageSession().catch((error) => { status.textContent = error.message; }); });
-    cropInput.addEventListener('cropchange', () => { startImageSession().catch((error) => { status.textContent = error.message; }); });
+    const cropUpdated = () => {
+      renderBannerCrop();
+      startImageSession().catch((error) => { status.textContent = error.message; });
+    };
+    removeInput?.addEventListener('change', cropUpdated);
+    cropInput.addEventListener('cropchange', cropUpdated);
 
     fileInput?.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
@@ -976,11 +1005,6 @@ if (brandingForm) {
             imageReady(false);
             pendingInput.value = result.pending_token;
             status.textContent = `Uploaded ${file.name}. Move or resize the selection to choose the area to show.`;
-            if (kind === 'banner') {
-              const banner = $('[data-live-banner]', brandingForm);
-              banner?.style.setProperty('--banner-image', `url("${result.preview_url}")`);
-              banner?.classList.add('has-banner');
-            }
             if (kind === 'logo') {
               const logo = $('[data-live-logo]', brandingForm); if (logo) { logo.src = result.preview_url; logo.hidden = false; }
               const fallback = $('[data-live-logo-fallback]', brandingForm); if (fallback) fallback.hidden = true;

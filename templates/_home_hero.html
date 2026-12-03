@@ -1,0 +1,16 @@
+<section class="hero">
+  <div class="hero-photo" style="--banner-ratio: {{ branding_banner_size.0 }} / {{ branding_banner_size.1 }}"{% if preview %} data-live-banner{% endif %}{% if not org.banner %} hidden{% endif %}>
+    {% if preview %}<canvas data-live-banner-crop hidden aria-label="Selected banner crop" role="img"></canvas>{% endif %}
+    <img {% if org.banner %}src="{{ org.banner.url }}"{% else %}hidden{% endif %} alt="">
+  </div>
+  <div class="hero-copy">
+    <div>
+      <span class="eyebrow light">Find your next companion</span>
+      {% if preview %}<h2 class="hero-title">Every trail is better with a friend.</h2>{% else %}<h1 class="hero-title">Every trail is better with a friend.</h1>{% endif %}
+    </div>
+    <div class="hero-action">
+      <p>Meet animals currently available for adoption and discover who might be the perfect fit for your family.</p>
+      {% if preview %}<span class="button warm">Browse available animals →</span>{% else %}<a class="button warm" href="{% url 'animals' %}">Browse available animals →</a>{% endif %}
+    </div>
+  </div>
+</section>
