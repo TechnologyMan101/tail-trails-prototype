@@ -962,7 +962,7 @@ if (brandingForm) {
             imageReady(false);
             pendingInput.value = result.pending_token;
             status.textContent = `Uploaded ${file.name}. Move or resize the selection to choose the area to show.`;
-            if (kind === 'banner') $('[data-live-banner]', brandingForm)?.style.setProperty('background-image', `linear-gradient(#173d32b8,#173d32b8),url("${result.preview_url}")`);
+            if (kind === 'banner') $('[data-live-banner]', brandingForm)?.style.setProperty('--banner-image', `url("${result.preview_url}")`);
             if (kind === 'logo') {
               const logo = $('[data-live-logo]', brandingForm); if (logo) { logo.src = result.preview_url; logo.hidden = false; }
               const fallback = $('[data-live-logo-fallback]', brandingForm); if (fallback) fallback.hidden = true;

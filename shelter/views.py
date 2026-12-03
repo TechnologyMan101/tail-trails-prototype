@@ -351,16 +351,26 @@ def photo_form_redirect(request, destination):
 @roles("Administrator", "Employee")
 @never_cache
 @transaction.atomic
-def animal_edit(request, pk=None):
+def animal_edit(request, pk=None, suggestion_id=None):
     animals = Animal.objects.select_for_update() if request.method == "POST" else Animal.objects
     animal = get_object_or_404(animals, pk=pk) if pk else None
     lease = active_lease(request, animal) if animal and request.method == "POST" else None
     lock_lost = bool(animal and request.method == "POST" and not lease)
     lock_context = editor_context(request, animal, lease)
+    suggestion = None
+    if suggestion_id is not None:
+        suggestion = get_object_or_404(
+            Submission.objects.select_related("user"), pk=suggestion_id, animal=animal
+        )
+        if not suggestion.written_suggestions:
+            raise Http404
     before = {}
     transfer = None
     transfer_error = None
     skipped = preflight_duplicate_count(request) if request.method == "POST" else 0
+    editor_url = reverse("animal_edit", args=[pk]) if pk else reverse("animal_new")
+    if suggestion:
+        editor_url = reverse("animal_edit_suggestion", args=[animal.pk, suggestion.pk])
     if request.method == "POST":
         try:
             # A completed receipt can be replayed after a successful save releases
@@ -392,6 +402,10 @@ def animal_edit(request, pk=None):
         if not lock_lost and form.is_valid():
             try:
                 with transaction.atomic():
+                    if suggestion:
+                        suggestion = get_object_or_404(Submission.objects.select_for_update(), pk=suggestion.pk)
+                        if suggestion.status != "Pending":
+                            raise ValidationError("The suggestion is no longer pending.", code="suggestion_reviewed")
                     if animal:
                         # Recheck under lock after validation to reject stale editor saves.
                         locked = Animal.objects.get(pk=animal.pk)
@@ -418,11 +432,10 @@ def animal_edit(request, pk=None):
                         and publish_ids == published and requested_cover in (None, cover.pk if cover else None)
                         and all(getattr(obj, field) == getattr(locked, field) for field in before)
                     ):
-                        edit_url = reverse("animal_edit", args=[obj.pk])
-                        consume_transfer(transfer, request, {"redirect_url": edit_url})
+                        consume_transfer(transfer, request, {"redirect_url": editor_url})
                         lease.delete()
                         messages.info(request, duplicate_photo_message(duplicates) + " No changes were saved.")
-                        return photo_form_redirect(request, edit_url)
+                        return photo_form_redirect(request, editor_url)
                     confirming_deceased = (
                         obj.status == "Deceased" and not form.was_deceased
                     )
@@ -495,6 +508,13 @@ def animal_edit(request, pk=None):
                         if uploads
                         else None
                     )
+                    if suggestion:
+                        suggestion.status = "Accepted"
+                        suggestion.reviewed_by = request.user
+                        suggestion.reviewed_at = timezone.now()
+                        suggestion.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+                if suggestion:
+                    messages.success(request, "Suggestion accepted and archived.")
                 if duplicates:
                     messages.info(request, duplicate_photo_message(duplicates))
                 destination = reverse("photo_batch_crop", args=[batch.pk]) if batch else reverse("animal_profile", args=[obj.pk])
@@ -510,7 +530,10 @@ def animal_edit(request, pk=None):
                 messages.success(request, f"Animal profile {obj.animal_id} saved.")
                 return photo_form_redirect(request, destination)
             except ValidationError as exc:
-                form.add_error("photos", " ".join(exc.messages))
+                if suggestion and getattr(exc, "code", None) == "suggestion_reviewed":
+                    form.add_error(None, "This suggestion has already been reviewed. Open the profile editor separately to make further changes.")
+                else:
+                    form.add_error("photos", " ".join(exc.messages))
     else:
         form = AnimalForm(
             instance=animal,
@@ -541,6 +564,8 @@ def animal_edit(request, pk=None):
             **lock_context,
             "form": form,
             "animal": animal,
+            "suggestion": suggestion,
+            "editor_url": editor_url,
             "photo_duplicates_skipped": skipped,
             "max_photo_bytes": settings.MAX_PHOTO_SIZE_MB * 1024 * 1024,
             "selected_primary_id": selected_primary_id,
@@ -1012,31 +1037,22 @@ def contribution_detail(request, pk):
 
 @require_POST
 @roles("Administrator", "Employee")
-def review_submission(request, pk, action):
-    if action not in {"accept", "reject"}:
-        raise Http404
+def reject_submission(request, pk):
     with transaction.atomic():
         submission = get_object_or_404(
             Submission.objects.select_for_update(), pk=pk, status="Pending"
         )
-        submission.status = "Accepted" if action == "accept" else "Rejected"
-        submission.rejection_reason = (
-            request.POST.get("reason", "").strip()[:1000] if action == "reject" else ""
-        )
+        if not submission.written_suggestions:
+            raise Http404
+        submission.status = "Rejected"
+        submission.rejection_reason = request.POST.get("reason", "").strip()[:1000]
         submission.reviewed_by = request.user
         submission.reviewed_at = timezone.now()
         submission.save(
             update_fields=["status", "rejection_reason", "reviewed_by", "reviewed_at"]
         )
-    messages.success(
-        request,
-        "Suggestion filed as "
-        + submission.status.lower()
-        + ". The animal profile was not changed. Photos are reviewed separately.",
-    )
-    return redirect(
-        reverse("submissions") + "?kind=suggestions&status=" + submission.status
-    )
+    messages.success(request, "Suggestion rejected.")
+    return redirect(reverse("submissions") + "?kind=suggestions&status=Rejected")
 
 
 @require_POST
@@ -1526,7 +1542,7 @@ def branding_preview(request, kind):
             )
             try:
                 return FileResponse(
-                    pending.preview.open("rb"), content_type="image/jpeg"
+                    pending.preview.open("rb")
                 )
             except OSError:
                 raise Http404
@@ -1542,7 +1558,11 @@ def branding_preview(request, kind):
     else:
         return JsonResponse({"error": "Method not allowed."}, status=405)
     try:
-        return HttpResponse(branding_preview_bytes(raw), content_type="image/jpeg")
+        transparent = kind != "banner"
+        return HttpResponse(
+            branding_preview_bytes(raw, transparent=transparent),
+            content_type="image/png" if transparent else "image/jpeg",
+        )
     except ValidationError as exc:
         return JsonResponse({"error": " ".join(exc.messages)}, status=400)
 

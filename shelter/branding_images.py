@@ -103,6 +103,8 @@ def _render(raw, kind, crop):
     try:
         with Image.open(io.BytesIO(raw)) as opened:
             image = ImageOps.exif_transpose(opened)
+            if kind != "banner":
+                image = image.convert("RGBA")
             target = _target_size(kind)
             image = image.crop(_crop_box(image, crop, target))
             image = image.resize(target, Image.Resampling.LANCZOS)
@@ -125,22 +127,24 @@ def _render(raw, kind, crop):
                     progressive=True,
                 )
                 return output.getvalue(), ".jpg"
-            image = image.convert("RGBA")
             image.save(output, format="PNG", optimize=True)
             return output.getvalue(), ".png"
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ValidationError("The branding image could not be processed.") from exc
 
 
-def branding_preview_bytes(raw):
+def branding_preview_bytes(raw, *, transparent=False):
     raw = branding_raster_bytes(raw)
     try:
         with Image.open(io.BytesIO(raw)) as opened:
             image = ImageOps.exif_transpose(opened).convert("RGBA")
             image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            if transparent:
+                image.save(output, format="PNG", optimize=True)
+                return output.getvalue()
             background = Image.new("RGBA", image.size, (245, 247, 246, 255))
             background.alpha_composite(image)
-            output = io.BytesIO()
             background.convert("RGB").save(
                 output, format="JPEG", quality=88, optimize=True
             )

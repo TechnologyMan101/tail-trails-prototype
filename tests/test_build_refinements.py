@@ -131,6 +131,30 @@ class BrandingLifecycleTests(EditorTestCase):
             self.client.force_login(non_admin)
             self.assertEqual(self.client.get(reverse("branding_original", args=["logo"])).status_code, 403)
 
+    def test_logo_alpha_survives_preview_save_and_reload(self):
+        image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+        image.paste((240, 100, 50, 255), (35, 35, 65, 65))
+        content = io.BytesIO()
+        image.save(content, "PNG")
+        url = reverse("branding_preview", args=["logo"])
+        preview = self.client.post(
+            url, {"image": SimpleUploadedFile("transparent.png", content.getvalue(), content_type="image/png")}
+        ).json()
+        response = self.client.get(preview["preview_url"])
+        self.assertEqual(response["Content-Type"], "image/png")
+        with Image.open(io.BytesIO(b"".join(response.streaming_content))) as decoded:
+            self.assertEqual(decoded.getpixel((0, 0))[3], 0)
+        self.assertEqual(
+            self.save(self.save_data(logo_pending_token=preview["pending_token"])).status_code,
+            200,
+        )
+        with Organization.current().logo.open("rb") as saved, Image.open(saved) as decoded:
+            self.assertEqual(decoded.getpixel((0, 0))[3], 0)
+        response = self.client.get(url)
+        self.assertEqual(response["Content-Type"], "image/png")
+        with Image.open(io.BytesIO(response.content)) as decoded:
+            self.assertEqual(decoded.getpixel((0, 0))[3], 0)
+
     def test_all_assets_save_by_reference_without_reupload_and_preserve_aspect(self):
         tokens = {}
         temporary = []

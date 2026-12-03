@@ -560,14 +560,14 @@ table(
     [0.85, 2.65, 3.6],
 )
 para(
-    "Branding uses the same fixed-image 3 x 3 selector without stretching non-square sources. Each selected image uploads once with progress into a private temporary session. Save sends its reference and crop coordinates, with processing status beside Save settings. Image selection, removal and deliberate crop changes start the configured timer. Page layout, resizing and name/color-only changes do not. The notice separates the countdown and a distinct discard button. The preview includes sample navigation/cards and a general Cancel action. Static SVG logos are rasterized without external resources (512 KiB limit). References are restricted by administrator, asset type and expiry. Image-only discard keeps unsaved name/colors; general Cancel discards all unsaved settings. Both discard and successful saves remove temporary files. Abandoned sessions use the animal-upload expiry and cleanup schedule. Atomic saves apply all settings and crops; validation failures retain drafts for retry. Settings reopen for editing after a save once a new lock is granted. Administrators can download retained originals, with an unavailable state for missing files. Favicon fallback is dedicated icon, then logo, then a color-matched heart.",
+    "Branding images upload once into a private temporary session. Saving sends crop coordinates and upload references. Selecting or removing an image or editing a crop starts the timer. Image-only discard preserves unsaved name and colors. Successful saves and discard remove temporary files. Validation failures retain drafts for retry. Settings reopen for editing once a new lock is granted. Administrators can download retained originals. Logo previews preserve transparency, and static SVG logos are rasterized within a 512 KiB limit. The favicon uses the dedicated icon, the logo, or a default heart. Banner and login shading follow the primary color. Public and staff photo dialogs share dark, high-contrast controls.",
     "small",
 )
 
 # 6
 page("6. Volunteer contributions and hours")
 head("Submission and review")
-para("Written suggestions and photo candidates are reviewed independently. Accepting a suggestion files it as reviewed without editing the animal. Staff make any desired record changes through the normal editor. Rejected suggestions are filed separately; review reasons remain staff-only.")
+para("Written suggestions and photo candidates are reviewed independently. Staff review suggestions alongside the profile editor and enter any desired changes. A successful save archives the suggestion in the same transaction. Rejected suggestions are filed separately; review reasons remain staff-only.")
 para("The Photos queue has separate Pending/Approved/Rejected tabs. All tabs group by animal. Pending groups offer select-all on the current page. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
 para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions previews up to three photos with a tile to open the full set. Empty sections and omitted fields are hidden. Own-contribution media stays private. The picker uses SHA-256 to skip exact duplicates before upload. The server rechecks received bytes against saved originals. Volunteer lookups include published photos and their own contributions. Duplicate-only unchanged forms do not save.")
 para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos with expandable long rejection reasons, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
@@ -710,7 +710,7 @@ head("Release checks and maintenance")
 head("Release verification")
 if args.verified_tests is not None:
     para(
-        f"{args.verified_tests} Django tests passed on Python {PYTHON} with SQLite for this release. Coverage includes required medical selections, rejection of negative quantities, database installation, Demo/Production setup, restart behavior, permanent status, permissions, image processing, approval capacity, hours and deployment configuration."
+        f"{args.verified_tests} Django tests passed on SQLite for this release. Coverage includes required medical selections, rejection of negative quantities, database installation, Demo/Production setup, restart behavior, permanent status, permissions, image processing, approval capacity, hours and deployment configuration."
     )
 else:
     para(

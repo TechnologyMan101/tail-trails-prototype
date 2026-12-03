@@ -878,7 +878,7 @@ class TailTrailsTests(EditorTestCase):
     def test_lightbox_prevents_dialog_and_page_scrolling(self):
         css = (settings.BASE_DIR / "static" / "style.css").read_text()
         script = (settings.BASE_DIR / "static" / "app.js").read_text()
-        self.assertIn(".gallery-lightbox{overflow:hidden!important", css)
+        self.assertRegex(css, r"(?s)\.photo-dialog\{[^}]*overflow:hidden")
         self.assertIn(
             ".lightbox-open,.lightbox-open body{overflow:hidden!important}", css
         )
@@ -1142,7 +1142,7 @@ class TailTrailsTests(EditorTestCase):
 
     def test_profile_gallery_does_not_crop_generated_orientation(self):
         css = (settings.BASE_DIR / "static" / "style.css").read_text()
-        self.assertIn(".gallery-main img{object-fit:contain!important}", css)
+        self.assertRegex(css, r"\.gallery-main img\{[^}]*object-fit:contain")
 
     def test_staff_can_choose_an_existing_cover_photo(self):
         self.login(self.employee)
@@ -1291,22 +1291,36 @@ class TailTrailsTests(EditorTestCase):
         self.assertEqual(candidates[1].status, "Pending")
         self.assertEqual(sub.status, "Pending")
 
-    def test_accepting_suggestion_never_updates_animal(self):
+    def test_suggestion_remains_pending_until_editor_saves(self):
         sub = Submission.objects.create(
             animal=self.available,
             user=self.volunteer,
             observations="Calm during brushing",
         )
-        before = self.available.behavior_notes
         self.login(self.employee)
+        url = reverse("animal_edit_suggestion", args=[self.available.pk, sub.pk])
+        self.assertContains(self.client.get(reverse("submissions")), url)
+        mismatched = reverse("animal_edit_suggestion", args=[self.hidden.pk, sub.pk])
+        self.assertEqual(self.client.get(mismatched).status_code, 404)
+        page = self.client.get(url)
+        self.assertContains(page, "Calm during brushing")
+        self.assertEqual(Submission.objects.get(pk=sub.pk).status, "Pending")
+        invalid = self.client.post(url, self.animal_form_data(name=""))
+        self.assertContains(invalid, "Calm during brushing")
+        self.assertEqual(Submission.objects.get(pk=sub.pk).status, "Pending")
         response = self.client.post(
-            reverse("review_submission", args=[sub.pk, "accept"])
+            url, self.animal_form_data(behavior_notes="Staff-assessed behavior")
         )
         self.assertEqual(response.status_code, 302)
         sub.refresh_from_db()
         self.available.refresh_from_db()
         self.assertEqual(sub.status, "Accepted")
-        self.assertEqual(self.available.behavior_notes, before)
+        self.assertEqual(sub.reviewed_by, self.employee)
+        self.assertEqual(self.available.behavior_notes, "Staff-assessed behavior")
+        stale = self.client.post(url, self.animal_form_data(name="Second review"))
+        self.assertContains(stale, "This suggestion has already been reviewed.")
+        self.available.refresh_from_db()
+        self.assertNotEqual(self.available.name, "Second review")
 
     def test_reverse_proxy_prefix(self):
         from config.wsgi import application

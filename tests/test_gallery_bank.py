@@ -43,10 +43,12 @@ class GalleryBankTests(EditorTestCase):
         self.client.force_login(self.employee)
         before = self.available.behavior_notes
         self.client.post(
-            reverse("review_submission", args=[photo.submission_id, "accept"])
+            reverse("animal_edit_suggestion", args=[photo.submission.animal_id, photo.submission_id]),
+            fixtures.TailTrailsTests.animal_form_data(self, behavior_notes=before),
         )
         photo.refresh_from_db()
         self.available.refresh_from_db()
+        self.assertEqual(photo.submission.status, "Accepted")
         self.assertEqual(photo.status, "Pending")
         self.assertEqual(self.available.behavior_notes, before)
         self.client.post(
@@ -207,7 +209,7 @@ class GalleryBankTests(EditorTestCase):
         )
         self.assertEqual(
             self.client.post(
-                reverse("review_submission", args=[photo.submission_id, "accept"])
+                reverse("animal_edit_suggestion", args=[photo.submission.animal_id, photo.submission_id])
             ).status_code,
             403,
         )

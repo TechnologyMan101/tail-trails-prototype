@@ -95,7 +95,8 @@ def stage_upload(request, kind, upload):
     validate_branding_upload(upload, kind)
     upload.seek(0)
     raw = upload.read()
-    preview = branding_preview_bytes(raw)
+    transparent = kind != "banner"
+    preview = branding_preview_bytes(raw, transparent=transparent)
     session = current_session(request)
     if session is None:
         session = start_session(request)
@@ -120,7 +121,9 @@ def stage_upload(request, kind, upload):
                 pending.original_filename, ContentFile(raw), save=False
             )
             created.append((pending.original.name, pending.original.storage))
-            pending.preview.save("preview.jpg", ContentFile(preview), save=False)
+            pending.preview.save(
+                "preview.png" if transparent else "preview.jpg", ContentFile(preview), save=False
+            )
             created.append((pending.preview.name, pending.preview.storage))
             pending.save()
             return pending

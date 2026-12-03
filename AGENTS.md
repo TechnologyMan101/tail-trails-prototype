@@ -7,7 +7,8 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 ## Implementing changes
 
 - Trace affected forms, views, templates, JavaScript, models and tests together. Enforce permissions and validation in Python; browser behavior supplements them.
-- Employees and Administrators maintain animal records and see read-only per-animal history. Do not introduce a global admin activity log.
+- Employees and Administrators maintain animal records and can view paginated, read-only per-animal history. The project scope excludes a global admin activity log. Keep confirmed Deceased status, reason and confirmation details permanent.
+- Vaccination, heartworm and flea status are required, start blank and offer Unknown. Vaccination notes were removed.
 - Keep Kennel, Foster Contact and Litter Information in their own responsive conditional sections. Foster uses name/phone/email, with phone/email required and contact details staff-only. Nursing requires litter size; estimated DOB and estimated weaning date are optional. Keep browser and server rules synchronized.
 - Use optional known-value checkboxes for staff and volunteer Temperament/Good With. Empty official selections display as Unknown. Energy level is optional Low/Medium/High, with the editor behavior fields and volunteer updates. Preserve energy through photo finalization and cancellation. Mark private editor fields according to the staff profile visibility rules.
 - Volunteer observation/choice/note/photo fields are individually optional; require at least one meaningful field or photo. Checkbox suggestions contain known choices only.
@@ -20,10 +21,14 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Branding images upload once into private BrandingUploadSession/PendingBrandingUpload records. Final saves send tokens/crops, not the files again. Validate owner, asset kind and expiry; keep drafts on validation failure, and clean pending files on success, discard or expiry using the shared cleanup schedule. Apply settings/crops atomically and defer replaced-file deletion until commit.
 - Store weights/heights as kg (3 decimals) and cm (1 decimal). DEFAULT_MEASUREMENT_UNITS defaults to imperial; browser preferences may override it. Unit switches must not rewrite authoritative inputs or round saved values. Use one Measurements selector for both editing sub-boxes. Profile unit changes update in place, preserve scroll/search context and respect standard digit limits. Recorded/conversion notes belong only in the editor. Match server/browser half-up conversions. Weeks accept only whole ages; Months/Years allow one decimal.
 - Crop help should describe choosing the visible area, without pipeline details. Image-only cancellation must preserve other work: staff profiles stay saved, volunteer text returns to the form without submitting, and branding name/colors survive image discard. General branding Cancel discards all unsaved settings.
-- Compare exact original bytes within each upload and against that animal’s bank. Check volunteer uploads against the contributor’s own active photos. Run checksum preflight in the picker. Volunteer preflight may only match published bank images and their own active contributions. Keep the full server-side check against received bytes. Skip writes for duplicate-only unchanged forms. Recheck before crop finalization and bank approval. Physical files remain independent when an upload is allowed. Text suggestions are Accepted/Rejected separately from per-photo approval. Never apply suggestion fields to animal records automatically. Photo approval adds only to the unpublished bank. Lock the animal and recheck capacity on all bank mutations. Keep cross-user and cross-workflow deletion/re-upload coverage.
-- Existing animal and organization editors require a per-tab lease held by the account and login session. Serialize acquisition, renewal, release and protected writes on the target row. Check the saved revision before enabling a waiting editor. Keep validation errors editable, preserve the stale form for copying after lock loss and release after successful saves. Django admin is read-only for protected records. Volunteer suggestions and review queues do not acquire editor leases.
-- The PWA service worker caches only its generic offline fallback. Keep records, media, authentication, writes and uploads on the normal network path.
-- Keep uploaded originals private. Rasterize supported static SVG logos; never serve uploaded SVG markup directly or permit external resource fetching.
+- Compare exact original bytes within each upload and against that animal’s bank. Check volunteer uploads against the contributor’s own active photos. Run checksum preflight in the picker. Volunteer preflight may only match published bank images and their own active contributions. Keep the full server-side check against received bytes. Skip writes for duplicate-only unchanged forms. Recheck before crop finalization and bank approval. Physical files remain independent when an upload is allowed.
+- **Review and edit profile** opens the animal editor with the volunteer’s written suggestion in a sticky reference panel on wide screens and a collapsible panel above the form at narrower widths. Staff enter their own edits. **Save profile and accept suggestion** archives the suggestion in the same transaction as the profile save. Opening, canceling or failing validation leaves it Pending. Rejecting is a separate action with an optional staff-only reason. Photo approval adds only to the unpublished bank. Review of written suggestions and photos stays independent. Lock the animal and recheck capacity on bank mutations.
+- Existing animal and organization editors require a per-tab lease held by the account and login session. Serialize acquisition, renewal, release and protected writes on the target row. Check the saved revision before enabling a waiting editor. Keep validation errors editable, preserve the stale form for copying after lock loss and release after successful saves. Django admin is read-only for protected records. A staff member enters the normal per-animal lease workflow when opening the editor from a suggestion. Volunteer contribution forms and review lists stay outside that workflow. Organization settings request a new lock automatically after saving and on reload. Preserve lock contention between tabs, including tabs signed in as the same account.
+- Keep uploaded originals private. Rasterize supported static SVG logos without external resources and serve only the rasterized image. Preserve PNG and SVG logo transparency in pending and saved previews and published logos. Keep crop previews at normal brightness during lock checks. Verify upload, reload, replacement and removal for the logo, banner and browser icon.
+- Use organization theme colors for the banner shading, login and informational notices. Preserve distinct styling for errors and other semantic states. Keep dark viewer surfaces subtly tinted and controls opaque and legible. Share the public and staff viewer control styling while retaining each viewer’s own labels.
+- Keep long organization names readable on narrow screens. Let the header wrap and keep sign-in and account actions usable. Put the thumbnail strip in normal flow so it cannot overlap the inline gallery or leave reserved padding when there is a single photo.
+- Uploaded-photo thumbnails in contribution details, staff photo review and the animal editor open the shared viewer. Buttons, arrow keys and swipes browse the full authorized group across thumbnail pages and show the current position. Removed items keep their position with an Image no longer available placeholder. Load a single processed image record at a time. Original downloads remain staff-only.
+- The installed PWA uses the website’s sign-in flow and access rules. Serve installation over HTTPS, with localhost available for browser tests. Cache only the generic offline retry screen. Keep records, media, authentication, writes and uploads on the normal network path.
 
 ## First-run setup
 
@@ -35,28 +40,33 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 
 ## Verification
 
-Run checks appropriate to the change in an environment with the locked application dependencies:
+Use the locked application dependencies. For code releases, run the complete Django suite on isolated SQLite and PostgreSQL test databases and run all repository JavaScript checks. Use the packaged Python version when available and record the actual interpreter version, database and browser used. Never point a test, migration check or smoke test at production data. Use the Compose and PowerShell commands in README.md and GIT_WORKFLOW.md as applicable.
 
 ```sh
-DB_ENGINE=sqlite python manage.py test
+DB_ENGINE=sqlite python manage.py test --noinput
 DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
-node --check static/app.js
-node tests/test_upload_transport.js
-node tests/test_unsigned_inputs.js
-node tests/test_branding_ui.js
-node tests/test_photo_viewer.js
-node tests/test_public_gallery.js
-node tests/test_common_controls.js
-node tests/test_submission_picker.js
-node tests/test_measurement_controls.js
+# Run with an isolated PostgreSQL server and test connection settings.
+DB_ENGINE=postgres python manage.py test --noinput
+for script in static/*.js; do node --check "$script" || exit 1; done
+for script in tests/*.js; do node "$script" || exit 1; done
 ```
 
-DB_ENGINE=sqlite selects an isolated local test database; it is optional when merely importing/committing packaged source. Node checks use built-in modules. Test role boundaries, validation failures and retries, filtering/pagination/context preservation, retained photo references, and permanent-status rules when touched. Docker/PostgreSQL and browser smoke tests are separate; state which were actually run. Never claim unrun checks passed.
+Use a real browser against the local app for UI or workflow changes. Check desktop and a narrow portrait viewport such as 320 CSS pixels. Verify the affected roles, input validation, status messages, keyboard and touch controls, layout and navigation through the normal entry points. Emulation and physical-device tests are separate. Report which checks actually ran.
+
+| Area changed | Regression checks |
+| --- | --- |
+| Suggestions and editing | Open a pending suggestion from the queue, read it alongside the form, cancel and fail validation, then save explicit staff edits. Confirm that only a successful save archives it and pending photos still need review. Exercise a concurrent review and a second editor tab. |
+| Branding and locks | Use transparent artwork and a visibly different primary color. Check staged and saved previews, the header, banner, login and notices. Test crop save, immediate re-edit, removal after reload, and lock contention from a second tab. |
+| Galleries and uploads | Check light and dark photos, navigation below the fullscreen image, thumbnail spacing, keyboard and touch navigation, and position counts. Verify unavailable slots, role boundaries, private originals, duplicates, retries, and cleanup when those paths change. |
+| PWA | Check installability, launch and sign-in, generic offline fallback and recovery. Inspect service-worker storage for the fallback only. |
+| Database and deployment | Confirm the migration check is clean. Exercise a fresh setup and an upgrade from an existing test build when touching schema, startup or deploy behavior. Verify persisted records, setup state and media, including permanent Deceased safeguards. |
+
+For a documentation-only repackage, validate the changed document and inspect the archive. Confirm the expected file is the only changed archive member when the user asks for a single-file change. Check the embedded VERSION and ZIP integrity. Reuse previously reported application test results with clear attribution to the unchanged code. Rerun application suites when the code changed or the user requests them.
 
 ## Staging and releases
 
 - If the user requests staging or discussion before packaging, finish and verify the staged code, but do not regenerate the release ZIP or overview PDF until that discussion is complete and the user authorizes packaging.
-- VERSION is the single runtime/PDF build identifier. At release, use the user's local release date in YYYY.MM.DD.N form and increment N for each package that day, including documentation-only packages. Update example version literals in GIT_WORKFLOW.md consistently.
+- VERSION is the single runtime/PDF build identifier. For a new build, use the user’s local release date in YYYY.MM.DD.N form and increment N for that day. Update the example version literals in GIT_WORKFLOW.md. If the user requests a same-build repackage, keep VERSION and any unaffected companion file intact.
 - Update README.md and the narrative in tools/build_overview.py to describe the final implementation and its limitations. Keep Linux/macOS and Windows Git instructions and task-specific dependency lists.
 - Package the source under exactly one top-level tail-trails/ folder, including this file, the PDF generator, its fonts/licenses, the initial schema and both HTTPS reverse-proxy examples. Exclude .env, real database/upload contents, virtual environments, caches, collected static files and test output. Keep only .gitkeep in data/, uploads/ and postgres-data/.
 
@@ -69,8 +79,6 @@ python -m pip install reportlab
 python tools/build_overview.py --output Tail_Trails_Architecture_Overview.pdf --verified-tests N
 ```
 
-Use --verified-tests only for a test count actually verified for the implementation; otherwise omit it. The requested typography is embedded Liberation Sans regular/bold for body/headings and DejaVu Sans Mono for code and the source tree. Fonts and licenses are in tools/fonts/. Preserve tree branch glyphs and actual monospace alignment. Background callouts/code panels must use layout-aware padded containers so they cannot overlap preceding text. Keep headings and content together and prevent orphaned blocks.
+Pass --verified-tests only for a count verified against the actual application code. Reuse the existing PDF for a same-build repackage if its contents still apply. The requested typography is embedded Liberation Sans regular/bold for body/headings and DejaVu Sans Mono for code and the source tree. Fonts and licenses are in tools/fonts/. Preserve tree branch glyphs and actual monospace alignment. Background callouts/code panels must use layout-aware padded containers so they cannot overlap preceding text. Keep headings and content together and prevent orphaned blocks.
 
 Render every PDF page, inspect the rendered output, and verify page count, build identifier, tree glyphs and embedded fonts before delivery. Fix clipping, overlap, missing glyphs and accidental blank/orphan pages. Update the reusable generator, not only the emitted PDF. Deliver the release ZIP and requested overview PDF, preserving existing file identities when updating shared artifacts.
-
-Uploaded-photo thumbnails in contribution details, staff photo review and the animal editor open an accessible shared viewer. Previous/Next, arrow keys and touch swipes browse the full authorized group across thumbnail pages, with a current/total index. Removed contribution photos retain their place with an Image no longer available placeholder; missing image requests receive the same treatment. Only one processed image record is requested at a time; original downloads retain their staff-only authorization.
