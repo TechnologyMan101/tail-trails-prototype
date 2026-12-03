@@ -28,33 +28,37 @@
         {% if org.logo %}<img src="{{ org.logo.url }}" alt="">{% else %}<span class="brand-mark">♥</span>{% endif %}
         <span>{{ org.name|default:'Tail Trails' }}</span>
       {% if setup_in_progress %}</div>{% else %}</a>{% endif %}
+      {% if user.is_authenticated or not setup_in_progress and request.resolver_match.url_name != 'login' %}
       <div class="top-actions">
         {% if user.is_authenticated %}
           <span class="role-pill">{{ user.role }}</span>
-          <details class="user-menu"><summary>{{ user.full_name }}</summary><div>{% if not setup_in_progress %}<a href="{% url 'account' %}">Account settings</a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Log out</button></form></div></details>
+          <details class="user-menu"><summary aria-label="Account menu for {{ user.full_name }}"><span class="account-name">{{ user.full_name }}</span><span class="mobile-account-label">Account</span><span aria-hidden="true">⌄</span></summary><div>{% if not setup_in_progress %}<a href="{% url 'account' %}">Account settings</a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-button">Log out</button></form></div></details>
         {% elif not setup_in_progress %}
-          <a class="button ghost compact" href="{% url 'login' %}">Staff / volunteer login</a>
+          <a class="button ghost compact" href="{% url 'login' %}" aria-label="Staff / volunteer login"><span class="login-full-label">Staff / volunteer login</span><span class="mobile-account-label">Sign in</span></a>
         {% endif %}
       </div>
+      {% endif %}
     </div>
   </header>
   <div class="app-shell {% if not user.is_authenticated or setup_in_progress %}public-shell{% endif %}">
     {% if user.is_authenticated and not setup_in_progress %}
-      <aside class="sidebar">
-        <a class="nav-link {% if request.resolver_match.url_name == 'animals' or request.resolver_match.url_name == 'animal_profile' %}active{% endif %}" href="{% url 'animals' %}">⌕ Animal search</a>
-        {% if user.role == 'Volunteer' %}<a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ My contributions</a>{% endif %}
+      {% with route=request.resolver_match.url_name %}
+      <nav class="sidebar" aria-label="Staff and volunteer navigation">
+        <a class="nav-link" {% if route == 'animals' or route == 'animal_profile' or route == 'animal_edit' or route == 'animal_history' or route == 'animal_delete' or route == 'submit_update' %}aria-current="page"{% endif %} href="{% url 'animals' %}">⌕ Animal search</a>
+        {% if user.role == 'Volunteer' %}<a class="nav-link" {% if route == 'submissions' or route == 'contribution_detail' %}aria-current="page"{% endif %} href="{% url 'submissions' %}">✓ My contributions</a>{% endif %}
         {% if user.role == 'Employee' or user.role == 'Administrator' %}
-          <a class="nav-link {% if request.resolver_match.url_name == 'animal_new' %}active{% endif %}" href="{% url 'animal_new' %}">＋ Add animal</a>
-          <a class="nav-link {% if request.resolver_match.url_name == 'submissions' %}active{% endif %}" href="{% url 'submissions' %}">✓ Suggestions &amp; photos</a>
-          <a class="nav-link {% if request.resolver_match.url_name == 'volunteer_hours' %}active{% endif %}" href="{% url 'volunteer_hours' %}">◷ Volunteer hours</a>
+          <a class="nav-link" {% if route == 'animal_new' %}aria-current="page"{% endif %} href="{% url 'animal_new' %}">＋ Add animal</a>
+          <a class="nav-link" {% if route == 'submissions' or route == 'contribution_detail' or route == 'animal_edit_suggestion' %}aria-current="page"{% endif %} href="{% url 'submissions' %}">✓ Suggestions &amp; photos</a>
+          <a class="nav-link" {% if route == 'volunteer_hours' or route == 'hour_delete' %}aria-current="page"{% endif %} href="{% url 'volunteer_hours' %}">◷ Volunteer hours</a>
         {% endif %}
         {% if user.role == 'Administrator' %}
           <div class="nav-label">Administration</div>
-          <a class="nav-link" href="{% url 'users' %}">♙ Manage users</a>
-          <a class="nav-link" href="{% url 'organization' %}">⚙ Organization</a>
-          <a class="nav-link {% if request.resolver_match.url_name == 'system_information' %}active{% endif %}" href="{% url 'system_information' %}">ⓘ System information</a>
+          <a class="nav-link" {% if route == 'users' or route == 'user_status' %}aria-current="page"{% endif %} href="{% url 'users' %}">♙ Manage users</a>
+          <a class="nav-link" {% if route == 'organization' %}aria-current="page"{% endif %} href="{% url 'organization' %}">⚙ Organization</a>
+          <a class="nav-link" {% if route == 'system_information' %}aria-current="page"{% endif %} href="{% url 'system_information' %}">ⓘ System information</a>
         {% endif %}
-      </aside>
+      </nav>
+      {% endwith %}
     {% endif %}
     <main class="main-content"><div class="page-container">
       {% for message in messages %}<div class="flash {{ message.tags }}">{{ message }}</div>{% endfor %}

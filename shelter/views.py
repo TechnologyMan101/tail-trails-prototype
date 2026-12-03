@@ -57,6 +57,7 @@ from .branding_uploads import (
     save_branding_form,
 )
 from .diagnostics import system_snapshot
+from .gallery import BANK_LIMIT, save_selection
 from .transfers import (
     request_files as staged_request_files,
     consume as consume_transfer,
@@ -421,8 +422,8 @@ def animal_edit(request, pk=None, suggestion_id=None):
                         form.cleaned_data["photos"], animal, exclude_bank=remove_ids,
                     )
                     duplicates += skipped
-                    if (animal.photos.exclude(id__in=remove_ids).count() if animal else 0) + len(uploads) > 20:
-                        raise ValidationError("An animal photo bank can contain no more than 20 photos.")
+                    if (animal.photos.exclude(id__in=remove_ids).count() if animal else 0) + len(uploads) > BANK_LIMIT:
+                        raise ValidationError(f"An animal photo bank can contain no more than {BANK_LIMIT} photos.")
                     obj = form.save(commit=False)
                     published = set(locked.photos.filter(is_published=True).values_list("pk", flat=True)) if animal else set()
                     cover = locked.primary_photo if animal else None
@@ -461,8 +462,6 @@ def animal_edit(request, pk=None, suggestion_id=None):
                         action="Profile updated" if pk else "Profile created",
                     )
                     form.save_m2m()
-                    from .gallery import save_selection
-
                     previous_gallery = list(
                         obj.photos.values_list("pk", "is_published")
                     )
@@ -1095,10 +1094,10 @@ def review_photos(request):
                     if (
                         animal.photos.count()
                         + sum(p.submission.animal_id == animal_id for p in photos)
-                        > 20
+                        > BANK_LIMIT
                     ):
                         raise ValidationError(
-                            f"{animal.name}'s bank would exceed 20 photos. Delete bank images or select fewer candidates."
+                            f"{animal.name}'s bank would exceed {BANK_LIMIT} photos. Delete bank images or select fewer candidates."
                         )
                 if any(not p.image or not p.original_image for p in photos):
                     raise ValidationError(

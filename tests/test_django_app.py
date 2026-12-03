@@ -1382,9 +1382,14 @@ class TailTrailsTests(EditorTestCase):
         self.assertIn("--hash=sha256:", lock)
         self.assertEqual(settings.ASGI_APPLICATION, "config.asgi.application")
 
+    @override_settings(UPLOAD_CHUNK_SIZE_MB=6)
     def test_system_information_is_admin_only_and_reports_operations(self):
         self.login(self.admin)
         page = self.client.get(reverse("system_information"))
+        self.assertContains(page, "Resumable, SHA-256 verified chunks")
+        self.assertContains(page, "6 MiB")
+        self.assertContains(page, "20 photos per animal")
+        self.assertContains(page, "5 published photos per animal")
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, settings.APP_VERSION)
         self.assertContains(page, "Connected")

@@ -6,7 +6,13 @@
 {% if animal.is_archived %}<div class="flash"><strong>Archived record.</strong> Hidden from normal searches and public adoption pages. Staff can restore it on the edit page.</div>{% endif %}
 {% if staff_view and animal.status == 'Deceased' %}<div class="flash"><strong>Permanently confirmed deceased.</strong> Confirmed {{ animal.deceased_at }} by {{ animal.deceased_by.full_name }}. This status cannot be reversed.<p>Reason: {{ animal.deceased_reason }}</p></div>{% endif %}
 
-<nav class="profile-result-nav" aria-label="Animals in these search results">{% if previous_animal %}<a class="button ghost compact" href="{% url 'animal_profile' previous_animal %}{% querystring %}">← Previous Animal</a>{% endif %}{% if result_position %}<span>{{ result_position }} of {{ result_total }} animals</span>{% endif %}{% if next_animal %}<a class="button ghost compact" href="{% url 'animal_profile' next_animal %}{% querystring %}">Next Animal →</a>{% endif %}</nav>
+{% if result_position %}
+<nav class="profile-result-nav" aria-label="Animals in these search results">
+  {% if previous_animal %}<a class="button ghost compact profile-prev" aria-label="Previous Animal" href="{% url 'animal_profile' previous_animal %}{% querystring %}">← <span>Previous<span class="profile-nav-extra"> Animal</span></span></a>{% endif %}
+  <span class="profile-result-position">{{ result_position }} of {{ result_total }}<span class="profile-nav-extra"> animals</span></span>
+  {% if next_animal %}<a class="button ghost compact profile-next" aria-label="Next Animal" href="{% url 'animal_profile' next_animal %}{% querystring %}"><span>Next<span class="profile-nav-extra"> Animal</span></span> →</a>{% endif %}
+</nav>
+{% endif %}
 {% if staff_view %}<p><a class="button ghost compact" href="{% url 'animal_history' animal.pk %}">View Animal History</a></p>{% endif %}
 <section class="profile-hero">
   <div class="gallery" data-gallery>

@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-This release connects volunteer suggestion review to the animal editor, preserves transparent logo previews and improves branded colors and mobile photo navigation. This release has no new database migrations.
+This release updates mobile navigation, makes animal search layouts switch in place, improves banner visibility and reports upload chunking and gallery limits in System Information. This release has no new database migrations.
 
 ## Install with Docker Compose
 
@@ -82,6 +82,8 @@ Demo animals use current choices, metric values and complete required medical fi
 ## Roles and animal records
 
 Public visitors can search available, non-archived profiles and browse galleries. Volunteers submit observations and candidate photos for staff review and see their own contributions without review status, reviewer identities or internal rejection reasons. Employees and Administrators maintain official records and volunteer activities. Administrators additionally manage users, branding, total-hour adjustments, system information and permanent animal deletion.
+
+Switching between Cards and List or Table keeps the current filters, sort and result page. The results update in place and preserve the scroll position. Browser Back and Forward restore the selected layout.
 
 Animal forms enforce these rules in both the browser and server:
 
@@ -185,7 +187,7 @@ Each selected branding image uploads once, with progress, into a private tempora
 
 Selecting an image, removing a saved image or moving/resizing a crop starts the shared `PHOTO_BATCH_TTL_MINUTES` timer (30 minutes by default). Opening the page, resizing the window and name/color-only edits do not. Pending references are restricted to their administrator, asset type and unexpired session. Invalid forms retain pending files and crops for retry. Saving applies all settings/crops in one transaction, clears temporary uploads and reopens the settings editor. Each branding section lets Administrators download the saved original using its upload filename. Unset or missing originals show **Original unavailable**. Cancel changes and Discard image changes remove the session's pending files. Discard image changes restores the form with unsaved name/colors kept; Cancel changes abandons all unsaved settings. Saved branding is unchanged by either action; abandoned sessions become unusable at expiry and are removed at startup, opportunistically or by the same cleanup service as animal uploads (`PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES`, default 60). Unused selections from the same session are removed with it.
 
-Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage banner has a dark overlay for text readability.
+Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage banner uses a light tint over the visible image and a darker surface behind the headline. On narrow screens the image sits above the copy.
 
 ## Environment and reverse proxy
 

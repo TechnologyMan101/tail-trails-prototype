@@ -465,7 +465,7 @@ table(
 )
 head("Browsing and staff history")
 para(
-    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Paginated cards and compact rows preserve the query, including Back/Previous/Next profile controls and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Private editor panels are labeled Staff only to match profile access. Deceased confirmation details stay staff-only."
+    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Cards and compact rows switch in place while preserving the query and page. Profile navigation retains the search and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Private editor panels are labeled Staff only to match profile access. Deceased confirmation details stay staff-only."
 )
 head("Editing locks")
 para("Animal profiles and organization settings each allow one editing tab. PostgreSQL serializes claims and writes on the target row. Tabs renew every 30 seconds; a lock expires after two minutes without renewal. Saves and Cancel release the lock. A stale tab keeps its unsaved text for copying and cannot save. Volunteer suggestions and staff review remain available.")
@@ -560,7 +560,7 @@ table(
     [0.85, 2.65, 3.6],
 )
 para(
-    "Branding images upload once into a private temporary session. Saving sends crop coordinates and upload references. Selecting or removing an image or editing a crop starts the timer. Image-only discard preserves unsaved name and colors. Successful saves and discard remove temporary files. Validation failures retain drafts for retry. Settings reopen for editing once a new lock is granted. Administrators can download retained originals. Logo previews preserve transparency, and static SVG logos are rasterized within a 512 KiB limit. The favicon uses the dedicated icon, the logo, or a default heart. Banner and login shading follow the primary color. Public and staff photo dialogs share dark, high-contrast controls.",
+    "Branding images upload once into a private temporary session. Saving sends crop coordinates and upload references. Selecting or removing an image or editing a crop starts the timer. Image-only discard preserves unsaved name and colors. Successful saves and discard remove temporary files. Validation failures retain drafts for retry. Settings reopen for editing once a new lock is granted. Administrators can download retained originals. Logo previews preserve transparency, and static SVG logos are rasterized within a 512 KiB limit. The favicon uses the dedicated icon, the logo, or a default heart. The banner keeps a light primary-color tint with a dark surface behind the copy. Public and staff photo dialogs share dark, high-contrast controls.",
     "small",
 )
 
@@ -701,7 +701,7 @@ bullets(
 page("9. Operations and verification")
 head("System information")
 para(
-    "An administrator-only read-only page reports build/Python/Django versions, timezone, database connectivity/latency/migration, upload path/free disk capacity, image limits, CPU name/logical count/load, uptime, process memory, RAM and swap. Memory/storage use IEC units such as GiB and TiB. Values are container-visible and may reflect cgroup limits or host-kernel values."
+    "An administrator-only read-only page reports build/Python/Django versions, timezone, database connectivity/latency/migration, upload path and disk space, upload chunk size, private and public photo limits, CPU name/logical count/load, uptime, process memory, RAM and swap. Memory/storage use IEC units such as GiB and TiB. Values are container-visible and may reflect cgroup limits or host-kernel values."
 )
 para(
     "Authenticated Server-Sent Events update cards without full page refresh. The refresh menu offers 1, 2 or 5 seconds, defaulting to 5; it retains the interval in the URL, pauses in hidden tabs and reconnects after interruptions. A static snapshot remains available without JavaScript."

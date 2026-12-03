@@ -9,6 +9,7 @@ from django.core.validators import MaxLengthValidator
 from .models import Animal, Organization, Submission, User, VolunteerHour
 from .measurements import KG_PER_OZ, CM_PER_IN, rounded, weight_parts, number
 from .images import PHOTO_ACCEPT, validate_photo_upload
+from .gallery import BANK_LIMIT
 from .branding_images import BRANDING_ACCEPT, validate_branding_upload
 from .animal_options import BREEDS, PATTERNS, COLORS, TEMPERAMENTS, GOOD_WITH
 
@@ -402,7 +403,7 @@ class AnimalForm(forms.ModelForm):
         if self.instance.status == "Deceased":
             self.fields["status"].disabled = True
             self.fields["status"].help_text = "This confirmed status is permanent."
-        if self.instance.pk and self.instance.photos.count() >= 20:
+        if self.instance.pk and self.instance.photos.count() >= BANK_LIMIT:
             self.fields["photos"].widget.attrs.update(
                 {
                     "disabled": True,

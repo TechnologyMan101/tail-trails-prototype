@@ -9,6 +9,8 @@ from django.conf import settings
 from django.db import connection
 from django.db.migrations.recorder import MigrationRecorder
 
+from .gallery import BANK_LIMIT, PUBLIC_LIMIT
+
 
 def format_bytes(value):
     if value is None:
@@ -243,7 +245,10 @@ def system_snapshot():
             "quality": settings.PHOTO_WEB_QUALITY,
             "per_file_limit": f"{settings.MAX_PHOTO_SIZE_MB} MiB",
             "request_limit": f"{settings.MAX_REQUEST_SIZE_MB} MiB",
-            "gallery_limit": "5 official photos",
+            "upload_method": "Resumable, SHA-256 verified chunks",
+            "chunk_size": f"{settings.UPLOAD_CHUNK_SIZE_MB} MiB",
+            "bank_limit": f"{BANK_LIMIT} photos per animal",
+            "public_limit": f"{PUBLIC_LIMIT} published photos per animal",
             "crop_session": f"{settings.PHOTO_BATCH_TTL_MINUTES} minutes",
             "cleanup_interval": f"{settings.PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES} minutes",
         },

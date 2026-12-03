@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .images import PhotoDuplicates, store_cropped_photo
+from .gallery import BANK_LIMIT
 from .models import (
     Animal,
     AnimalPhoto,
@@ -213,9 +214,9 @@ def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
         batch.save(update_fields=["status", "updated_at"])
 
         if batch.workflow == PhotoUploadBatch.Workflow.STAFF:
-            if unique_photos and animal.photos.count() + len(unique_photos) > 20:
+            if unique_photos and animal.photos.count() + len(unique_photos) > BANK_LIMIT:
                 raise ValidationError(
-                    "The photo bank changed while you were cropping. It can contain no more than 20 photos. Delete bank images and try again."
+                    f"The photo bank changed while you were cropping. It can contain no more than {BANK_LIMIT} photos. Delete bank images and try again."
                 )
             start = animal.photos.count()
             created = []

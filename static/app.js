@@ -1,6 +1,20 @@
 const $ = (selector, context = document) => context.querySelector(selector);
 const $$ = (selector, context = document) => [...context.querySelectorAll(selector)];
 
+const centerCurrentNavigation = () => {
+  const sidebar = $('.sidebar');
+  const active = sidebar && $('[aria-current="page"]', sidebar);
+  if (!active || sidebar.scrollWidth <= sidebar.clientWidth) return;
+  const item = active.getBoundingClientRect();
+  const strip = sidebar.getBoundingClientRect();
+  sidebar.scrollLeft += item.left + item.width / 2 - (strip.left + strip.width / 2);
+};
+if ($('.sidebar')) {
+  centerCurrentNavigation();
+  window.addEventListener('pageshow', centerCurrentNavigation);
+  document.fonts?.ready.then(centerCurrentNavigation);
+}
+
 // Delegate to the live document so validation responses keep common controls.
 document.addEventListener('pointerdown', (event) => {
   $$('.user-menu[open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
@@ -962,7 +976,11 @@ if (brandingForm) {
             imageReady(false);
             pendingInput.value = result.pending_token;
             status.textContent = `Uploaded ${file.name}. Move or resize the selection to choose the area to show.`;
-            if (kind === 'banner') $('[data-live-banner]', brandingForm)?.style.setProperty('--banner-image', `url("${result.preview_url}")`);
+            if (kind === 'banner') {
+              const banner = $('[data-live-banner]', brandingForm);
+              banner?.style.setProperty('--banner-image', `url("${result.preview_url}")`);
+              banner?.classList.add('has-banner');
+            }
             if (kind === 'logo') {
               const logo = $('[data-live-logo]', brandingForm); if (logo) { logo.src = result.preview_url; logo.hidden = false; }
               const fallback = $('[data-live-logo-fallback]', brandingForm); if (fallback) fallback.hidden = true;
