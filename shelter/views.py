@@ -113,16 +113,14 @@ def roles(*allowed):
     return decorator
 
 
+def _featured_animals():
+    return Animal.objects.filter(
+        status="Available", is_archived=False
+    ).prefetch_related("photos")[:3]
+
+
 def home(request):
-    return render(
-        request,
-        "home.html",
-        {
-            "animals": Animal.objects.filter(
-                status="Available", is_archived=False
-            ).prefetch_related("photos")[:3]
-        },
-    )
+    return render(request, "home.html", {"animals": _featured_animals()})
 
 
 def healthz(request):
@@ -1429,9 +1427,7 @@ def organization(request):
         / settings.BRANDING_BANNER_SIZE[1],
         "branding_max_size": settings.BRANDING_MAX_SIZE_MB,
         "branding_timeout_seconds": max(1, settings.PHOTO_BATCH_TTL_MINUTES) * 60,
-        "preview_animals": Animal.objects.filter(
-            status="Available", is_archived=False
-        ).prefetch_related("photos")[:2],
+        "preview_animals": _featured_animals(),
     }
 
     def invalid_response():

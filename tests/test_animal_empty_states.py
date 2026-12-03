@@ -83,9 +83,8 @@ class AnimalEmptyStateTests(EditorTestCase):
             page,
             "Animals available for adoption will appear here once they are listed.",
         )
-        self.assertNotContains(page, "<strong>Sample animal</strong>")
-        self.assertNotContains(page, 'class="branding-preview-animal"')
-        self.assertContains(page, 'class="branding-preview-animals"', count=1)
+        self.assertTemplateNotUsed(page, "_animal_card.html")
+        self.assertContains(page, 'class="animal-grid"', count=1)
 
     def test_hidden_animals_do_not_fill_public_or_branding_empty_states(self):
         Animal.objects.all().update(is_archived=True)

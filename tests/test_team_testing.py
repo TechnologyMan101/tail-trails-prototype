@@ -515,7 +515,9 @@ class TeamTestingTests(EditorTestCase):
         self.client.force_login(self.admin)
         page = self.client.get(reverse("organization"))
         self.assertContains(page, "Sample navigation")
-        self.assertContains(page, "Sample animal cards")
+        self.assertContains(page, "Featured animals")
+        self.assertTemplateUsed(page, "_animal_card.html")
+        self.assertContains(page, "Expand preview")
         self.assertContains(page, "data-branding-cancel")
 
     def test_staff_crop_cancellation_keeps_saved_profile_with_clear_notice(self):

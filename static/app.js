@@ -85,7 +85,7 @@ if (userEditor) {
 }
 
 // Preserve the photo slot and its caption when a stored or remote image is missing.
-const photoImageSelector = '.photo-preview-button img,.result-thumb,.branding-preview-animal img,.submission-photo img,.photo-manager-card>img,.animal-photo img,.gallery-main img,.gallery-thumb img,.gallery-lightbox img,.summary-card>img';
+const photoImageSelector = '.photo-preview-button img,.result-thumb,.submission-photo img,.photo-manager-card>img,.animal-photo img,.gallery-main img,.gallery-thumb img,.gallery-lightbox img,.summary-card>img';
 const showUnavailablePhoto = (photo) => {
   if (!(photo instanceof HTMLImageElement) || !photo.matches(photoImageSelector)) return;
   if (photo.nextElementSibling?.classList.contains('photo-unavailable')) return;

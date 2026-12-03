@@ -310,12 +310,13 @@ class BrandingLifecycleTests(EditorTestCase):
         }
         self.assertTrue(after_files.issubset(before))
 
-    def test_sample_cards_appear_only_in_live_preview(self):
-        self.assertContains(
-            self.client.get(reverse("organization")),
-            'class="branding-preview-animals"',
-            count=1,
+    def test_organization_preview_uses_homepage_featured_animals(self):
+        preview = self.client.get(reverse("organization"))
+        home = self.client.get(reverse("home"))
+        self.assertEqual(
+            list(preview.context["preview_animals"]), list(home.context["animals"])
         )
+        self.assertContains(preview, 'id="homepage-preview"', count=1)
 
     def test_weak_matching_user_and_account_passwords_do_not_claim_mismatch(self):
         form = UserManageForm(
