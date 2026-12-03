@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-This package includes the completed volunteer form/queue interface refinements, user-facing crop instructions, image-only cancellation, repeated-upload checks, compact age controls and selectable imperial/metric measurements. Further changes to how approved volunteer submissions are applied/displayed, and any new logging work, are deferred. Existing contribution review and read-only per-animal history remain as implemented. Start with an empty database; the package contains one initial application schema.
+This release handles unavailable crop previews and keeps the mobile header usable with long names. This release has no new database migrations.
 
 ## Install with Docker Compose
 
@@ -23,7 +23,7 @@ docker compose logs --tail=100 app
 curl http://127.0.0.1:8000/healthz
 ```
 
-The default `TAILTRAILS_PORT` is 8000. The health response reports the build number from `VERSION`. Startup applies the initial Django schema, removes expired pending uploads, prepares one-time setup and starts Uvicorn. Restarting keeps the selected mode, setup progress, records and uploads. Startup never adds demo data automatically.
+The default `TAILTRAILS_PORT` is 8000. The health response reports the build number from `VERSION`. Startup applies any pending Django migrations, removes expired pending uploads, prepares one-time setup and starts Uvicorn. Restarting keeps the selected mode, setup progress, records and uploads. Startup never adds demo data automatically.
 
 Windows PowerShell commands for repository setup, ZIP extraction, release tags and deployment are provided alongside Linux/macOS shell commands in `GIT_WORKFLOW.md`.
 
@@ -36,6 +36,19 @@ All persistence uses bind-mounted folders next to `docker-compose.yml`; there ar
 | `data/` | Optional SQLite database for local development |
 
 On Linux, set `TAILTRAILS_UID` and `TAILTRAILS_GID` to match the local folder owner when it differs from `1000:1000`.
+
+## Upgrade an existing installation
+
+To upgrade an existing deployment, back up the database, uploads and `.env`. Stop the Compose services with `docker compose stop`, update the application files in the existing deployment directory, and keep its `.env`, `postgres-data/`, `uploads/` and `data/`. Run `docker compose up --build -d` and check `/healthz` for the new build number. Keep the existing PostgreSQL major version and deployment settings. Upgrade startup preserves the completed setup and applies any pending migrations automatically.
+
+## Install on a phone
+
+Once setup is complete, open the shelter’s HTTPS site in a supported browser:
+
+- **iPhone (Safari):** Open the Share menu, select **Add to Home Screen**, turn on **Open as Web App** if shown, then tap **Add**.
+- **Android (Chrome):** Open the browser menu and choose **Install app**, or **Install and create shortcut → Install** if that is how your Chrome version labels it.
+
+Open Tail Trails from the home screen and sign in there when prompted. The app uses the same access rules and upload workflow as the website. Animal records, edits and uploads require a connection. If a page cannot load, the app shows a retry screen. The service worker only caches that generic screen and does not queue writes.
 
 ## First-run setup
 
@@ -81,11 +94,11 @@ Animal forms enforce these rules in both the browser and server:
 | Has Microchip | Require the ID when checked; otherwise gray/disable only the ID area |
 | Nursing | Show a Litter Information table; require litter size; estimated DOB and estimated weaning date are optional |
 | Dog or Cat | Show optional Yes/No/Unknown leash skills |
-| Fleas | Required Positive/Negative selection; initially blank |
+| Fleas | Required Positive/Negative/Unknown selection; initially blank |
 | Heartworm | Required Positive/Negative/Unknown selection; initially blank |
-| Vaccination status | Required Up to Date/In Progress/Unvaccinated selection; initially blank; optional notes |
+| Vaccination status | Required Up to Date/In Progress/Unvaccinated/Unknown selection; initially blank |
 
-Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and Other. Spay/neuter choices are Spayed/Neutered, Not Spayed/Neutered, Nursing and Unknown. Vaccination status requires Up to Date/In Progress/Unvaccinated, with optional notes and no preselected value. House trained offers Yes/No/Unknown or blank. Breed and coat pattern support multiple suggestion chips and custom values, with counts and an explicit no-match state. Color checkboxes are Black, White, Blue/Gray, Red/Orange, Tan, Cream, Brown and Silver. Coat length is Hairless/Short/Medium/Long or blank.
+Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and Other. Spay/neuter choices are Spayed/Neutered, Not Spayed/Neutered, Nursing and Unknown. House trained offers Yes/No/Unknown or blank. Breed and coat pattern support multiple suggestion chips and custom values, with counts and an explicit no-match state. Color checkboxes are Black, White, Blue/Gray, Red/Orange, Tan, Cream, Brown and Silver. Coat length is Hairless/Short/Medium/Long or blank.
 
 Age uses whole Weeks, or Months/Years with one decimal place. The unit selector is grouped beside the age input; switching to Weeks immediately changes the browser rule and clears a fractional value with an explanation. Weight and height share one Measurements section with two sub-boxes, a single unit selector and live editing conversions. Breed, coat colors and coat pattern use full-width rows to avoid mismatched field heights. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; an activity must be at least 0.01 hours. The stored manual hour adjustment remains signed to support downward total corrections.
 
@@ -237,6 +250,6 @@ Review its narrative for each release and pass `--verified-tests N` only after a
 
 For real shelter deployment, add automated PostgreSQL/upload backups, malware scanning, rate limiting, monitoring, account recovery and shared object storage if multiple application hosts are introduced.
 
-The animal editor marks private fields with an accent panel and a Staff only label, matching profile visibility for microchip ID, previous-owner details, stray intake location, kennel/foster details, general notes and deceased confirmation details. Vaccination status is required and offers Up to Date, In Progress, Unvaccinated and Unknown. Fleas is required and offers Positive, Negative and Unknown.
+The animal editor marks private fields with an accent panel and a Staff only label, matching profile visibility for microchip ID, previous-owner details, stray intake location, kennel/foster details, general notes and deceased confirmation details.
 
 The published profile viewer shows a photo count and supports horizontal swipes and arrow keys. Uploaded-photo thumbnails in contribution details, staff photo review and the animal editor open an accessible shared viewer. Previous/Next, arrow keys and touch swipes browse the full authorized group across thumbnail pages, with a current/total index. Photo review tiles wrap long file and account names. Short rejection reasons are visible in the tile, and longer notes can be expanded in place. Removed contribution photos retain their place with an Image no longer available placeholder; missing image requests receive the same treatment. Only one processed image record is requested at a time; original downloads retain their staff-only authorization.

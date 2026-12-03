@@ -795,16 +795,26 @@ def photo_batch_crop(request, batch_id):
     )
 
 
+@never_cache
 @login_required
+@require_GET
 def photo_batch_preview(request, batch_id, photo_id):
-    batch = get_object_or_404(PhotoUploadBatch, pk=batch_id, user=request.user)
+    batch = get_object_or_404(
+        PhotoUploadBatch,
+        pk=batch_id,
+        user=request.user,
+        status=PhotoUploadBatch.Status.PENDING,
+        expires_at__gt=timezone.now(),
+    )
+    if batch.workflow == PhotoUploadBatch.Workflow.STAFF and not staff_user(request.user):
+        raise PermissionDenied
     photo = get_object_or_404(batch.photos, pk=photo_id)
-    photo.original.open("rb")
     try:
-        raw = photo.original.read()
-    finally:
-        photo.original.close()
-    return HttpResponse(branding_preview_bytes(raw), content_type="image/jpeg")
+        with photo.original.open("rb") as original:
+            preview = branding_preview_bytes(original.read())
+    except (OSError, ValidationError, ValueError) as exc:
+        raise Http404 from exc
+    return HttpResponse(preview, content_type="image/jpeg")
 
 
 @require_POST
@@ -813,7 +823,11 @@ def photo_batch_cancel(request, batch_id):
     batch = get_object_or_404(PhotoUploadBatch, pk=batch_id, user=request.user)
     animal_id = batch.animal_id
     workflow = batch.workflow
-    if not cancel_photo_batch(batch):
+    try:
+        canceled = cancel_photo_batch(batch)
+    except PhotoUploadBatch.DoesNotExist as exc:
+        raise Http404 from exc
+    if not canceled:
         messages.info(
             request,
             "This photo upload has already finished. No saved photos were discarded.",
@@ -1521,11 +1535,11 @@ def branding_preview(request, kind):
         source = getattr(org, f"{kind}_original") or getattr(org, kind)
         if not source:
             raise Http404
-        source.open("rb")
         try:
-            raw = source.read()
-        finally:
-            source.close()
+            with source.open("rb") as original:
+                raw = original.read()
+        except OSError as exc:
+            raise Http404 from exc
     else:
         return JsonResponse({"error": "Method not allowed."}, status=405)
     try:

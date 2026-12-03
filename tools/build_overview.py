@@ -434,7 +434,7 @@ table(
         ["Field / selection", "Rule"],
         [
             "Fleas / Heartworm",
-            "Required and initially blank. Fleas: Positive/Negative. Heartworm: Positive/Negative/Unknown. Staff explicitly choose each result before saving.",
+            "Both are required and initially blank. Staff select Positive, Negative or Unknown.",
         ],
         [
             "Intake type",
@@ -501,7 +501,7 @@ bullets([
 ])
 head("Validation and installation scope")
 para("Server forms and model validation reject fractional Weeks. Unsigned text controls reject negative typing/pastes and wheel increments. Age, measurements and entered Total Hours permit zero; nursing litter size must be at least 1 and an activity at least 0.01 hours. Interactive input conversion requires JavaScript.")
-para("Start with an empty database. A single initial application schema creates the tables and permanent deceased-status triggers.", "note")
+para("On a fresh install, the initial schema creates the tables and permanent deceased-status triggers.", "note")
 
 page("5. Animal photos and branding")
 para(
@@ -539,7 +539,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Animal and branding uploads show overall confirmed progress and send checksummed 4 MiB chunks. Transient failures retry automatically. After pausing, reloading or signing back in, reselect the same files in the same browser and save to resume. Ready transfers survive form errors. Retrying the same successful form recovers its destination, even after the editing lock is released. Each photo keeps its own crop while paging. Staff can save crops and reopen the photo bank to choose public photos. Failed cropping keeps sources for retry. The large photo viewer supports arrows, swipes, a full-group index and placeholders for unavailable images."
+    "Animal and branding uploads show overall confirmed progress and send checksummed 4 MiB chunks. Transient failures retry automatically. After pausing, reloading or signing back in, reselect the same files in the same browser and save to resume. Ready transfers survive form errors. Retrying the same successful form recovers its destination, even after the editing lock is released. Each photo keeps its own crop while paging. If a preview cannot load, reload to retry or cancel the batch. Staff can save crops and reopen the photo bank to choose public photos. Failed cropping keeps sources for retry. The large photo viewer supports arrows, swipes, a full-group index and placeholders for unavailable images."
 )
 head("Organization assets")
 table(
@@ -677,12 +677,14 @@ docker compose up --build -d
 curl http://127.0.0.1:8000/healthz""")
 bullets(
     [
-        "Startup runs the initial Django schema, pending-upload cleanup and initialize_instance before starting Uvicorn. It does not automatically seed demo records.",
-        "The initial 0001_initial schema creates application tables and permanent deceased-status safeguards. Database initialization is repeatable on application restarts.",
+        "Startup applies pending Django migrations, cleans up expired uploads and runs initialize_instance before starting Uvicorn. It does not automatically seed demo records.",
+        "Existing deployments can upgrade by preserving their database, uploads and .env. This release has no new migrations. See README.md for the steps.",
         "The setup access code is printed in app startup logs while setup is incomplete. Ordinary restarts preserve the selected mode, progress, records and uploads.",
         "README.md documents deployment and configuration. GIT_WORKFLOW.md lists prerequisites by platform and task, with Linux/macOS shell and Windows PowerShell commands for repositories, ZIP imports, tags and deployment.",
     ]
 )
+head("Install on a phone")
+para("After setup, open the HTTPS site in Safari or Chrome and install it from the browser menu. The standalone app uses the same access rules as the website. Its service worker caches only a generic retry screen. Opening records, editing and uploading require a connection.", "small")
 head("Choose the instance type")
 para(
     "Open the instance in a browser and enter its setup access code. Application pages remain gated until initialization is complete. Setup has no linked title, sidebar or login shortcut. Only Log out appears in the organization-step menu; signed-out administrators can log in to resume. Retrieve the code using:"

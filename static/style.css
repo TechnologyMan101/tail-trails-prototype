@@ -214,7 +214,9 @@ form[data-edit-lease-url] [aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 .branding-original{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .branding-original .original-download,.branding-original .original-unavailable{border:1px solid var(--line);border-radius:8px;padding-inline:12px}
 .branding-image-controls .crop-status{margin-bottom:12px;color:var(--muted);font-size:13px}
-[data-edit-lease-gate][inert]{opacity:.7}
+/* Keep saved crop previews at full opacity while their editor is locked. */
+[data-edit-lease-gate][inert]:not(.branding-image-controls),
+.branding-image-controls[inert] > :is(input[type="file"],.remove-branding){opacity:.7}
 
 #photo-bank{scroll-margin-top:6rem}
 .crop-save-actions{flex-wrap:wrap}
@@ -229,3 +231,12 @@ form[data-edit-lease-url] [aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 .contribution-more-photos [aria-hidden]{font-size:22px;line-height:1}
 .contribution-suggestions + .contribution-detail-photos{margin-top:24px}
 #submitted-photos{scroll-margin-top:6rem}
+
+@media(max-width:520px){
+  .topbar-inner{gap:12px}
+  .topbar .brand,.top-actions,.user-menu{min-width:0}
+  .topbar .brand-mark,.topbar .brand img{flex-shrink:0}
+  .topbar .brand>span:last-child,.user-menu summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-actions{flex:0 0 auto;max-width:48%}
+  .top-actions>.button{max-width:100%;text-align:center;line-height:1.2}
+}

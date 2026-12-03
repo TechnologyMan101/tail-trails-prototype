@@ -3,12 +3,14 @@
 import hashlib
 import json
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from .editor_client import EditorTestCase
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from shelter.images import store_cropped_photo
 from shelter.models import (
     AnimalPhoto,
@@ -86,6 +88,30 @@ class CropCancellationAndReuploadTests(EditorTestCase):
             )
         self.assertEqual(response.status_code, 302)
         return Organization.current()
+
+    def test_pending_photo_preview_handles_missing_file_and_expiry(self):
+        self.client.force_login(self.volunteer)
+        batch = self.batch(count=2)
+        photo, expired_photo = batch.photos.all()
+        preview_url = reverse("photo_batch_preview", args=[batch.pk, photo.pk])
+        response = self.client.get(preview_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+
+        photo.original.storage.delete(photo.original.name)
+        self.assertEqual(self.client.get(preview_url).status_code, 404)
+        batch.expires_at = timezone.now() - timedelta(seconds=1)
+        batch.save(update_fields=["expires_at"])
+        expired_url = reverse("photo_batch_preview", args=[batch.pk, expired_photo.pk])
+        self.assertEqual(self.client.get(expired_url).status_code, 404)
+
+    def test_branding_preview_handles_missing_original(self):
+        org = self.save_brand(self.stage_brand())
+        url = reverse("branding_preview", args=["logo"])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        org.logo_original.storage.delete(org.logo_original.name)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertContains(self.client.get(reverse("organization")), "Original unavailable")
 
     def test_staff_can_save_crops_and_return_to_the_photo_bank(self):
         self.client.force_login(self.employee)

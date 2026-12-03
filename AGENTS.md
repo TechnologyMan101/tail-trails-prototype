@@ -2,7 +2,7 @@
 
 ## Project and scope
 
-Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-rendered templates and vanilla JavaScript. Read README.md, CONTRIBUTING.md and GIT_WORKFLOW.md before editing. User instructions take precedence over this file. Initial installations use an empty database and one application schema.
+Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-rendered templates and vanilla JavaScript. Read README.md, CONTRIBUTING.md and GIT_WORKFLOW.md before editing. User instructions take precedence over this file. Installations start with an empty database. Upgrades are supported beginning with the 2026.12.02.13 release.
 
 ## Implementing changes
 
@@ -14,7 +14,7 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Volunteers see only their own contributions, without review status, reviewer identity or internal rejection reasons. Staff-only notes, deceased confirmation details and original downloads must stay restricted, including direct media URLs.
 - The animal bank holds at most 20 photos; publish at most five, with a published cover. New images start unpublished. Explicit deletion/rejection removes bytes after commit and clears shared file references; retained contribution metadata uses the server-rendered Image no longer available placeholder. Enforce media permissions on direct URLs.
 - Keep Docker Compose folder bind mounts beside the Compose file. Do not add named volumes. Publish the application port only on IPv4/IPv6 loopback using TAILTRAILS_PORT from .env; leave HTTPS/HSTS to the reverse proxy.
-- For schema changes, regenerate shelter/migrations/0001_initial.py and retain the permanent deceased-status database triggers. Keep exactly one initial schema and test against an empty database.
+- Keep applied migrations, including shelter/migrations/0001_initial.py, intact. Add a forward migration only when a schema or data change requires it. Preserve permanent deceased-status triggers and verify schema changes on both a fresh database and an existing installation.
 - Use locked, hashed dependencies from requirements.lock. When adding dependencies, update requirements.in and regenerate the lock, preserving unrelated pins unless explicitly updating them. SVG logo rendering requires Cairo, which Docker installs.
 - Resumable uploads use UploadTransfer/UploadTransferFile with owner/purpose checks, fixed expiry, SHA-256 chunks and authoritative offsets. Retain ready bytes after form validation failure; consume once with an idempotent result receipt. Cleanup must include partial/ready/consumed sessions, with deletion after commit. A failed crop batch must roll back generated files without deleting sources.
 - Branding images upload once into private BrandingUploadSession/PendingBrandingUpload records. Final saves send tokens/crops, not the files again. Validate owner, asset kind and expiry; keep drafts on validation failure, and clean pending files on success, discard or expiry using the shared cleanup schedule. Apply settings/crops atomically and defer replaced-file deletion until commit.
@@ -22,6 +22,7 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Crop help should describe choosing the visible area, without pipeline details. Image-only cancellation must preserve other work: staff profiles stay saved, volunteer text returns to the form without submitting, and branding name/colors survive image discard. General branding Cancel discards all unsaved settings.
 - Compare exact original bytes within each upload and against that animal’s bank. Check volunteer uploads against the contributor’s own active photos. Run checksum preflight in the picker. Volunteer preflight may only match published bank images and their own active contributions. Keep the full server-side check against received bytes. Skip writes for duplicate-only unchanged forms. Recheck before crop finalization and bank approval. Physical files remain independent when an upload is allowed. Text suggestions are Accepted/Rejected separately from per-photo approval. Never apply suggestion fields to animal records automatically. Photo approval adds only to the unpublished bank. Lock the animal and recheck capacity on all bank mutations. Keep cross-user and cross-workflow deletion/re-upload coverage.
 - Existing animal and organization editors require a per-tab lease held by the account and login session. Serialize acquisition, renewal, release and protected writes on the target row. Check the saved revision before enabling a waiting editor. Keep validation errors editable, preserve the stale form for copying after lock loss and release after successful saves. Django admin is read-only for protected records. Volunteer suggestions and review queues do not acquire editor leases.
+- The PWA service worker caches only its generic offline fallback. Keep records, media, authentication, writes and uploads on the normal network path.
 - Keep uploaded originals private. Rasterize supported static SVG logos; never serve uploaded SVG markup directly or permit external resource fetching.
 
 ## First-run setup

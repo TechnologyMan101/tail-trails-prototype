@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, upload_views, photo_viewer
+from . import photo_viewer, pwa, upload_views, views
 from .edit_leases import edit_lease
 
 urlpatterns = [
@@ -24,6 +24,9 @@ urlpatterns = [
     ),
     path("setup", views.setup_instance, name="setup"),
     path("", views.home, name="home"),
+    path("manifest.webmanifest", pwa.manifest, name="pwa_manifest"),
+    path("service-worker.js", pwa.worker, name="pwa_worker"),
+    path("offline", pwa.offline, name="pwa_offline"),
     path("healthz", views.healthz, name="healthz"),
     path("login", views.sign_in, name="login"),
     path("logout", views.sign_out, name="logout"),

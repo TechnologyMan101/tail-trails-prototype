@@ -4,13 +4,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="{{ org.primary_color|default:'#245C4A' }}">
+  {% if not setup_in_progress %}<link rel="manifest" href="{% url 'pwa_manifest' %}">{% endif %}
   <meta name="tail-trails-build" content="{{ app_version }}">
   <title>{% block title %}{{ org.name|default:'Tail Trails' }}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,650&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" sizes="32x32" href="{% if favicon_32_url %}{{ favicon_32_url }}{% else %}{% static 'favicon.svg' %}{% endif %}">
-  <link rel="apple-touch-icon" sizes="180x180" href="{% if favicon_180_url %}{{ favicon_180_url }}{% else %}{% static 'favicon.svg' %}{% endif %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% if favicon_180_url %}{{ favicon_180_url }}{% else %}{% static 'pwa-192.png' %}{% endif %}">
   <link rel="stylesheet" href="{% static 'style.css' %}?v={{ app_version }}">
   <style>
     :root{--primary:{{ org.primary_color|default:'#245C4A' }};--secondary:{{ org.secondary_color|default:'#D47A45' }}}
@@ -64,5 +66,6 @@
   <script src="{% static 'uploads.js' %}?v={{ app_version }}"></script>
   <script src="{% static 'edit_lease.js' %}?v={{ app_version }}"></script>
   <script src="{% static 'app.js' %}?v={{ app_version }}"></script>
+  {% if not setup_in_progress %}<script src="{% static 'pwa.js' %}?v={{ app_version }}" data-worker-url="{% url 'pwa_worker' %}" defer></script>{% endif %}
 </body>
 </html>

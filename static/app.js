@@ -898,10 +898,21 @@ if (brandingForm) {
       if (!controller.layout(useStoredCrop)) return;
       placeholder.hidden = true;
     };
+    const storedPreviewUnavailable = () => {
+      image.hidden = true;
+      selection.hidden = true;
+      placeholder.textContent = 'Saved image preview unavailable. Choose an image to replace it.';
+      placeholder.hidden = false;
+    };
     if (image.src) {
-      if (image.complete && image.naturalWidth) imageReady(true);
-      else image.addEventListener('load', () => imageReady(true), {once: true});
-    } else selection.hidden = true;
+      if (image.complete) {
+        if (image.naturalWidth) imageReady(true);
+        else storedPreviewUnavailable();
+      } else {
+        image.addEventListener('load', () => imageReady(true), {once: true});
+        image.addEventListener('error', storedPreviewUnavailable, {once: true});
+      }
+    }
     $(`[name="${kind}_remove"]`, cropper)?.addEventListener('change', () => { startImageSession().catch((error) => { status.textContent = error.message; }); });
     cropInput.addEventListener('cropchange', () => { startImageSession().catch((error) => { status.textContent = error.message; }); });
 
@@ -973,6 +984,7 @@ if (brandingForm) {
 const photoCropForm = $('[data-photo-crop-form]');
 if (photoCropForm) {
   const landscapeRatio = Number(photoCropForm.dataset.landscapeRatio || 4 / 3);
+  const finalizeButtons = $$('[data-finalize-crops]', photoCropForm);
   $$('[data-photo-cropper]', photoCropForm).forEach((cropper) => {
     const stage = $('[data-photo-crop-stage]', cropper);
     const image = $('[data-photo-crop-image]', cropper);
@@ -989,14 +1001,26 @@ if (photoCropForm) {
       controller.setRatio(orientation.value === 'portrait' ? 1 / landscapeRatio : landscapeRatio, true);
       controller.layout(false);
     };
-    if (image.complete && image.naturalWidth) imageLoaded(); else image.addEventListener('load', imageLoaded, {once: true});
+    const imageUnavailable = () => {
+      image.hidden = true;
+      stage.parentElement.hidden = true;
+      orientation.disabled = true;
+      $('[data-photo-crop-error]', cropper).hidden = false;
+      finalizeButtons.forEach(button => { button.disabled = true; });
+    };
+    if (image.complete) {
+      if (image.naturalWidth) imageLoaded();
+      else imageUnavailable();
+    } else {
+      image.addEventListener('load', imageLoaded, {once: true});
+      image.addEventListener('error', imageUnavailable, {once: true});
+    }
     orientation.addEventListener('change', applyOrientation);
   });
 
   const countdown = $('[data-batch-countdown]');
   const timeNode = $('[data-countdown-time]', countdown);
   const statusNode = $('[data-countdown-status]', countdown);
-  const finalizeButtons = $$('[data-finalize-crops]', photoCropForm);
   const initialRemaining = Math.max(0, new Date(countdown.dataset.expiresAt) - new Date(countdown.dataset.serverNow));
   const started = performance.now();
   let announced = new Set();
