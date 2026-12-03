@@ -466,6 +466,17 @@ class Submission(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
+    @property
+    def written_suggestions(self):
+        fields = (
+            ("", self.observations),
+            ("Temperament", self.temperament),
+            ("Good with", self.good_with),
+            ("Energy level", self.energy_level),
+            ("Notes", self.notes),
+        )
+        return [(label, value.strip()) for label, value in fields if value and value.strip()]
+
     class Meta:
         ordering = ["-created_at"]
 

@@ -55,6 +55,7 @@ urlpatterns = [
     path("users", views.manage_users, name="users"),
     path("users/<int:pk>/status", views.user_status, name="user_status"),
     path("organization", views.organization, name="organization"),
+    path("organization/original/<str:kind>", views.branding_original, name="branding_original"),
     path(
         "organization/preview/<str:kind>",
         views.branding_preview,

@@ -50,6 +50,7 @@ from .branding_images import (
     branding_preview_bytes,
 )
 from .branding_uploads import (
+    KINDS as BRANDING_KINDS,
     start_session,
     discard_session,
     stage_upload,
@@ -729,13 +730,19 @@ def photo_batch_crop(request, batch_id):
         pk=batch_id,
         user=request.user,
     )
+    staff_batch = batch.workflow == PhotoUploadBatch.Workflow.STAFF
+    if staff_batch:
+        if not staff_user(request.user):
+            raise PermissionDenied
+        if request.POST.get("after_save") == "photo_bank":
+            destination = reverse("animal_edit", args=[batch.animal_id]) + "#photo-bank"
+        else:
+            destination = reverse("animal_profile", args=[batch.animal_id])
+    else:
+        destination = reverse("submissions")
     if batch.status == PhotoUploadBatch.Status.COMPLETED:
         messages.info(request, "These photos have already been saved.")
-        return (
-            redirect("animal_profile", pk=batch.animal_id)
-            if batch.workflow == "staff"
-            else redirect("submissions")
-        )
+        return redirect(destination)
     if request.method == "POST":
         if timezone.now() >= batch.expires_at:
             messages.error(request, "This photo crop session has expired.")
@@ -754,11 +761,7 @@ def photo_batch_crop(request, batch_id):
                     return redirect("submit_update", pk=batch.animal_id)
                 else:
                     messages.success(request, "Your changes were saved." if duplicates else "All photo crops were saved.")
-                return (
-                    redirect("animal_profile", pk=result_id)
-                    if result_kind in ("animal", "duplicate_staff")
-                    else redirect("submissions")
-                )
+                return redirect(destination)
             except (ValidationError, OSError) as exc:
                 messages.error(
                     request,
@@ -1327,6 +1330,28 @@ def user_status(request, pk):
 
 
 @roles("Administrator")
+@require_GET
+@never_cache
+def branding_original(request, kind):
+    if kind not in BRANDING_KINDS:
+        raise Http404
+    org = Organization.current()
+    original = getattr(org, f"{kind}_original")
+    if not original:
+        raise Http404
+    filename = getattr(org, f"{kind}_original_filename") or Path(original.name).name
+    try:
+        return FileResponse(
+            original.open("rb"),
+            as_attachment=True,
+            filename=filename,
+            content_type="application/octet-stream",
+        )
+    except OSError as exc:
+        raise Http404 from exc
+
+
+@roles("Administrator")
 @never_cache
 @transaction.atomic
 def organization(request):
@@ -1352,6 +1377,12 @@ def organization(request):
     )
     context = {
         **editor_context(request, org, lease, read_only=read_only),
+        "edit_lease_inner_gates": True,
+        "branding_originals": {
+            kind: bool(original and original.storage.exists(original.name))
+            for kind in BRANDING_KINDS
+            for original in [getattr(org, f"{kind}_original")]
+        },
         "form": form,
         "branding_banner_ratio": settings.BRANDING_BANNER_SIZE[0]
         / settings.BRANDING_BANNER_SIZE[1],
@@ -1397,7 +1428,7 @@ def organization(request):
 @never_cache
 @transaction.atomic
 def branding_preview(request, kind):
-    if kind not in {"logo", "banner", "favicon"}:
+    if kind not in BRANDING_KINDS:
         raise Http404
     if request.method == "POST":
         org = Organization.objects.select_for_update().get(pk=Organization.current().pk)

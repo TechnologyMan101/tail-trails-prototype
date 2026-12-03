@@ -996,7 +996,7 @@ if (photoCropForm) {
   const countdown = $('[data-batch-countdown]');
   const timeNode = $('[data-countdown-time]', countdown);
   const statusNode = $('[data-countdown-status]', countdown);
-  const finalizeButton = $('[data-finalize-crops]', photoCropForm);
+  const finalizeButtons = $$('[data-finalize-crops]', photoCropForm);
   const initialRemaining = Math.max(0, new Date(countdown.dataset.expiresAt) - new Date(countdown.dataset.serverNow));
   const started = performance.now();
   let announced = new Set();
@@ -1012,7 +1012,7 @@ if (photoCropForm) {
     }
     if (remaining <= 0) {
       statusNode.textContent = 'This crop session has expired.';
-      finalizeButton.disabled = true;
+      finalizeButtons.forEach(button => { button.disabled = true; });
       $$('input,select', photoCropForm).forEach((control) => { control.disabled = true; });
       return;
     }

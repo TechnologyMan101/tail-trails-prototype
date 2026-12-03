@@ -1,0 +1,7 @@
+<div class="branding-original">
+  {% if available %}
+    <a class="original-download" href="{% url 'branding_original' kind %}" aria-label="Download original {{ label }}">⇩ Download original</a>
+  {% else %}
+    <span class="original-unavailable">Original unavailable</span>
+  {% endif %}
+</div>

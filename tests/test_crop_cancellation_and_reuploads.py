@@ -87,6 +87,23 @@ class CropCancellationAndReuploadTests(EditorTestCase):
         self.assertEqual(response.status_code, 302)
         return Organization.current()
 
+    def test_staff_can_save_crops_and_return_to_the_photo_bank(self):
+        self.client.force_login(self.employee)
+        batch = self.batch(self.employee, "staff")
+        url = reverse("photo_batch_crop", args=[batch.pk])
+        page = self.client.get(url)
+        self.assertContains(page, "Save crops and choose public photos")
+        self.assertContains(page, "Save crops and view profile")
+        editor = reverse("animal_edit", args=[self.available.pk])
+        response = self.client.post(url, {"after_save": "photo_bank"})
+        self.assertEqual(response["Location"], editor + "#photo-bank")
+        self.assertContains(self.client.get(editor), 'id="photo-bank"')
+        photo = self.available.photos.exclude(external_url__gt="").get()
+        self.assertFalse(photo.is_published)
+        self.assertEqual(self.client.post(url, {"after_save": "photo_bank"})["Location"], editor + "#photo-bank")
+        self.assertEqual(self.available.photos.filter(pk=photo.pk).count(), 1)
+        self.assertEqual(self.client.post(url, {"after_save": "profile"})["Location"], reverse("animal_profile", args=[self.available.pk]))
+
     def test_crop_help_is_user_facing_and_cancellation_is_explained_near_button(self):
         for user, workflow in ((self.volunteer, "volunteer"), (self.employee, "staff")):
             batch = self.batch(user, workflow)
@@ -99,6 +116,7 @@ class CropCancellationAndReuploadTests(EditorTestCase):
                 self.assertNotContains(page, internal)
             if workflow == "volunteer":
                 self.assertContains(page, "Nothing is sent for review when you cancel.")
+                self.assertNotContains(page, "Save crops and choose public photos")
             else:
                 self.assertContains(
                     page,

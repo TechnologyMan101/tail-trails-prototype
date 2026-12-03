@@ -107,6 +107,31 @@ class BrandingLifecycleTests(EditorTestCase):
     def files(self, asset):
         return [Path(asset.original.path), Path(asset.preview.path)]
 
+    def test_saved_branding_originals_download_by_kind_and_name(self):
+        settings_url = reverse("organization") + "?saved=1"
+        kinds = ("logo", "banner", "favicon")
+        self.assertContains(self.client.get(settings_url), "Original unavailable", count=3)
+        self.assertEqual(self.client.get(reverse("branding_original", args=["logo"])).status_code, 404)
+        original_bytes = fixtures.make_png((320, 180), "red")
+        tokens = {f"{kind}_pending_token": self.stage(kind)["pending_token"] for kind in kinds}
+        self.assertEqual(self.save(self.save_data(**tokens)).status_code, 200)
+        page = self.client.get(settings_url)
+        self.assertNotContains(page, "Original unavailable")
+        for kind in kinds:
+            url = reverse("branding_original", args=[kind])
+            self.assertContains(page, url)
+            response = self.client.get(url)
+            self.assertEqual(response["Content-Disposition"], 'attachment; filename="original.png"')
+            self.assertEqual(b"".join(response.streaming_content), original_bytes)
+            response.close()
+        org = Organization.current()
+        org.banner_original.storage.delete(org.banner_original.name)
+        self.assertContains(self.client.get(settings_url), "Original unavailable", count=1)
+        self.assertEqual(self.client.get(reverse("branding_original", args=["banner"])).status_code, 404)
+        for non_admin in (self.employee, self.volunteer):
+            self.client.force_login(non_admin)
+            self.assertEqual(self.client.get(reverse("branding_original", args=["logo"])).status_code, 403)
+
     def test_all_assets_save_by_reference_without_reupload_and_preserve_aspect(self):
         tokens = {}
         temporary = []

@@ -15,7 +15,14 @@
     </article>
     {% endfor %}
   </div>
-  <div class="form-footer"><button class="button primary" type="submit" data-finalize-crops>Save all crops</button></div>
+  <div class="form-footer crop-save-actions">
+    {% if batch.workflow == 'staff' %}
+      <button class="button ghost" type="submit" name="after_save" value="profile" data-finalize-crops>Save crops and view profile</button>
+      <button class="button primary" type="submit" name="after_save" value="photo_bank" data-finalize-crops>Save crops and choose public photos</button>
+    {% else %}
+      <button class="button primary" type="submit" data-finalize-crops>Save all crops</button>
+    {% endif %}
+  </div>
 </form>
 <form method="post" action="{% url 'photo_batch_cancel' batch.pk %}" class="cancel-batch-form">{% csrf_token %}
   <p class="crop-cancel-help" id="crop-cancel-help">Only these uploaded photos will be discarded. {% if batch.workflow == 'staff' %}The saved animal profile and its existing photos will be kept.{% else %}Your written update will return to the form so you can edit it or submit it without photos. Nothing is sent for review when you cancel.{% endif %}</p>

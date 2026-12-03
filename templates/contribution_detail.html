@@ -1,1 +1,33 @@
-{% extends 'base.html' %}{% block content %}<a class="back-link" href="{% url 'submissions' %}">← Back to contributions</a><div class="page-head"><div><h1>Contribution for {{ contribution.animal.name }}</h1><p>Submitted {{ contribution.created_at }}{% if not volunteer_view %} by {{ contribution.user.full_name }}{% endif %}</p></div></div><section class="panel">{% include '_suggestion_values.html' with s=contribution %}</section><h2 class="spaced-heading">Submitted photos</h2><div class="submission-photo-grid">{% for photo in page_obj %}<figure class="submission-photo">{% include '_submitted_photo.html' %}<figcaption>{{ photo.original_filename }}{% if not volunteer_view %} · {{ photo.status }}{% endif %}</figcaption></figure>{% empty %}<p>No photos were submitted.</p>{% endfor %}</div>{% include '_pagination.html' %}{% endblock %}
+{% extends 'base.html' %}
+{% block content %}
+<a class="back-link" href="{% url 'submissions' %}">{% if volunteer_view %}← Back to contributions{% else %}← Back to review{% endif %}</a>
+<div class="page-head"><div>
+  <h1>Contribution for {{ contribution.animal.name }}</h1>
+  <p>Submitted {{ contribution.created_at }}{% if not volunteer_view %} by {{ contribution.user.full_name }}{% endif %}</p>
+</div></div>
+
+{% with suggestions=contribution.written_suggestions %}
+  {% if suggestions %}
+    <section class="panel contribution-suggestions" aria-labelledby="submitted-suggestions">
+      <h2 id="submitted-suggestions">Written suggestions</h2>
+      {% include '_suggestion_values.html' %}
+    </section>
+  {% elif not page_obj %}
+    <p>No suggestions or photos were submitted.</p>
+  {% endif %}
+{% endwith %}
+{% if page_obj %}
+  <section class="contribution-detail-photos" aria-labelledby="submitted-photos">
+    <h2 id="submitted-photos">Submitted photos ({{ page_obj.paginator.count }})</h2>
+    <div class="submission-photo-grid">
+      {% for photo in page_obj %}
+        <figure class="submission-photo">
+          {% include '_submitted_photo.html' %}
+          <figcaption>{{ photo.original_filename|default:"Submitted photo" }}{% if not volunteer_view %} · {{ photo.status }}{% endif %}</figcaption>
+        </figure>
+      {% endfor %}
+    </div>
+    {% include '_pagination.html' %}
+  </section>
+{% endif %}
+{% endblock %}

@@ -19,6 +19,10 @@
     let submitting = false;
     let leaving = false;
 
+    const gates = [...form.querySelectorAll('[data-edit-lease-gate]')];
+    if (!gates.length) gates.push(form);
+    const unlockForm = () => gates.forEach(gate => { gate.inert = false; });
+
     async function send(action, keepalive = false) {
       const body = new URLSearchParams({
         action, token, revision: form.dataset.editLeaseRevision, csrfmiddlewaretoken: csrf,
@@ -36,6 +40,7 @@
       detail.textContent = message;
       retry.hidden = !reload && active;
       retry.textContent = reload ? 'Reload editor' : 'Try again';
+      if (form.inert && window.location.hash === '#photo-bank') notice.scrollIntoView({block: 'nearest'});
     }
 
     function lose(message = lostMessage) {
@@ -43,7 +48,7 @@
       permanentLoss = true;
       clearInterval(timer);
       field.value = '';
-      if (resumedDocument) form.inert = false;
+      if (resumedDocument) unlockForm();
       form.querySelectorAll('button[type="submit"], button:not([type])').forEach(
         button => button.setAttribute('aria-disabled', 'true'),
       );
@@ -73,7 +78,7 @@
         active = true;
         field.value = token;
         expiry = opened() + result.lease_seconds * 1000;
-        form.inert = false;
+        unlockForm();
         notice.hidden = true;
         clearInterval(timer);
         timer = setInterval(() => connect(true), 30000);

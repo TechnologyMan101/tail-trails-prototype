@@ -5,7 +5,7 @@
 {% include '_edit_lease_notice.html' %}
 <form class="branding-layout" method="post" enctype="multipart/form-data" data-branding-form data-cancel-url="{% url 'animals' %}" data-preview-url-template="{% url 'branding_preview' 'ASSET_KIND' %}" {% include '_edit_lease_attrs.html' %}>
   {% csrf_token %}{% include '_edit_lease_token.html' %}
-  <div class="flash branding-session wide" data-branding-session hidden aria-label="Image editing session">
+  <div class="flash branding-session wide" data-branding-session hidden data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %} aria-label="Image editing session">
     <div class="branding-session-copy">
       <strong>Unsaved image changes</strong>
       <p>Image changes are temporary until you save settings.</p>
@@ -19,41 +19,50 @@
   <section class="form-section branding-editor">
     <h2>Branding</h2>
     {% if form.non_field_errors %}<ul class="errorlist" role="alert">{{ form.non_field_errors }}</ul>{% endif %}
-    <p><label for="{{ form.name.id_for_label }}">Organization name</label>{{ form.name }}{{ form.name.errors }}</p>
+    <p data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><label for="{{ form.name.id_for_label }}">Organization name</label>{{ form.name }}{{ form.name.errors }}</p>
 
     <section class="branding-asset" data-branding-cropper data-kind="logo" data-ratio="1">
       <h3>Logo</h3><p>JPG, PNG, or static SVG (SVG maximum 512 KiB), up to {{ branding_max_size }} MiB. Select a square crop; transparent areas are preserved.</p>
+      <div class="branding-image-controls" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}>
       {{ form.logo_upload }}{{ form.logo_upload.errors }}{{ form.logo_crop }}{{ form.logo_pending_token }}{{ form.logo_crop.errors }}
       <div class="crop-stage-shell"><div class="crop-selection-stage compact-stage" data-crop-stage>{% if org.logo or org.logo_original %}<img src="{% url 'branding_preview' 'logo' %}" alt="Logo crop preview" data-crop-image>{% else %}<img alt="Logo crop preview" data-crop-image hidden>{% endif %}<span data-crop-placeholder {% if org.logo or org.logo_original %}hidden{% endif %}>Choose a logo to preview and crop</span><div class="crop-selection" data-crop-selection hidden tabindex="0" role="application" aria-label="Move the square logo crop. Use arrow keys to move it."><i class="crop-grid vertical one"></i><i class="crop-grid vertical two"></i><i class="crop-grid horizontal one"></i><i class="crop-grid horizontal two"></i><button type="button" class="crop-handle nw" data-crop-handle="nw" aria-label="Resize crop from top left"></button><button type="button" class="crop-handle ne" data-crop-handle="ne" aria-label="Resize crop from top right"></button><button type="button" class="crop-handle sw" data-crop-handle="sw" aria-label="Resize crop from bottom left"></button><button type="button" class="crop-handle se" data-crop-handle="se" aria-label="Resize crop from bottom right"></button></div></div></div>
       <p class="crop-status" data-crop-status aria-live="polite">Move the square selection or drag a corner to choose the area to show.</p>
       {% if org.logo or org.logo_original %}<label class="remove-branding">{{ form.logo_remove }} Remove the current logo</label>{% endif %}
+      </div>
+      {% include '_branding_original.html' with kind="logo" label="logo" available=branding_originals.logo only %}
     </section>
 
     <section class="branding-asset" data-branding-cropper data-kind="banner" data-ratio="{{ branding_banner_ratio|default:'3' }}">
       <h3>Homepage banner</h3><p>JPG, PNG, HEIC, or HEIF, up to {{ branding_max_size }} MiB. Choose the area to show across the homepage.</p>
+      <div class="branding-image-controls" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}>
       {{ form.banner_upload }}{{ form.banner_upload.errors }}{{ form.banner_crop }}{{ form.banner_pending_token }}{{ form.banner_crop.errors }}
       <div class="crop-stage-shell"><div class="crop-selection-stage banner-stage" data-crop-stage>{% if org.banner or org.banner_original %}<img src="{% url 'branding_preview' 'banner' %}" alt="Banner crop preview" data-crop-image>{% else %}<img alt="Banner crop preview" data-crop-image hidden>{% endif %}<span data-crop-placeholder {% if org.banner or org.banner_original %}hidden{% endif %}>Choose a banner to preview and crop</span><div class="crop-selection" data-crop-selection hidden tabindex="0" role="application" aria-label="Move the banner crop. Use arrow keys to move it."><i class="crop-grid vertical one"></i><i class="crop-grid vertical two"></i><i class="crop-grid horizontal one"></i><i class="crop-grid horizontal two"></i><button type="button" class="crop-handle nw" data-crop-handle="nw" aria-label="Resize crop from top left"></button><button type="button" class="crop-handle ne" data-crop-handle="ne" aria-label="Resize crop from top right"></button><button type="button" class="crop-handle sw" data-crop-handle="sw" aria-label="Resize crop from bottom left"></button><button type="button" class="crop-handle se" data-crop-handle="se" aria-label="Resize crop from bottom right"></button></div></div></div>
       <p class="crop-status" data-crop-status aria-live="polite">Move the selection or drag a corner to frame your banner.</p>
       {% if org.banner or org.banner_original %}<label class="remove-branding">{{ form.banner_remove }} Remove the current banner</label>{% endif %}
+      </div>
+      {% include '_branding_original.html' with kind="banner" label="homepage banner" available=branding_originals.banner only %}
     </section>
 
     <section class="branding-asset" data-branding-cropper data-kind="favicon" data-ratio="1">
       <h3>Browser icon</h3><p>JPG or PNG, up to {{ branding_max_size }} MiB. Select a square crop. When omitted, the square logo or default heart is used.</p>
+      <div class="branding-image-controls" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}>
       {{ form.favicon_upload }}{{ form.favicon_upload.errors }}{{ form.favicon_crop }}{{ form.favicon_pending_token }}{{ form.favicon_crop.errors }}
       <div class="crop-stage-shell"><div class="crop-selection-stage compact-stage" data-crop-stage>{% if org.favicon or org.favicon_original %}<img src="{% url 'branding_preview' 'favicon' %}" alt="Favicon crop preview" data-crop-image>{% else %}<img alt="Favicon crop preview" data-crop-image hidden>{% endif %}<span data-crop-placeholder {% if org.favicon or org.favicon_original %}hidden{% endif %}>Choose a favicon to preview and crop</span><div class="crop-selection" data-crop-selection hidden tabindex="0" role="application" aria-label="Move the square favicon crop. Use arrow keys to move it."><i class="crop-grid vertical one"></i><i class="crop-grid vertical two"></i><i class="crop-grid horizontal one"></i><i class="crop-grid horizontal two"></i><button type="button" class="crop-handle nw" data-crop-handle="nw" aria-label="Resize crop from top left"></button><button type="button" class="crop-handle ne" data-crop-handle="ne" aria-label="Resize crop from top right"></button><button type="button" class="crop-handle sw" data-crop-handle="sw" aria-label="Resize crop from bottom left"></button><button type="button" class="crop-handle se" data-crop-handle="se" aria-label="Resize crop from bottom right"></button></div></div></div>
       <p class="crop-status" data-crop-status aria-live="polite">Move the square selection or drag a corner to choose the area to show.</p>
       {% if org.favicon or org.favicon_original %}<label class="remove-branding">{{ form.favicon_remove }} Remove the current favicon</label>{% endif %}
+      </div>
+      {% include '_branding_original.html' with kind="favicon" label="browser icon" available=branding_originals.favicon only %}
     </section>
 
-    <div class="color-setting"><label for="{{ form.primary_color.id_for_label }}">Primary color</label><div class="color-control"><input type="color" value="{{ form.primary_color.value|default:'#245C4A' }}" data-color-picker data-color-target="{{ form.primary_color.id_for_label }}" aria-label="Choose primary color">{{ form.primary_color }}</div>{{ form.primary_color.errors }}</div>
-    <div class="color-setting"><label for="{{ form.secondary_color.id_for_label }}">Secondary color</label><div class="color-control"><input type="color" value="{{ form.secondary_color.value|default:'#D47A45' }}" data-color-picker data-color-target="{{ form.secondary_color.id_for_label }}" aria-label="Choose secondary color">{{ form.secondary_color }}</div>{{ form.secondary_color.errors }}</div>
+    <div class="color-setting" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><label for="{{ form.primary_color.id_for_label }}">Primary color</label><div class="color-control"><input type="color" value="{{ form.primary_color.value|default:'#245C4A' }}" data-color-picker data-color-target="{{ form.primary_color.id_for_label }}" aria-label="Choose primary color">{{ form.primary_color }}</div>{{ form.primary_color.errors }}</div>
+    <div class="color-setting" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><label for="{{ form.secondary_color.id_for_label }}">Secondary color</label><div class="color-control"><input type="color" value="{{ form.secondary_color.value|default:'#D47A45' }}" data-color-picker data-color-target="{{ form.secondary_color.id_for_label }}" aria-label="Choose secondary color">{{ form.secondary_color }}</div>{{ form.secondary_color.errors }}</div>
     <div class="branding-save-status" data-branding-save-status hidden role="status" aria-live="polite">
       <label for="branding-save-progress">Overall image upload progress</label>
       <progress id="branding-save-progress" data-branding-save-progress max="100" value="0">0%</progress>
       <p data-branding-save-message></p>
     </div>
     <p class="field-help" id="branding-cancel-help">Cancel changes discards all unsaved settings, including the name, colors and image edits. Your saved settings are kept.</p>
-    <div class="form-footer"><button class="button ghost" type="button" aria-describedby="branding-cancel-help" data-branding-cancel>Cancel changes</button><button class="button primary" type="submit">Save settings</button></div>
+    <div class="form-footer" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><button class="button ghost" type="button" aria-describedby="branding-cancel-help" data-branding-cancel>Cancel changes</button><button class="button primary" type="submit">Save settings</button></div>
   </section>
   <aside class="preview-card">
     <span class="eyebrow">Live preview</span>

@@ -53,8 +53,36 @@ class PhotoViewerTests(TestCase):
         self.assertContains(page, "data-photo-open", count=3)
         self.assertContains(page, "Image no longer available")
         self.assertContains(page, "View all 20 submitted photos")
+        self.assertContains(page, 'class="submission-photo contribution-more-photos"')
+        self.assertContains(page, reverse("contribution_detail", args=[self.contribution.pk]) + "#submitted-photos")
         self.assertNotContains(page, "Staff notes stay private")
         self.assertNotContains(page, "Download original")
+
+    def test_contribution_views_render_only_submitted_sections_and_fields(self):
+        photo_only = Submission.objects.create(animal=self.available, user=self.volunteer)
+        SubmissionPhoto.objects.create(submission=photo_only, original_filename="only.jpg")
+        text_only = Submission.objects.create(
+            animal=self.available, user=self.volunteer, notes="A written note.", observations="   "
+        )
+        for user in (self.volunteer, self.employee):
+            self.client.force_login(user)
+            photo_detail = self.client.get(reverse("contribution_detail", args=[photo_only.pk]))
+            self.assertContains(photo_detail, "Submitted photos (1)")
+            self.assertNotContains(photo_detail, 'class="panel contribution-suggestions"')
+            text_detail = self.client.get(reverse("contribution_detail", args=[text_only.pk]))
+            self.assertContains(text_detail, "Notes:")
+            self.assertContains(text_detail, "A written note.")
+            self.assertNotContains(text_detail, "Temperament:")
+            self.assertNotContains(text_detail, "Energy level:")
+            self.assertNotContains(text_detail, 'id="submitted-photos"')
+            queue = self.client.get(reverse("submissions"))
+            self.assertContains(queue, "Notes:")
+            self.assertNotContains(queue, "Temperament:")
+            if user.role == "Volunteer":
+                cards = queue.content.decode().split('<article class="submission-card">')
+                photo_card = next(card for card in cards if "only.jpg" in card)
+                self.assertNotIn('class="submission-body"', photo_card)
+                self.assertNotIn("View all", photo_card)
 
     def test_pending_photo_groups_match_viewer_order(self):
         other_animal = type(self.available).objects.exclude(pk=self.available.pk).first()

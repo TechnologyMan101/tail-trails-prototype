@@ -1,1 +1,3 @@
-{% if s.observations %}<p>{{ s.observations|linebreaksbr }}</p>{% endif %}{% if s.temperament %}<p><strong>Temperament:</strong> {{ s.temperament }}</p>{% endif %}{% if s.good_with %}<p><strong>Good with:</strong> {{ s.good_with }}</p>{% endif %}{% if s.energy_level %}<p><strong>Energy level:</strong> {{ s.energy_level }}</p>{% endif %}{% if s.notes %}<p><strong>Notes:</strong> {{ s.notes|linebreaksbr }}</p>{% endif %}
+{% for label, value in suggestions %}
+  <p>{% if label %}<strong>{{ label }}:</strong> {% endif %}{{ value|linebreaksbr }}</p>
+{% endfor %}

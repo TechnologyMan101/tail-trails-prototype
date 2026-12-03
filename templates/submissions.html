@@ -45,17 +45,32 @@
 {% endif %}
 {% if status == 'Pending' and submissions %}<div class="photo-review-actions"><label>Rejection reason (staff only, optional)<input name="reason" maxlength="1000"></label><div class="filter-actions"><button class="button primary" name="action" value="approve">Approve selected into bank</button><button class="button danger" name="action" value="reject">Reject selected and delete images</button></div></div>{% endif %}</form>
 {% else %}<div class="submission-list">{% for s in submissions %}<article class="submission-card"><div class="submission-top"><div>{% if not volunteer_view %}<span class="status-badge static">{{ s.status }}</span>{% endif %}<h2>{{ s.animal.name }} <small>{{ s.animal.animal_id }}</small></h2><p>{% if volunteer_view %}Submitted{% else %}From {{ s.user.full_name }}{% endif %} · {{ s.created_at }}</p></div><a class="text-link" href="{% url 'contribution_detail' s.pk %}">View contribution →</a></div>
-<div class="submission-body">{% include '_suggestion_values.html' with s=s %}{% if not volunteer_view and s.reviewed_by %}<p class="review-meta">Reviewed by {{ s.reviewed_by.full_name }} · {{ s.reviewed_at }}</p>{% endif %}{% if not volunteer_view and s.rejection_reason %}<p>Staff reason: {{ s.rejection_reason }}</p>{% endif %}</div>
+{% with suggestions=s.written_suggestions %}
+  {% if suggestions or not volunteer_view and s.reviewed_by or not volunteer_view and s.rejection_reason %}
+  <div class="submission-body">
+    {% include '_suggestion_values.html' %}
+    {% if not volunteer_view and s.reviewed_by %}<p class="review-meta">Reviewed by {{ s.reviewed_by.full_name }} · {{ s.reviewed_at }}</p>{% endif %}
+    {% if not volunteer_view and s.rejection_reason %}<p>Staff reason: {{ s.rejection_reason }}</p>{% endif %}
+  </div>
+  {% elif volunteer_view and not s.preview_photos %}
+    <p class="field-help">No suggestions or photos were submitted.</p>
+  {% endif %}
+{% endwith %}
 {% if volunteer_view and s.preview_photos %}
   <section class="contribution-photo-preview" aria-labelledby="contribution-photos-{{ s.pk }}">
     <h3 id="contribution-photos-{{ s.pk }}">Submitted photos ({{ s.photo_count }})</h3>
     <div class="submission-photo-grid">
       {% for photo in s.preview_photos %}<figure class="submission-photo">
         {% include '_submitted_photo.html' %}
-        <figcaption>{{ photo.original_filename }}</figcaption>
+        <figcaption>{{ photo.original_filename|default:"Submitted photo" }}</figcaption>
       </figure>{% endfor %}
+      {% if s.photo_count > s.preview_photos|length %}
+        <a class="submission-photo contribution-more-photos" href="{% url 'contribution_detail' s.pk %}#submitted-photos">
+          <span>View all {{ s.photo_count }} submitted photos</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      {% endif %}
     </div>
-    {% if s.photo_count > 3 %}<a class="text-link" href="{% url 'contribution_detail' s.pk %}">View all {{ s.photo_count }} submitted photos →</a>{% endif %}
   </section>
 {% endif %}
 {% if not volunteer_view and status == 'Pending' %}<div class="suggestion-actions"><div class="suggestion-accept-actions"><a class="button ghost" href="{% url 'animal_edit' s.animal.pk %}" target="_blank" rel="noopener">Open profile editor ↗</a><form method="post" action="{% url 'review_submission' s.pk 'accept' %}">{% csrf_token %}<button class="button primary">Accept and archive suggestion</button></form></div><form class="suggestion-rejection" method="post" action="{% url 'review_submission' s.pk 'reject' %}">{% csrf_token %}<label>Rejection reason (staff only, optional)<input name="reason" maxlength="1000"></label><button class="button danger">Reject suggestion</button></form></div><p class="field-help">These actions file the written suggestion only. Make any desired profile edits yourself. Photos are reviewed in Photo approvals.</p>{% endif %}</article>{% empty %}<div class="empty"><h2>{% if volunteer_view %}No contributions yet{% else %}No {{ status|lower }} suggestions{% endif %}</h2></div>{% endfor %}</div>{% endif %}
