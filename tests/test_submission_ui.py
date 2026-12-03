@@ -3,7 +3,7 @@
 from datetime import date
 from django.test import TestCase
 from django.urls import reverse
-from shelter.models import Animal, Submission
+from shelter.models import Animal, Submission, SubmissionPhoto
 from . import test_django_app as fixtures
 
 
@@ -126,7 +126,7 @@ class SubmissionUITests(TestCase):
     def test_staff_queue_does_not_embed_all_animals_and_preserves_selection(self):
         self.client.force_login(self.employee)
         page = self.client.get(reverse("submissions"), {"animal": self.available.pk})
-        self.assertContains(page, "data-queue-animal-picker")
+        self.assertContains(page, "data-search-picker")
         self.assertNotContains(page, '<select name="animal">')
         self.assertContains(page, f'name="animal" value="{self.available.pk}"')
         self.assertContains(
@@ -137,7 +137,7 @@ class SubmissionUITests(TestCase):
         self.assertNotContains(page, "Lookup Animal")
         self.client.force_login(self.volunteer)
         self.assertNotContains(
-            self.client.get(reverse("submissions")), "data-queue-animal-picker"
+            self.client.get(reverse("submissions")), "data-search-picker"
         )
 
     def test_plain_search_without_javascript_filters_queue_and_counts(self):
@@ -152,6 +152,67 @@ class SubmissionUITests(TestCase):
             page = self.client.get(reverse("submissions"), {"animal": invalid})
             self.assertEqual(page.context["counts"]["Pending"], 0)
             self.assertEqual(len(page.context["submissions"]), 0)
+
+    def test_photo_queue_paginates_animal_groups_in_each_status(self):
+        animals = Animal.objects.filter(animal_id__startswith="TT-LOOKUP")[:7]
+        for animal in animals:
+            submission = animal.submissions.first()
+            for status in ("Pending", "Approved", "Rejected"):
+                SubmissionPhoto.objects.bulk_create(
+                    [SubmissionPhoto(submission=submission, status=status) for _ in range(4)]
+                )
+        self.client.force_login(self.employee)
+        for status in ("Pending", "Approved", "Rejected"):
+            filters = {"kind": "photos", "status": status}
+            first = self.client.get(reverse("submissions"), filters)
+            second = self.client.get(reverse("submissions"), {**filters, "page": 2})
+            self.assertContains(first, "data-photo-open", count=18)
+            self.assertContains(second, "data-photo-open", count=3)
+            self.assertEqual(first.context["counts"][status], 28)
+            first_ids = {g["animal"].pk for g in first.context["photo_groups"]}
+            second_ids = {g["animal"].pk for g in second.context["photo_groups"]}
+            self.assertFalse(first_ids & second_ids)
+            self.assertContains(first, f"View all 4 {status.lower()} photos", count=6)
+            self.assertNotContains(first, "data-select-photo-group")
+            detail = self.client.get(
+                reverse("submissions"), {**filters, "photo_animal": next(iter(second_ids))}
+            )
+            self.assertContains(detail, "data-photo-open", count=4)
+            self.assertNotContains(detail, f"View all 4 {status.lower()} photos")
+            if status == "Pending":
+                self.assertContains(detail, "data-select-photo-group")
+
+    def test_animal_lookup_follows_search_permissions_filters_and_breed_values(self):
+        url = reverse("animal_search_options")
+        self.assertEqual(self.client.get(url, {"q": self.hidden.name}).json()["results"], [])
+        self.assertEqual(
+            self.client.get(url, {"q": self.available.name}).json()["results"][0]["value"],
+            self.available.animal_id,
+        )
+        self.available.breed = "Terrier Mix"
+        self.available.save(update_fields=["breed"])
+        matches = self.client.get(url, {"field": "breed", "q": "terrier", "species": "Dog"})
+        self.assertEqual(matches.json()["results"], [{"name": "Terrier Mix", "value": "Terrier Mix"}])
+        self.assertIn("no-store", matches["Cache-Control"])
+        self.client.force_login(self.employee)
+        self.assertEqual(self.client.get(url, {"q": self.hidden.name}).json()["count"], 1)
+        self.hidden.is_archived = True
+        self.hidden.save(update_fields=["is_archived"])
+        self.assertEqual(self.client.get(url, {"q": self.hidden.name}).json()["count"], 0)
+        self.assertEqual(
+            self.client.get(url, {"q": self.hidden.name, "include_archived": "1"}).json()["count"],
+            1,
+        )
+
+    def test_account_lookup_is_admin_only_and_respects_role_and_status(self):
+        url = reverse("user_search_options")
+        self.client.force_login(self.employee)
+        self.assertEqual(self.client.get(url, {"q": self.volunteer.email}).status_code, 403)
+        self.client.force_login(self.admin)
+        response = self.client.get(url, {"q": self.volunteer.full_name, "role": "Volunteer"})
+        self.assertEqual(response.json()["results"][0]["value"], self.volunteer.email)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(self.client.get(url, {"role": "Volunteer", "status": "inactive"}).json()["count"], 0)
 
     def test_one_valid_field_is_enough_and_all_empty_is_rejected(self):
         from django.core.files.uploadedfile import SimpleUploadedFile

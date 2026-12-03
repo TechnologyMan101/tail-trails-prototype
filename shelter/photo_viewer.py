@@ -47,6 +47,8 @@ def photo_viewer(request):
             status = "Pending"
         photos = photos.filter(status=status)
         photos = photos.order_by("submission__animal_id", "-pk")
+        if raw_object:
+            photos = photos.filter(submission__animal_id=object_id)
         animal_id = request.GET.get("animal", "")
         if animal_id:
             photos = (

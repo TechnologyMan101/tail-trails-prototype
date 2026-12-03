@@ -56,13 +56,13 @@
 
     <div class="color-setting" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><label for="{{ form.primary_color.id_for_label }}">Primary color</label><div class="color-control"><input type="color" value="{{ form.primary_color.value|default:'#245C4A' }}" data-color-picker data-color-target="{{ form.primary_color.id_for_label }}" aria-label="Choose primary color">{{ form.primary_color }}</div>{{ form.primary_color.errors }}</div>
     <div class="color-setting" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><label for="{{ form.secondary_color.id_for_label }}">Secondary color</label><div class="color-control"><input type="color" value="{{ form.secondary_color.value|default:'#D47A45' }}" data-color-picker data-color-target="{{ form.secondary_color.id_for_label }}" aria-label="Choose secondary color">{{ form.secondary_color }}</div>{{ form.secondary_color.errors }}</div>
-    <div class="branding-save-status" data-branding-save-status hidden role="status" aria-live="polite">
-      <label for="branding-save-progress">Overall image upload progress</label>
-      <progress id="branding-save-progress" data-branding-save-progress max="100" value="0">0%</progress>
-      <p data-branding-save-message></p>
-    </div>
     <p class="field-help" id="branding-cancel-help">Cancel changes discards all unsaved settings, including the name, colors and image edits. Your saved settings are kept.</p>
-    <div class="form-footer" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><button class="button ghost" type="button" aria-describedby="branding-cancel-help" data-branding-cancel>Cancel changes</button><button class="button primary" type="submit">Save settings</button></div>
+    <div class="form-footer branding-save-actions">
+      <p class="save-feedback" data-branding-save-status hidden role="status">
+        <span class="save-spinner" aria-hidden="true"></span><span data-branding-save-message></span>
+      </p>
+      <div class="form-footer" data-edit-lease-gate{% if not edit_lease_lost %} inert{% endif %}><button class="button ghost" type="button" aria-describedby="branding-cancel-help" data-branding-cancel>Cancel changes</button><button class="button primary" type="submit">Save settings</button></div>
+    </div>
   </section>
   <aside class="preview-card">
     <h2 class="branding-preview-heading">Live preview</h2>

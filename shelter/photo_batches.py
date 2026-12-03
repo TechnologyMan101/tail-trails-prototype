@@ -297,7 +297,9 @@ def parse_crop_payload(post_data, photos):
         raw = post_data.get(f"crop_{photo.pk}", "{}")
         try:
             crop = json.loads(raw)
-        except (TypeError, ValueError, json.JSONDecodeError):
+            if not isinstance(crop, dict):
+                raise ValueError
+        except (TypeError, ValueError):
             raise ValidationError(
                 f"Photo {photo.position + 1} has an invalid crop area."
             )

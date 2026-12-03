@@ -292,6 +292,9 @@ class TransferTests(EditorTestCase):
                 for i in range(2)
             ],
         )
+        self.client.force_login(self.employee)
+        url = reverse("photo_batch_crop", args=[batch.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
         baseline = set(Path(settings.MEDIA_ROOT).rglob("*"))
         count = 0
 
@@ -302,9 +305,25 @@ class TransferTests(EditorTestCase):
                 raise ValidationError("Processing failed")
             return store_cropped_photo(*args, **kwargs)
 
+        photos = list(batch.photos.all())
+        crops = [
+            {"x": 0.2, "y": 0.1, "width": 0.35, "height": 0.6},
+            {"x": 0.05, "y": 0.1, "width": 0.9, "height": 0.75},
+        ]
+        data = {
+            f"crop_{photo.pk}": json.dumps(crop) for photo, crop in zip(photos, crops)
+        }
+        data[f"orientation_{photos[0].pk}"] = "portrait"
         with patch("shelter.photo_batches.store_cropped_photo", side_effect=failing):
-            with self.assertRaises(ValidationError):
-                finalize_photo_batch(batch.pk, self.employee, {})
+            response = self.client.post(url, data)
+        self.assertContains(response, "Processing failed")
+        self.assertEqual(
+            [json.loads(card["crop"]) for card in response.context["crop_cards"]], crops
+        )
+        self.assertEqual(
+            [card["orientation"] for card in response.context["crop_cards"]],
+            ["portrait", "landscape"],
+        )
         batch.refresh_from_db()
         self.assertEqual(batch.status, "pending_crop")
         self.assertEqual(batch.photos.count(), 2)

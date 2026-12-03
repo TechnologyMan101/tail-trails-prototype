@@ -20,11 +20,18 @@ def optional_choices(values):
 
 
 class AnimalSearchForm(forms.Form):
-    q = forms.CharField(label="Animal name or ID", required=False)
+    q = forms.CharField(
+        label="Animal name or ID",
+        required=False,
+        widget=forms.TextInput(attrs={"data-search-picker-query": "", "autocomplete": "off"}),
+    )
     species = forms.ChoiceField(
         required=False, choices=optional_choices([v for v, _ in Animal.SPECIES])
     )
-    breed = forms.CharField(required=False)
+    breed = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"data-search-picker-query": "", "autocomplete": "off"}),
+    )
     sex = forms.ChoiceField(
         required=False, choices=optional_choices([v for v, _ in Animal.SEXES])
     )

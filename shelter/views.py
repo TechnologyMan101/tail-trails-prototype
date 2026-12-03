@@ -15,8 +15,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Q, Sum, Max, Value, DecimalField, F, Count, Prefetch
-from django.db.models.functions import Coalesce, Lower
+from django.db.models import Q, Sum, Max, Value, DecimalField, F, Count, Prefetch, Window
+from django.db.models.functions import Coalesce, Lower, RowNumber
 from django.http import (
     FileResponse,
     Http404,
@@ -287,6 +287,34 @@ def animals(request):
             "sort": request.GET.get("sort", "name_asc"),
             "result_view": "rows" if request.GET.get("view") == "rows" else "cards",
         },
+    )
+
+
+@require_GET
+@never_cache
+def animal_search_options(request):
+    field = request.GET.get("field", "q")
+    if field not in {"q", "breed"}:
+        raise Http404
+    params = request.GET.copy()
+    query = params.get("q", "").strip()[:160]
+    params.pop("q", None)
+    params[field] = query
+    animals, _ = animal_results(params, request.user)
+    if field == "breed":
+        choices = (
+            animals.exclude(breed="")
+            .order_by("breed")
+            .values_list("breed", flat=True)
+            .distinct()
+        )
+        return search_options_page(
+            request, choices, lambda breed: {"name": breed, "value": breed}
+        )
+    return search_options_page(
+        request,
+        animals.values("name", "animal_id"),
+        lambda animal: {**animal, "value": animal["animal_id"]},
     )
 
 
@@ -770,14 +798,15 @@ def photo_batch_crop(request, batch_id):
     if batch.status == PhotoUploadBatch.Status.COMPLETED:
         messages.info(request, "These photos have already been saved.")
         return redirect(destination)
+    crop_payload = {}
     if request.method == "POST":
         if timezone.now() >= batch.expires_at:
             messages.error(request, "This photo crop session has expired.")
         else:
             try:
-                payload = parse_crop_payload(request.POST, list(batch.photos.all()))
+                crop_payload = parse_crop_payload(request.POST, batch.photos.all())
                 result_kind, result_id, duplicates = finalize_photo_batch(
-                    batch.pk, request.user, payload
+                    batch.pk, request.user, crop_payload
                 )
                 if duplicates:
                     messages.info(request, duplicate_photo_message(duplicates))
@@ -805,11 +834,20 @@ def photo_batch_crop(request, batch_id):
                     if isinstance(exc, ValidationError)
                     else "Image processing could not finish. Your uploaded originals are kept; retry or discard this batch.",
                 )
+    crop_cards = []
+    for photo in batch.photos.all():
+        values = crop_payload.get(str(photo.pk), {})
+        crop_cards.append({
+            "photo": photo,
+            "orientation": values.get("orientation", ""),
+            "crop": json.dumps(values.get("crop", {})),
+        })
     return render(
         request,
         "photo_batch_crop.html",
         {
             "batch": batch,
+            "crop_cards": crop_cards,
             "server_now": timezone.now().isoformat(),
             "landscape_ratio": max(settings.PHOTO_WEB_SIZE)
             / min(settings.PHOTO_WEB_SIZE),
@@ -905,18 +943,24 @@ def submission_animal_search(request):
         choices = choices.filter(
             Q(name__icontains=query) | Q(animal_id__icontains=query)
         )
-    page = Paginator(choices, 20).get_page(request.GET.get("page"))
+    return search_options_page(
+        request,
+        choices,
+        lambda a: {
+            "id": str(a.pk),
+            "name": a.name,
+            "animal_id": a.animal_id,
+            "label": f"{a.name} · {a.animal_id}",
+        },
+        size=20,
+    )
+
+
+def search_options_page(request, choices, serialize, size=8):
+    page = Paginator(choices, size).get_page(request.GET.get("page"))
     return JsonResponse(
         {
-            "results": [
-                {
-                    "id": str(a.pk),
-                    "name": a.name,
-                    "animal_id": a.animal_id,
-                    "label": f"{a.name} · {a.animal_id}",
-                }
-                for a in page.object_list
-            ],
+            "results": [serialize(item) for item in page.object_list],
             "count": page.paginator.count,
             "page": page.number,
             "has_previous": page.has_previous(),
@@ -925,6 +969,57 @@ def submission_animal_search(request):
             "end": page.end_index(),
         }
     )
+
+
+def photo_review_page(request, photos):
+    detail_id = request.GET.get("photo_animal", "")
+    if detail_id:
+        if not detail_id.isascii() or not detail_id.isdecimal() or len(detail_id) > 19:
+            raise Http404
+        detail_id = int(detail_id)
+        if not 0 < detail_id <= 2**63 - 1:
+            raise Http404
+        animal = get_object_or_404(Animal, pk=detail_id)
+        page = Paginator(photos.filter(submission__animal=animal), 12).get_page(
+            request.GET.get("page")
+        )
+        groups = [
+            {"animal": animal, "photos": page.object_list, "count": page.paginator.count}
+        ]
+        return page, groups if page.object_list else [], animal
+
+    grouped_counts = (
+        photos.values("submission__animal_id")
+        .annotate(count=Count("pk"))
+        .order_by("submission__animal_id")
+    )
+    page = Paginator(grouped_counts, 6).get_page(request.GET.get("page"))
+    group_counts = {row["submission__animal_id"]: row["count"] for row in page}
+    previews = (
+        photos.filter(submission__animal_id__in=group_counts)
+        .annotate(
+            preview_position=Window(
+                expression=RowNumber(),
+                partition_by=F("submission__animal_id"),
+                order_by=F("pk").desc(),
+            )
+        )
+        .filter(preview_position__lte=3)
+    )
+    groups = {}
+    for photo in previews:
+        animal = photo.submission.animal
+        group = groups.setdefault(
+            animal.pk,
+            {
+                "animal": animal,
+                "photos": [],
+                "count": group_counts[animal.pk],
+                "preview_only": group_counts[animal.pk] > 3,
+            },
+        )
+        group["photos"].append(photo)
+    return page, list(groups.values()), None
 
 
 @roles("Administrator", "Employee", "Volunteer")
@@ -987,15 +1082,22 @@ def submissions(request):
                 to_attr="preview_photos",
             )
         )
-    page = Paginator(data, 12 if kind == "photos" else 10).get_page(
-        request.GET.get("page")
-    )
+    if kind == "photos":
+        page, photo_groups, photo_animal = photo_review_page(request, data)
+    else:
+        page = Paginator(data, 10).get_page(request.GET.get("page"))
+        photo_groups, photo_animal = [], None
     return render(
         request,
         "submissions.html",
         {
-            "submissions": page.object_list,
+            "submissions": page.object_list if kind != "photos" else [],
             "page_obj": page,
+            "photo_groups": photo_groups,
+            "photo_animal": photo_animal,
+            "can_review_photos": status == "Pending" and any(
+                not group.get("preview_only") for group in photo_groups
+            ),
             "status": status,
             "kind": kind,
             "counts": counts,
@@ -1058,10 +1160,16 @@ def review_photos(request):
     action = request.POST.get("action")
     if action not in {"approve", "reject"}:
         raise Http404
+    submissions_path = reverse("submissions")
+    queue_url = request.POST.get("return_to", "")
+    if not queue_url.startswith(submissions_path + "?") or not url_has_allowed_host_and_scheme(
+        queue_url, allowed_hosts=None, require_https=request.is_secure()
+    ):
+        queue_url = submissions_path + "?kind=photos"
     ids = {int(x) for x in request.POST.getlist("photo") if x.isdigit()}
     if not ids or len(ids) > 20:
         messages.error(request, "Select between one and 20 pending photos.")
-        return redirect(reverse("submissions") + "?kind=photos")
+        return redirect(queue_url)
     try:
         with transaction.atomic():
             # Lock animals in a consistent order before the candidate rows.
@@ -1175,7 +1283,7 @@ def review_photos(request):
         )
     except ValidationError as exc:
         messages.error(request, " ".join(exc.messages))
-    return redirect(reverse("submissions") + "?kind=photos")
+    return redirect(queue_url)
 
 
 @roles("Administrator", "Employee")
@@ -1271,6 +1379,37 @@ def volunteer_hours(request):
     )
 
 
+def filter_users(users, params):
+    q = params.get("q", "").strip()
+    if q:
+        users = users.filter(Q(full_name__icontains=q) | Q(email__icontains=q))
+    role = params.get("role", "")
+    if role in User.Role.values:
+        users = users.filter(role=role)
+    status = params.get("status", "")
+    if status in {"active", "inactive"}:
+        users = users.filter(is_active=status == "active")
+    return users
+
+
+@roles("Administrator")
+@require_GET
+@never_cache
+def user_search_options(request):
+    params = request.GET.copy()
+    params["q"] = params.get("q", "")[:254]
+    users = filter_users(User.objects.all(), params).order_by(Lower("full_name"), "pk")
+    return search_options_page(
+        request,
+        users.values("full_name", "email"),
+        lambda user: {
+            "name": user["full_name"],
+            "description": user["email"],
+            "value": user["email"],
+        },
+    )
+
+
 @roles("Administrator")
 @transaction.atomic
 def manage_users(request):
@@ -1307,15 +1446,7 @@ def manage_users(request):
             output_field=DecimalField(max_digits=12, decimal_places=2),
         )
     ).annotate(hours_total=F("recorded_total") + F("manual_adjustment"))
-    q = request.GET.get("q", "").strip()
-    if q:
-        users = users.filter(Q(full_name__icontains=q) | Q(email__icontains=q))
-    role = request.GET.get("role", "")
-    if role in User.Role.values:
-        users = users.filter(role=role)
-    status = request.GET.get("status", "")
-    if status in {"active", "inactive"}:
-        users = users.filter(is_active=status == "active")
+    users = filter_users(users, request.GET)
     sort = request.GET.get("sort", "name")
     orders = {
         "name": "full_name",

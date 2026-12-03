@@ -23,10 +23,9 @@ function setup({cached = true, hasImage = true} = {}) {
   const form = new Element();
   form.dataset.previewUrlTemplate = '/branding-preview/ASSET_KIND';
   form.dataset.cancelUrl = '/animals';
-  const names = ['branding-cancel', 'branding-session', 'branding-session-status', 'branding-countdown', 'branding-discard', 'branding-errors', 'branding-save-status', 'branding-save-message', 'branding-save-progress'];
+  const names = ['branding-cancel', 'branding-session', 'branding-session-status', 'branding-countdown', 'branding-discard', 'branding-errors', 'branding-save-status', 'branding-save-message'];
   const nodes = Object.fromEntries(names.map((name) => [name, new Element()]));
   for (const [name, node] of Object.entries(nodes)) form.nodes[`[data-${name}]`] = node;
-  nodes['branding-save-status'].nodes.label = new Element();
   const csrf = new Element(); csrf.value = 'csrf';
   form.nodes['[name="csrfmiddlewaretoken"]'] = csrf;
   const cropper = new Element(); cropper.dataset = {kind: 'logo', ratio: '1'};
@@ -134,7 +133,7 @@ function setup({cached = true, hasImage = true} = {}) {
   save.form.dispatchEvent(event('submit'));
   assert.equal(save.requests.length, 1, 'Prevent duplicate saves');
   assert.equal(save.requests[0].data.has('logo_upload'), false);
-  assert.equal(save.nodes['branding-save-progress'].hidden, true, 'Final crop save has no second upload progress');
+  assert.equal(save.nodes['branding-save-status'].dataset.savePending, '');
   assert.match(save.nodes['branding-save-message'].textContent, /Applying image crops/);
   save.requests[0].complete(200, {redirect_url: '/organization'});
   assert.deepEqual(save.navigations, ['/organization']);
@@ -144,11 +143,13 @@ function setup({cached = true, hasImage = true} = {}) {
   retry.form.dispatchEvent(event('submit'));
   retry.requests[0].complete(400, {errors: {name: [{message: 'Required.'}]}, field_labels: {name: 'Organization name'}});
   assert.equal(retry.nodes['branding-errors'].hidden, false);
+  assert.equal(retry.nodes['branding-save-status'].dataset.savePending, undefined);
   assert.equal(retry.fileInput.disabled, false);
   assert.equal(retry.fileInput.files[0].name, 'keep.png');
   assert.equal(retry.cropInput.value, crop);
   retry.form.dispatchEvent(event('submit'));
   retry.requests[1].onerror();
+  assert.equal(retry.nodes['branding-save-status'].dataset.savePending, undefined);
   assert.equal(retry.fileInput.disabled, false);
   retry.form.dispatchEvent(event('submit'));
   retry.requests[2].complete(200, {redirect_url: '/organization'});

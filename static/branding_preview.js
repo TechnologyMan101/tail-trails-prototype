@@ -11,7 +11,7 @@
   const resize = () => {
     const width = preview.dataset.previewMode === 'mobile' ? 390 : 1100;
     preview.style.width = `${width}px`;
-    preview.style.zoom = Math.min(1, frame.clientWidth / width);
+    if (frame.clientWidth) preview.style.zoom = Math.min(1, frame.clientWidth / width);
   };
 
   switcher.addEventListener('click', event => {
@@ -24,7 +24,8 @@
     resize();
   });
   new ResizeObserver(resize).observe(frame);
-  preview.dataset.previewMode = 'desktop';
+  const defaultMode = window.matchMedia('(max-width:680px)').matches ? 'mobile' : 'desktop';
+  switcher.querySelector(`[data-preview-mode="${defaultMode}"]`).click();
   resize();
   switcher.hidden = false;
 

@@ -739,12 +739,18 @@ if (brandingForm) {
   let startingSession = null;
   let previewCount = 0;
   let saving = false;
+  let restoreAfterNavigation;
   const failedPreviews = new Set();
   const sessionStatus = $('[data-branding-session-status]', brandingForm);
   const errorBox = $('[data-branding-errors]', brandingForm);
   const saveStatus = $('[data-branding-save-status]', brandingForm);
   const saveMessage = $('[data-branding-save-message]', brandingForm);
-  const saveProgress = $('[data-branding-save-progress]', brandingForm);
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || !restoreAfterNavigation) return;
+    restoreAfterNavigation();
+    restoreAfterNavigation = null;
+    saveStatus.hidden = true;
+  });
   const startImageSession = () => {
     if (imageSession) return Promise.resolve();
     if (!startingSession) {
@@ -825,12 +831,15 @@ if (brandingForm) {
       return;
     }
     const controls = $$('input,select,textarea,button', brandingForm).map((control) => [control, control.disabled]);
-    const restore = () => { saving = false; controls.forEach(([control, disabled]) => { control.disabled = disabled; }); };
+    const restore = () => {
+      saving = false;
+      delete saveStatus.dataset.savePending;
+      controls.forEach(([control, disabled]) => { control.disabled = disabled; });
+    };
     saving = true; controls.forEach(([control]) => { control.disabled = true; });
     errorBox.hidden = true;
-    saveStatus.hidden = false; saveProgress.hidden = true;
-    $('label', saveStatus).hidden = true;
-    saveProgress.value = 0;
+    saveStatus.hidden = false;
+    saveStatus.dataset.savePending = '';
     saveMessage.textContent = pendingKinds.length || imageSession ? 'Applying image crops and saving settings…' : 'Saving settings…';
     saveStatus.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     const request = new XMLHttpRequest(); request.open('POST', brandingForm.action || location.href);
@@ -841,6 +850,7 @@ if (brandingForm) {
         const result = JSON.parse(request.responseText);
         if (request.status >= 200 && request.status < 300 && result.redirect_url) {
           saveMessage.textContent = 'Settings saved. Opening the saved settings…';
+          restoreAfterNavigation = restore;
           window.location.assign(result.redirect_url);
           return;
         }
@@ -1027,7 +1037,51 @@ const photoCropForm = $('[data-photo-crop-form]');
 if (photoCropForm) {
   const landscapeRatio = Number(photoCropForm.dataset.landscapeRatio || 4 / 3);
   const finalizeButtons = $$('[data-finalize-crops]', photoCropForm);
-  $$('[data-photo-cropper]', photoCropForm).forEach((cropper) => {
+  const cropEditing = $('[data-crop-editing]', photoCropForm);
+  const saveStatus = $('[data-crop-save-status]', photoCropForm);
+  const saveMessage = $('[data-crop-save-message]', photoCropForm);
+  const cancelForm = $('.cancel-batch-form');
+  const cancelButton = $('button[type=submit]', cancelForm);
+  const croppers = $$('[data-photo-cropper]', photoCropForm);
+  let previewsRemaining = croppers.length;
+  let previewFailed = false;
+  let expired = false;
+  let saving = false;
+  const syncSaveAvailability = () => {
+    const waiting = previewsRemaining > 0 && !previewFailed && !expired;
+    const unavailable = !croppers.length || waiting || previewFailed || expired;
+    finalizeButtons.forEach(button => { button.disabled = unavailable; });
+    if (!saving) saveMessage.textContent = waiting ? 'Loading crop previews…' : '';
+  };
+
+  syncSaveAvailability();
+  photoCropForm.addEventListener('submit', (event) => {
+    if (saving || finalizeButtons.every(button => button.disabled)) {
+      event.preventDefault();
+      return;
+    }
+    saving = true;
+    cropEditing.inert = true;
+    cancelButton.disabled = true;
+    // Keep the clicked button successful so the POST retains its destination.
+    finalizeButtons.forEach(button => button.setAttribute('aria-disabled', 'true'));
+    saveStatus.dataset.savePending = '';
+    saveMessage.textContent = 'Saving photo crops…';
+  });
+  cancelForm.addEventListener('submit', (event) => {
+    if (saving) event.preventDefault();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || !saving) return;
+    saving = false;
+    cropEditing.inert = false;
+    cancelButton.disabled = false;
+    finalizeButtons.forEach(button => button.removeAttribute('aria-disabled'));
+    delete saveStatus.dataset.savePending;
+    saveMessage.textContent = '';
+  });
+
+  croppers.forEach((cropper) => {
     const stage = $('[data-photo-crop-stage]', cropper);
     const image = $('[data-photo-crop-image]', cropper);
     const selection = $('[data-photo-crop-selection]', cropper);
@@ -1039,16 +1093,20 @@ if (photoCropForm) {
       controller.setRatio(ratio, true);
     };
     const imageLoaded = () => {
-      orientation.value = image.naturalHeight > image.naturalWidth ? 'portrait' : 'landscape';
+      const defaultOrientation = image.naturalHeight > image.naturalWidth ? 'portrait' : 'landscape';
+      orientation.value = orientation.dataset.savedOrientation || defaultOrientation;
       controller.setRatio(orientation.value === 'portrait' ? 1 / landscapeRatio : landscapeRatio, true);
-      controller.layout(false);
+      controller.layout();
+      previewsRemaining -= 1;
+      syncSaveAvailability();
     };
     const imageUnavailable = () => {
       image.hidden = true;
       stage.parentElement.hidden = true;
       orientation.disabled = true;
       $('[data-photo-crop-error]', cropper).hidden = false;
-      finalizeButtons.forEach(button => { button.disabled = true; });
+      previewFailed = true;
+      syncSaveAvailability();
     };
     if (image.complete) {
       if (image.naturalWidth) imageLoaded();
@@ -1077,8 +1135,9 @@ if (photoCropForm) {
       }
     }
     if (remaining <= 0) {
+      expired = true;
       statusNode.textContent = 'This crop session has expired.';
-      finalizeButtons.forEach(button => { button.disabled = true; });
+      syncSaveAvailability();
       $$('input,select', photoCropForm).forEach((control) => { control.disabled = true; });
       return;
     }
@@ -1137,16 +1196,16 @@ if (systemRefreshForm) {
   startSystemStream();
 }
 
-// Searchable, bounded animal suggestions for the staff submission queue.
-$$('[data-queue-animal-picker]').forEach((picker) => {
-  const input = $('[data-queue-animal-query]', picker);
-  const selected = $('[data-queue-animal-id]', picker);
-  const popup = $('[data-queue-animal-results]', picker);
-  const options = $('[data-queue-animal-options]', picker);
-  const count = $('[data-queue-animal-count]', picker);
-  const message = $('[data-queue-animal-message]', picker);
-  const previous = $('[data-queue-animal-previous]', picker);
-  const next = $('[data-queue-animal-next]', picker);
+// Search suggestions for filter forms.
+$$('[data-search-picker]').forEach((picker) => {
+  const input = $('[data-search-picker-query]', picker);
+  const selected = $('[data-search-picker-id]', picker);
+  const popup = $('[data-search-picker-results]', picker);
+  const options = $('[data-search-picker-options]', picker);
+  const count = $('[data-search-picker-count]', picker);
+  const message = $('[data-search-picker-message]', picker);
+  const previous = $('[data-search-picker-previous]', picker);
+  const next = $('[data-search-picker-next]', picker);
   let controller = null, timer = null, revision = 0, page = 1, active = -1, buttons = [];
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
@@ -1168,19 +1227,24 @@ $$('[data-queue-animal-picker]').forEach((picker) => {
   };
   const open = () => { popup.hidden = false; input.setAttribute('aria-expanded', 'true'); };
   const choose = (animal) => {
-    selected.value = animal?.id || '';
-    input.value = animal?.label || '';
+    if (selected) selected.value = animal?.id || '';
+    input.value = animal?.value ?? animal?.label ?? '';
     input.focus({preventScroll:true}); close();
   };
   const renderOption = (animal) => {
     const button = document.createElement('button');
-    button.type = 'button'; button.tabIndex = -1; button.className = 'queue-animal-option';
+    button.type = 'button'; button.tabIndex = -1; button.className = 'search-picker-option';
     button.id = `${options.id}-${buttons.length}`;
     button.setAttribute('role', 'option');
-    button.setAttribute('aria-selected', String(selected.value === (animal?.id || '')));
+    button.setAttribute('aria-selected', String(selected ? selected.value === (animal?.id || '') : input.value === animal.value));
     const name = document.createElement('span'); name.textContent = animal?.name || 'All animals';
     button.append(name);
-    if (animal) { const id = document.createElement('small'); id.textContent = animal.animal_id; button.append(id); }
+    const description = animal?.description ?? animal?.animal_id;
+    if (description) {
+      const detail = document.createElement('small');
+      detail.textContent = description;
+      button.append(detail);
+    }
     button.addEventListener('pointerdown', (event) => event.preventDefault());
     button.addEventListener('click', () => choose(animal));
     buttons.push(button); options.append(button);
@@ -1189,32 +1253,44 @@ $$('[data-queue-animal-picker]').forEach((picker) => {
     cancel(); const current = revision; controller = new AbortController();
     open(); input.setAttribute('aria-busy', 'true');
     options.replaceChildren(); buttons = []; setActive(-1);
-    count.textContent = '…'; message.textContent = 'Loading animals…'; previous.disabled = next.disabled = true;
+    count.textContent = '…'; message.textContent = 'Loading suggestions…'; previous.disabled = next.disabled = true;
     const url = new URL(picker.dataset.searchUrl, window.location.href);
-    url.searchParams.set('q', selected.value ? '' : input.value.trim()); url.searchParams.set('page', requestedPage);
+    for (const name of (picker.dataset.filterFields || '').split(' ').filter(Boolean)) {
+      const field = input.form.elements.namedItem(name);
+      if (field && (field.type !== 'checkbox' || field.checked)) url.searchParams.set(name, field.value);
+    }
+    url.searchParams.set('q', selected?.value ? '' : input.value.trim());
+    url.searchParams.set('page', requestedPage);
     try {
       const response = await fetch(url, {signal:controller.signal, headers:{'Accept':'application/json'}});
       if (!response.ok) throw new Error('Animal search failed.');
       const data = await response.json();
       if (current !== revision) return;
-      page = data.page; renderOption(null); data.results.forEach(renderOption);
+      page = data.page;
+      if (selected) renderOption(null);
+      data.results.forEach(renderOption);
       count.textContent = data.count ? `${data.start}–${data.end} of ${data.count}` : '0 matches';
-      message.textContent = data.count ? 'Choose an animal, or choose All animals to clear the selection.' : 'No matching animals with submissions. Try another name or ID.';
+      if (selected) {
+        message.textContent = data.count ? 'Choose an animal, or choose All animals to clear the selection.' : 'No matching animals with submissions. Try another name or ID.';
+      } else {
+        message.textContent = data.count ? '' : 'No matching suggestions.';
+      }
       previous.disabled = !data.has_previous; next.disabled = !data.has_next;
     } catch (error) {
       if (current === revision && error.name !== 'AbortError') {
-        count.textContent = ''; message.textContent = 'Could not load suggestions. Try searching again, or use Filter with the text entered.';
+        count.textContent = ''; message.textContent = 'Could not load suggestions. You can still search with the text entered.';
       }
     } finally { if (current === revision) input.removeAttribute('aria-busy'); }
   };
   input.addEventListener('focus', () => load());
   input.addEventListener('input', () => {
-    selected.value = ''; cancel(); options.replaceChildren(); buttons = []; setActive(-1);
+    if (selected) selected.value = '';
+    cancel(); options.replaceChildren(); buttons = []; setActive(-1);
     open(); message.textContent = 'Searching…'; count.textContent = ''; previous.disabled = next.disabled = true;
     timer = setTimeout(() => load(), 250);
   });
   input.addEventListener('keydown', async (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); close(); }
+    if (event.key === 'Escape' && !popup.hidden) { event.preventDefault(); close(); }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault(); if (popup.hidden) await load();
       if (buttons.length) setActive(active < 0 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : (active + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length);

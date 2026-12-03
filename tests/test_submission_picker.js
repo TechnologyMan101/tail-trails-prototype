@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync('static/app.js', 'utf8').split('// Searchable, bounded animal suggestions for the staff submission queue.')[1].split('// Live age and measurement controls.')[0];
+const source = fs.readFileSync('static/app.js', 'utf8').split('// Search suggestions for filter forms.')[1].split('// Live age and measurement controls.')[0];
 const settle = async () => { await new Promise(setImmediate); };
 class Element {
   constructor() { this.handlers = {}; this.attributes = {}; this.children = []; this.dataset = {}; this.value = ''; this.hidden = false; this.classes = new Set(); this.classList = {toggle: (name, on) => on ? this.classes.add(name) : this.classes.delete(name)}; }
@@ -21,8 +21,8 @@ function setup() {
   const picker = new Element(); picker.dataset.searchUrl = '/submissions/animals';
   const names = ['query','id','results','options','count','message','previous','next'];
   const nodes = Object.fromEntries(names.map(n => [n, new Element()]));
-  picker.append(...Object.values(nodes)); nodes.options.id = 'queue-animal-options'; nodes.results.hidden = true;
-  const selectors = Object.fromEntries(names.map(n => [`[data-queue-animal-${n}]`, nodes[n]]));
+  picker.append(...Object.values(nodes)); nodes.options.id = 'search-picker-options'; nodes.results.hidden = true;
+  const selectors = Object.fromEntries(names.map(n => [`[data-search-picker-${n}]`, nodes[n]]));
   const requests = [], timers = new Map(); let timerId = 0;
   const document = new Element(); document.createElement = () => new Element();
   vm.runInNewContext(source, {
@@ -42,13 +42,13 @@ const response = (ids, {page=1, count=ids.length, has_previous=false, has_next=f
   ui.requests[0].resolve(response([1,2])); await settle();
   assert.equal(ui.results.hidden, false); assert.equal(ui.options.children.length, 3);
   await ui.query.fire('keydown', {key:'ArrowDown'}); await ui.query.fire('keydown', {key:'ArrowDown'});
-  assert.equal(ui.query.attributes['aria-activedescendant'], 'queue-animal-options-1');
+  assert.equal(ui.query.attributes['aria-activedescendant'], 'search-picker-options-1');
   await ui.query.fire('keydown', {key:'Enter'});
   assert.equal(ui.id.value, '1'); assert.equal(ui.query.value, 'Animal 1 · TT-1'); assert.equal(ui.results.hidden, true);
   ui.query.value = 'typed name'; await ui.query.fire('input'); assert.equal(ui.id.value, '', 'Editing text must clear the previous exact animal ID');
   ui.runTimers(); assert.equal(ui.requests[1].url.searchParams.get('q'), 'typed name');
   ui.requests[1].resolve(response([4])); await settle();
-  await ui.query.fire('keydown', {key:'ArrowUp'}); assert.equal(ui.query.attributes['aria-activedescendant'], 'queue-animal-options-1');
+  await ui.query.fire('keydown', {key:'ArrowUp'}); assert.equal(ui.query.attributes['aria-activedescendant'], 'search-picker-options-1');
   await ui.query.fire('keydown', {key:'Escape'}); assert.equal(ui.results.hidden, true);
 
   const paging = setup(); paging.query.fire('focus');

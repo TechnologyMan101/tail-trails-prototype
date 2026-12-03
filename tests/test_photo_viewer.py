@@ -93,6 +93,18 @@ class PhotoViewerTests(TestCase):
         self.assertContains(queue, f'id="photo-group-{self.available.pk}"')
         self.assertContains(queue, f'data-photo-id="{self.photos[-1].pk}"')
         self.assertContains(queue, "data-select-photo-group")
+        self.assertContains(queue, "View all 20 pending photos")
+        detail = self.client.get(
+            reverse("submissions"), {"kind": "photos", "photo_animal": self.available.pk}
+        )
+        self.assertContains(detail, "data-photo-open", count=12)
+        self.assertContains(detail, "Page 1 of 2")
+        self.assertNotContains(detail, f'id="photo-group-{other_animal.pk}"')
+        self.assertEqual(
+            self.api(kind="review", object=self.available.pk, photo=self.photos[-1].pk)
+            .json()["total"],
+            20,
+        )
         result = self.api(kind="review", photo=photo.pk).json()
         self.assertEqual(result["index"], 0 if other_animal.pk < self.available.pk else 20)
         self.assertEqual(self.api(kind="review", index=result["index"]).json()["id"], photo.pk)
@@ -145,7 +157,7 @@ class PhotoViewerTests(TestCase):
         queue = self.client.get(
             reverse("submissions"), {"kind": "photos", "status": "Pending"}
         )
-        self.assertEqual(queue.context["submissions"][0].pk, self.photos[-1].pk)
+        self.assertEqual(queue.context["photo_groups"][0]["photos"][0].pk, self.photos[-1].pk)
         self.assertEqual(
             self.api(
                 kind="review", status="Rejected", animal=self.available.pk, index=0

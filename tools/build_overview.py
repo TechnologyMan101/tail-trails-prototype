@@ -539,7 +539,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Animal and branding uploads show overall confirmed progress and send checksummed 4 MiB chunks. Transient failures retry automatically. After pausing, reloading or signing back in, reselect the same files in the same browser and save to resume. Ready transfers survive form errors. Retrying the same successful form recovers its destination, even after the editing lock is released. Each photo keeps its own crop while paging. If a preview cannot load, reload to retry or cancel the batch. Staff can save crops and reopen the photo bank to choose public photos. Failed cropping keeps sources for retry. The large photo viewer supports arrows, swipes, a full-group index and placeholders for unavailable images."
+    "Animal and branding uploads show overall confirmed progress and send checksummed 4 MiB chunks. Transient failures retry automatically. After pausing, reloading or signing back in, reselect the same files in the same browser and save to resume. Ready transfers survive form errors. Retrying the same successful form recovers its destination, even after the editing lock is released. Each photo keeps its own crop while paging. If a preview cannot load, reload to retry or cancel the batch. Staff can save crops and reopen the photo bank to choose public photos. Failed animal crop saves retain sources, crop selections and orientation for retry. Save actions show a processing indicator. The large photo viewer supports arrows, swipes, a full-group index and placeholders for unavailable images."
 )
 head("Organization assets")
 table(
@@ -560,17 +560,17 @@ table(
     [0.85, 2.65, 3.6],
 )
 para(
-    "Branding images upload once into a private temporary session. Saving sends crop coordinates and upload references. Selecting or removing an image or editing a crop starts the timer. Image-only discard preserves unsaved name and colors. Successful saves and discard remove temporary files. Validation failures retain drafts for retry. Settings reopen for editing once a new lock is granted. Administrators can download retained originals. Logo previews preserve transparency, and static SVG logos are rasterized within a 512 KiB limit. The favicon uses the dedicated icon, the logo, or a default heart. The lightly tinted banner fades at its bottom edge into the copy panel. Desktop and Mobile previews reuse homepage cards and the banner. Expand preview makes the layout easier to inspect and retains pending edits. Public and staff photo dialogs share dark, high-contrast controls. The inline profile photo counter matches the gallery arrows.",
+    "Branding images upload once into a private temporary session. Saving sends crop coordinates and upload references. Selecting or removing an image or editing a crop starts the timer. Image-only discard preserves unsaved name and colors. Successful saves and discard remove temporary files. Validation failures retain drafts for retry. Settings reopen for editing once a new lock is granted. Administrators can download retained originals. Logo previews preserve transparency, and static SVG logos are rasterized within a 512 KiB limit. The favicon uses the dedicated icon, the logo, or a default heart. The lightly tinted banner fades at its bottom edge into the copy panel. Desktop and Mobile previews reuse homepage cards and the banner. Expand preview retains pending edits and is the default entry point on phones. Saving shows an indicator while crops are processed. Public and staff photo dialogs share dark, high-contrast controls. The inline profile photo counter matches the gallery arrows.",
     "small",
 )
 
 # 6
 page("6. Volunteer contributions and hours")
 head("Submission and review")
-para("Written suggestions and photo candidates are reviewed independently. Staff review suggestions alongside the profile editor and enter any desired changes. A successful save archives the suggestion in the same transaction. Rejected suggestions are filed separately; review reasons remain staff-only.")
-para("The Photos queue has separate Pending/Approved/Rejected tabs. All tabs group by animal. Pending groups offer select-all on the current page. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
-para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions previews up to three photos with a tile to open the full set. Empty sections and omitted fields are hidden. Own-contribution media stays private. The picker uses SHA-256 to skip exact duplicates before upload. The server rechecks received bytes against saved originals. Volunteer lookups include published photos and their own contributions. Duplicate-only unchanged forms do not save.")
-para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos with expandable long rejection reasons, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
+para("Staff review written suggestions in the profile editor. Saving archives the suggestion in the same transaction. Rejected suggestions are filed separately, and review reasons stay staff-only.")
+para("Pending, Approved and Rejected photos paginate by animal. Larger groups show a View all tile, and pending pages support select-all. Approval adds photos to a private bank of up to 20. Staff choose up to five public photos and a cover. Approval and crop finalization recheck capacity under a lock.")
+para("Rejected and deleted images lose their files, and retained contributions show a placeholder. My contributions shows up to three previews and hides omitted fields. SHA-256 checks skip exact duplicates before upload, and the server checks again. Volunteer lookups cover public photos and their own contributions. Duplicate-only forms skip saving.")
+para("Animal history, suggestions and contributions show ten entries per page. Photo review shows up to six animal groups or twelve photos per animal page. Activity lists show twenty entries. Animal and account searches offer suggestions scoped to the viewer’s role.", "small")
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")
 para(
@@ -710,14 +710,14 @@ head("Release checks and maintenance")
 head("Release verification")
 if args.verified_tests is not None:
     para(
-        f"{args.verified_tests} Django tests passed on SQLite for this release. Coverage includes required medical selections, rejection of negative quantities, database installation, Demo/Production setup, restart behavior, permanent status, permissions, image processing, approval capacity, hours and deployment configuration."
+        f"{args.verified_tests} Django tests passed in the release checks. Coverage includes required medical selections, rejection of negative quantities, database installation, Demo/Production setup, restart behavior, permanent status, permissions, image processing, approval capacity, hours and deployment configuration."
     )
 else:
     para(
         "Run the Django suite and optional JavaScript input checks before publishing a release. Do not infer test completion from generating this document."
     )
 para(
-    "JavaScript interaction checks exercise crop readiness, silent layout, timer activation, save navigation, upload progress and retries, plus unsigned typing/paste and precision handling. Browser, Windows and Docker/PostgreSQL runtime checks were not run in this Linux workspace. Deployment smoke tests and Windows workflow execution remain separate verification steps.",
+    "JavaScript interaction checks exercise crop readiness, silent layout, timer activation, save navigation, upload progress and retries, plus unsigned typing/paste and precision handling. Run desktop and narrow mobile browser checks for interface changes. Deployment smoke tests and Windows workflow execution remain separate verification steps.",
     "small",
 )
 code("""# Automated checks (Python environment + locked dependencies)
