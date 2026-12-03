@@ -81,7 +81,6 @@ def transfer_status(transfer):
             {"id": str(p.pk), "name": p.filename, "size": p.size, "offset": p.received}
             for p in transfer.files.order_by("position")
         ],
-        "result": transfer.result,
     }
 
 
@@ -94,13 +93,17 @@ def uploaded_file(part):
     )
 
 
-def request_files(request, purpose="photos", field="photos"):
+def request_files(request, purpose="photos", field="photos", *, allow_unfinished=True):
     token = request.POST.get("upload_token")
     if not token:
         return request.FILES, None
     transfer = get_locked(request.user, token, purpose)
     if transfer.state == "consumed":
+        if transfer.result.get("form_path") != request.path_info:
+            raise ValidationError("This upload was already saved from a different form.")
         return MultiValueDict(), transfer
+    if not allow_unfinished:
+        return MultiValueDict(), None
     if transfer.state != "ready":
         raise ValidationError("Wait for all files to finish uploading before saving.")
     if request.FILES:
@@ -123,11 +126,11 @@ def request_files(request, purpose="photos", field="photos"):
     return files, transfer
 
 
-def consume(transfer, result):
+def consume(transfer, request, response):
     if transfer is None:
         return
     transfer.state = "consumed"
-    transfer.result = result
+    transfer.result = {"form_path": request.path_info, "response": response}
     transfer.save(update_fields=["state", "result"])
     files = [(p.content.name, p.content.storage) for p in transfer.files.all()]
     # Keep the small receipt until expiry so a lost final response can be replayed.

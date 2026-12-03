@@ -539,7 +539,7 @@ table(
 )
 head("Upload progress and gallery management")
 para(
-    "Animal and branding uploads show overall confirmed progress and send checksummed 4 MiB chunks. Transient failures retry automatically. After pausing, reloading or signing back in, reselect the same files in the same browser and save to resume. Ready transfers survive form errors and repeat saves cannot duplicate records. Each photo keeps its own crop while paging. Staff can save crops and reopen the photo bank to choose public photos. Failed cropping keeps sources for retry. The large photo viewer supports arrows, swipes, a full-group index and placeholders for unavailable images."
+    "Animal and branding uploads show overall confirmed progress and send checksummed 4 MiB chunks. Transient failures retry automatically. After pausing, reloading or signing back in, reselect the same files in the same browser and save to resume. Ready transfers survive form errors. Retrying the same successful form recovers its destination, even after the editing lock is released. Each photo keeps its own crop while paging. Staff can save crops and reopen the photo bank to choose public photos. Failed cropping keeps sources for retry. The large photo viewer supports arrows, swipes, a full-group index and placeholders for unavailable images."
 )
 head("Organization assets")
 table(
@@ -570,7 +570,7 @@ head("Submission and review")
 para("Written suggestions and photo candidates are reviewed independently. Accepting a suggestion files it as reviewed without editing the animal. Staff make any desired record changes through the normal editor. Rejected suggestions are filed separately; review reasons remain staff-only.")
 para("The Photos queue has separate Pending/Approved/Rejected tabs. All tabs group by animal. Pending groups offer select-all on the current page. Approval adds to a private bank of up to 20 images per animal; none become public automatically. The animal editor selects up to five public photos and a published cover. Approval and crop finalization lock and recheck bank capacity.")
 para("Delete removes processed/original bytes even when contribution metadata remains; rejected candidate files are removed too. Remaining entries show Image no longer available. My contributions previews up to three photos with a tile to open the full set. Empty sections and omitted fields are hidden. Own-contribution media stays private. The picker uses SHA-256 to skip exact duplicates before upload. The server rechecks received bytes against saved originals. Volunteer lookups include published photos and their own contributions. Duplicate-only unchanged forms do not save.")
-para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
+para("Animal history uses ten expandable entries per page and clear previous/saved value columns. Suggestions/contributions use ten entries, photo review twelve photos with expandable long rejection reasons, contribution details ten photos, and activity lists twenty entries per page. Search, users and volunteer lists retain filtering and pagination.", "small")
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")
 para(

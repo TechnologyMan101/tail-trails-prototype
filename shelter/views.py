@@ -356,8 +356,6 @@ def animal_edit(request, pk=None):
     animal = get_object_or_404(animals, pk=pk) if pk else None
     lease = active_lease(request, animal) if animal and request.method == "POST" else None
     lock_lost = bool(animal and request.method == "POST" and not lease)
-    if lock_lost and request.headers.get("X-Photo-Form") == "1":
-        return lock_lost_response()
     lock_context = editor_context(request, animal, lease)
     before = {}
     transfer = None
@@ -365,12 +363,16 @@ def animal_edit(request, pk=None):
     skipped = preflight_duplicate_count(request) if request.method == "POST" else 0
     if request.method == "POST":
         try:
-            source_files, transfer = (request.FILES, None) if lock_lost else staged_request_files(request)
+            # A completed receipt can be replayed after a successful save releases
+            # its edit lease. Unfinished transfers still require the active lease.
+            source_files, transfer = staged_request_files(request, allow_unfinished=not lock_lost)
             if transfer and transfer.state == "consumed":
-                return photo_form_redirect(request, transfer.result["redirect_url"])
+                return photo_form_redirect(request, transfer.result["response"]["redirect_url"])
         except ValidationError as exc:
             source_files = request.FILES
             transfer_error = exc
+        if lock_lost and request.headers.get("X-Photo-Form") == "1":
+            return lock_lost_response()
         form = AnimalForm(
             request.POST,
             source_files,
@@ -417,7 +419,7 @@ def animal_edit(request, pk=None):
                         and all(getattr(obj, field) == getattr(locked, field) for field in before)
                     ):
                         edit_url = reverse("animal_edit", args=[obj.pk])
-                        consume_transfer(transfer, {"redirect_url": edit_url})
+                        consume_transfer(transfer, request, {"redirect_url": edit_url})
                         lease.delete()
                         messages.info(request, duplicate_photo_message(duplicates) + " No changes were saved.")
                         return photo_form_redirect(request, edit_url)
@@ -431,6 +433,9 @@ def animal_edit(request, pk=None):
                             "deceased_reason"
                         ].strip()
                     if not obj.animal_id:
+                        # New profiles have no row to lock yet. Serialize allocation
+                        # on the singleton that already exists after instance setup.
+                        Installation.objects.select_for_update().get(pk=1)
                         number = 1001
                         while Animal.objects.filter(animal_id=f"TT-{number}").exists():
                             number += 1
@@ -493,7 +498,7 @@ def animal_edit(request, pk=None):
                 if duplicates:
                     messages.info(request, duplicate_photo_message(duplicates))
                 destination = reverse("photo_batch_crop", args=[batch.pk]) if batch else reverse("animal_profile", args=[obj.pk])
-                consume_transfer(transfer, {"redirect_url": destination})
+                consume_transfer(transfer, request, {"redirect_url": destination})
                 if lease:
                     lease.delete()
                 if batch:
@@ -648,7 +653,7 @@ def submit_update(request, pk):
         try:
             source_files, transfer = staged_request_files(request)
             if transfer and transfer.state == "consumed":
-                return photo_form_redirect(request, transfer.result["redirect_url"])
+                return photo_form_redirect(request, transfer.result["response"]["redirect_url"])
         except ValidationError as exc:
             source_files = request.FILES
             transfer_error = exc
@@ -674,17 +679,17 @@ def submit_update(request, pk):
                         form_data=data,
                     )
                     destination = reverse("photo_batch_crop", args=[batch.pk])
-                    consume_transfer(transfer, {"redirect_url": destination})
+                    consume_transfer(transfer, request, {"redirect_url": destination})
                     messages.success(request, "Upload complete. Crop each photo before submitting your update.")
                     return photo_form_redirect(request, destination)
                 if not any(data.values()):
                     destination = reverse("submit_update", args=[animal.pk])
-                    consume_transfer(transfer, {"redirect_url": destination})
+                    consume_transfer(transfer, request, {"redirect_url": destination})
                     messages.info(request, "No update was submitted.")
                     return photo_form_redirect(request, destination)
                 Submission.objects.create(animal=animal, user=request.user, **data)
                 destination = reverse("submissions")
-                consume_transfer(transfer, {"redirect_url": destination})
+                consume_transfer(transfer, request, {"redirect_url": destination})
                 messages.success(request, "Your update was submitted for staff review.")
                 return photo_form_redirect(request, destination)
             except ValidationError as exc:
@@ -762,14 +767,22 @@ def photo_batch_crop(request, batch_id):
                 else:
                     messages.success(request, "Your changes were saved." if duplicates else "All photo crops were saved.")
                 return redirect(destination)
+            except (PhotoUploadBatch.DoesNotExist, Animal.DoesNotExist) as exc:
+                raise Http404 from exc
             except (ValidationError, OSError) as exc:
+                try:
+                    batch.refresh_from_db()
+                except PhotoUploadBatch.DoesNotExist as missing:
+                    raise Http404 from missing
+                if batch.status == PhotoUploadBatch.Status.COMPLETED:
+                    messages.info(request, "These photos have already been saved.")
+                    return redirect(destination)
                 messages.error(
                     request,
                     " ".join(exc.messages)
                     if isinstance(exc, ValidationError)
                     else "Image processing could not finish. Your uploaded originals are kept; retry or discard this batch.",
                 )
-                batch.refresh_from_db()
     return render(
         request,
         "photo_batch_crop.html",
@@ -1468,7 +1481,7 @@ def branding_preview(request, kind):
         try:
             files, transfer = staged_request_files(request, purpose=kind, field="image")
             if transfer and transfer.state == "consumed":
-                return JsonResponse(transfer.result)
+                return JsonResponse(transfer.result["response"])
             upload = files.get("image")
             if not upload:
                 return JsonResponse(
@@ -1481,7 +1494,7 @@ def branding_preview(request, kind):
                 + "?pending="
                 + str(pending.pk),
             }
-            consume_transfer(transfer, result)
+            consume_transfer(transfer, request, result)
             return JsonResponse(result)
         except ValidationError as exc:
             return JsonResponse({"error": " ".join(exc.messages)}, status=400)

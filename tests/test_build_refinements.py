@@ -123,7 +123,6 @@ class BrandingLifecycleTests(EditorTestCase):
             response = self.client.get(url)
             self.assertEqual(response["Content-Disposition"], 'attachment; filename="original.png"')
             self.assertEqual(b"".join(response.streaming_content), original_bytes)
-            response.close()
         org = Organization.current()
         org.banner_original.storage.delete(org.banner_original.name)
         self.assertContains(self.client.get(settings_url), "Original unavailable", count=1)
@@ -144,7 +143,6 @@ class BrandingLifecycleTests(EditorTestCase):
                 self.assertAlmostEqual(
                     preview.width / preview.height, 320 / 180, places=2
                 )
-            response.close()
             tokens[kind + "_pending_token"] = result["pending_token"]
             tokens[kind + "_crop"] = '{"x":0.25,"y":0,"width":0.5,"height":1}'
             temporary += self.files(

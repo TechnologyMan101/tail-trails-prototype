@@ -34,18 +34,14 @@ def photo_viewer(request):
         if not staff and contribution.user_id != request.user.pk:
             return JsonResponse({"error": "Photo not found."}, status=404)
         photos = contribution.photos.order_by("pk")
-        descending = False
     elif kind == "bank" and staff:
         animal = get_object_or_404(
             Animal,
             pk=object_id,
         )
         photos = animal.photos.order_by("position", "pk")
-        descending = False
     elif kind == "review" and staff:
-        photos = SubmissionPhoto.objects.select_related("submission__animal").order_by(
-            "-pk"
-        )
+        photos = SubmissionPhoto.objects.select_related("submission__animal")
         status = request.GET.get("status", "Pending")
         if status not in {"Pending", "Approved", "Rejected"}:
             status = "Pending"
@@ -64,7 +60,6 @@ def photo_viewer(request):
                 Q(submission__animal__name__icontains=query)
                 | Q(submission__animal__animal_id__icontains=query)
             )
-        descending = True
     else:
         return JsonResponse({"error": "Photo not found."}, status=404)
     total = photos.count()
@@ -91,9 +86,7 @@ def photo_viewer(request):
                 | Q(submission__animal_id=animal_id, pk__gt=photo.pk)
             ).count()
         else:
-            index = photos.filter(
-                **{"pk__gt" if descending else "pk__lt": photo.pk}
-            ).count()
+            index = photos.filter(pk__lt=photo.pk).count()
     else:
         try:
             index = int(request.GET.get("index", 0))

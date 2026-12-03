@@ -1310,7 +1310,9 @@ class TailTrailsTests(EditorTestCase):
 
     def test_reverse_proxy_prefix(self):
         from config.wsgi import application
+        from django.db import connection
         from django.test.client import RequestFactory
+        from django.urls import set_script_prefix
 
         environ = (
             RequestFactory().get("/", HTTP_X_FORWARDED_PREFIX="/tail-trails").environ
@@ -1320,10 +1322,17 @@ class TailTrailsTests(EditorTestCase):
         def start_response(status, response_headers):
             headers["status"] = status
 
-        body = b"".join(application(environ, start_response)).decode()
-        from django.urls import set_script_prefix
-
-        set_script_prefix("/")
+        # The direct WSGI call emits request signals outside Django's test client.
+        # Keep them from closing this TestCase's database transaction.
+        try:
+            with patch.object(connection, "close_if_unusable_or_obsolete"):
+                response = application(environ, start_response)
+                try:
+                    body = b"".join(response).decode()
+                finally:
+                    response.close()
+        finally:
+            set_script_prefix("/")
         self.assertTrue(headers["status"].startswith("200"))
         self.assertIn('href="/tail-trails/animals"', body)
 

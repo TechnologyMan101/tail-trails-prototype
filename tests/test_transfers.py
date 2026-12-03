@@ -125,6 +125,32 @@ class TransferTests(EditorTestCase):
         self.assertEqual(transfer.state, "consumed")
         self.assertFalse(Path(transfer.files.get().content.path).exists())
 
+    def test_editor_retry_returns_receipt_after_save_releases_lease(self):
+        self.client.force_login(self.employee)
+        state = self.ready()
+        url = reverse("animal_edit", args=[self.available.pk])
+        data = self.animal_form_data(name="Retried edit", upload_token=state["id"])
+
+        blocked = self.client.post(
+            url, data, HTTP_X_PHOTO_FORM="1", HTTP_X_EDIT_LEASE=""
+        )
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(UploadTransfer.objects.get(pk=state["id"]).state, "ready")
+
+        first = self.client.post(url, data, HTTP_X_PHOTO_FORM="1")
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertIn("redirect_url", first.json())
+        retry = self.client.post(
+            url, data, HTTP_X_PHOTO_FORM="1", HTTP_X_EDIT_LEASE=""
+        )
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(retry.json(), first.json())
+        self.assertEqual(PhotoUploadBatch.objects.filter(animal=self.available).count(), 1)
+
+        other_form = self.client.post(reverse("animal_new"), data)
+        self.assertContains(other_form, "already saved from a different form")
+        self.assertEqual(Animal.objects.filter(name="Retried edit").count(), 1)
+
     def test_volunteer_ready_batch_goes_to_crop_with_suggestions_intact(self):
         self.client.force_login(self.volunteer)
         state = self.ready()

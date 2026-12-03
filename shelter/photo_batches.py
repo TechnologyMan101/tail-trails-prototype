@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from .images import PhotoDuplicates, store_cropped_photo
 from .models import (
+    Animal,
     AnimalPhoto,
     PendingPhoto,
     PhotoUploadBatch,
@@ -103,9 +104,11 @@ def duplicate_photo_message(count):
 def create_photo_batch(*, user, animal, workflow, uploads, form_data=None):
     if not 1 <= len(uploads) <= 20:
         raise ValidationError("Choose between one and 20 photos.")
-    cleanup_expired_batches(limit=25)
+    now = timezone.now()
     if (
-        PhotoUploadBatch.objects.filter(user=user, status__in=ACTIVE_STATUSES).count()
+        PhotoUploadBatch.objects.filter(
+            user=user, status__in=ACTIVE_STATUSES, expires_at__gt=now
+        ).count()
         >= 3
     ):
         raise ValidationError(
@@ -119,7 +122,7 @@ def create_photo_batch(*, user, animal, workflow, uploads, form_data=None):
                 animal=animal,
                 workflow=workflow,
                 submission_data=form_data or {},
-                expires_at=timezone.now()
+                expires_at=now
                 + timedelta(minutes=max(1, settings.PHOTO_BATCH_TTL_MINUTES)),
             )
             for position, upload in enumerate(uploads):
@@ -136,6 +139,9 @@ def create_photo_batch(*, user, animal, workflow, uploads, form_data=None):
             if photo.original:
                 photo.original.delete(save=False)
         raise
+    # Cleanup touches other transfers and batches. Run it after the caller's
+    # transaction has released its animal and upload locks.
+    transaction.on_commit(lambda: cleanup_expired_batches(limit=25), robust=True)
     return batch
 
 
@@ -179,11 +185,11 @@ def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
 
     unique_photos = []
     with transaction.atomic():
-        batch = (
-            PhotoUploadBatch.objects.select_for_update()
-            .select_related("animal")
-            .get(pk=batch_id, user=user)
-        )
+        batches = PhotoUploadBatch.objects.filter(pk=batch_id, user=user)
+        animal_id = batches.values_list("animal_id", flat=True).get()
+        # Use the same animal-before-batch order as the profile editor.
+        animal = Animal.objects.select_for_update().get(pk=animal_id)
+        batch = batches.select_for_update().get()
         if batch.status not in ACTIVE_STATUSES:
             raise ValidationError("This photo upload can no longer be finalized.")
         if timezone.now() >= batch.expires_at:
@@ -191,7 +197,6 @@ def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
         photos = list(batch.photos.select_for_update().order_by("position", "id"))
         if not photos:
             raise ValidationError("This upload batch contains no photos.")
-        animal = type(batch.animal).objects.select_for_update().get(pk=batch.animal_id)
         if batch.workflow == PhotoUploadBatch.Workflow.VOLUNTEER and animal.is_archived:
             raise ValidationError("This animal record has been archived.")
         contributor = user if batch.workflow == PhotoUploadBatch.Workflow.VOLUNTEER else None
@@ -249,7 +254,7 @@ def _finalize_photo_batch(batch_id, user, crop_payload, created_files):
             submission = None
             if unique_photos or any(data.get(key) for key in SUGGESTION_FIELDS):
                 submission = Submission.objects.create(
-                    animal=batch.animal,
+                    animal=animal,
                     user=user,
                     observations=data.get("observations", ""),
                     temperament=data.get("temperament", ""),
