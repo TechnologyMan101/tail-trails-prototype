@@ -9,12 +9,15 @@
     const detail = notice.querySelector('[data-edit-lease-message]');
     const retry = notice.querySelector('[data-edit-lease-retry]');
     const url = form.dataset.editLeaseUrl;
+    const branding = form.hasAttribute('data-branding-form');
     let token = field.value;
     let active = false;
     let permanentLoss = form.hasAttribute('data-edit-lease-lost');
     const resumedDocument = Boolean(token) || permanentLoss;
     let expiry = 0;
     let timer;
+    let acquireRetry;
+    let conflicts = 0;
     let working = false;
     let submitting = false;
     let leaving = false;
@@ -23,12 +26,13 @@
     if (!gates.length) gates.push(form);
     const unlockForm = () => gates.forEach(gate => { gate.inert = false; });
 
+    const requestBody = action => new URLSearchParams({
+      action, token, revision: form.dataset.editLeaseRevision, csrfmiddlewaretoken: csrf,
+    });
+
     async function send(action, keepalive = false) {
-      const body = new URLSearchParams({
-        action, token, revision: form.dataset.editLeaseRevision, csrfmiddlewaretoken: csrf,
-      });
       const response = await fetch(url, {
-        method: 'POST', body, keepalive,
+        method: 'POST', body: requestBody(action), keepalive,
         signal: keepalive ? undefined : AbortSignal.timeout(8000),
       });
       const result = await response.json();
@@ -57,6 +61,7 @@
 
     async function connect(resuming = false) {
       if (working || leaving || permanentLoss) return;
+      clearTimeout(acquireRetry);
       working = true;
       if (globalThis.isSecureContext === false) {
         show('Open the editor over HTTPS to start an editing lock.', true);
@@ -72,7 +77,14 @@
         }
         if (!response.ok) {
           if (resuming || result.stale) lose(result.error);
-          else show(result.error || 'The editor is unavailable. Try again.');
+          else {
+            show(result.error || 'The editor is unavailable. Try again.');
+            // A reload can reach the server before the previous page releases its lock.
+            if (response.status === 409 && conflicts < 3) {
+              conflicts += 1;
+              acquireRetry = setTimeout(() => connect(), 250 * conflicts);
+            }
+          }
           return;
         }
         active = true;
@@ -91,16 +103,19 @@
       }
     }
 
-    const release = () => {
+    const release = (unloading = false) => {
+      if (leaving) return Promise.resolve();
       clearInterval(timer);
+      clearTimeout(acquireRetry);
       leaving = true;
       if (!token) return Promise.resolve();
+      if (unloading && navigator.sendBeacon?.(url, requestBody('release'))) return;
       return send('release', true).catch(() => {});
     };
 
     retry.addEventListener('click', () => {
       if (permanentLoss) window.location.reload();
-      else connect();
+      else { conflicts = 0; connect(); }
     });
     form.addEventListener('submit', event => {
       if (!active || opened() >= expiry) {
@@ -110,7 +125,9 @@
         return;
       }
       // Native validation responses keep the lease and carry its token forward.
-      queueMicrotask(() => { submitting = !event.defaultPrevented; });
+      if (!branding) {
+        queueMicrotask(() => { submitting = !event.defaultPrevented; });
+      }
     }, true);
     form.addEventListener('edit-lease-lost', () => lose());
     form.querySelectorAll('[data-edit-lease-navigation]').forEach(link => {
@@ -122,13 +139,21 @@
       });
     });
 
+    const hide = () => { if (!submitting) release(true); };
+    // Branding submits asynchronously, so its reload never needs to carry the old lock.
+    if (branding) window.addEventListener('beforeunload', hide);
     if (permanentLoss) lose();
     else connect(Boolean(token));
     return {
       form,
-      pause: () => { clearInterval(timer); leaving = true; },
+      pause: () => {
+        clearInterval(timer);
+        clearTimeout(acquireRetry);
+        leaving = true;
+        if (branding) window.removeEventListener('beforeunload', hide);
+      },
       renew: () => { if (active) connect(true); },
-      hide: () => { if (!submitting) release(); },
+      hide,
       restored: () => { leaving = false; lose(); },
     };
   }
@@ -138,7 +163,7 @@
     if (editor?.form === form) return;
     editor?.pause();
     editor = null;
-    if (!form || form.hasAttribute('data-edit-lease-read-only')) return;
+    if (!form) return;
     const notice = document.querySelector('[data-edit-lease-notice]');
     if (notice) editor = makeEditor(form, notice);
   }

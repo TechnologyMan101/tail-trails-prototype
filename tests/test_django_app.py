@@ -769,7 +769,7 @@ class TailTrailsTests(EditorTestCase):
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"redirect_url": reverse("organization") + "?saved=1"})
+        self.assertEqual(response.json(), {"redirect_url": reverse("organization")})
         self.assertNotIn("branding_upload_session", self.client.session)
         self.assertFalse(BrandingUploadSession.objects.exists())
         page = self.client.get(response.json()["redirect_url"])

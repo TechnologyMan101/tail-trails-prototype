@@ -108,7 +108,7 @@ class BrandingLifecycleTests(EditorTestCase):
         return [Path(asset.original.path), Path(asset.preview.path)]
 
     def test_saved_branding_originals_download_by_kind_and_name(self):
-        settings_url = reverse("organization") + "?saved=1"
+        settings_url = reverse("organization")
         kinds = ("logo", "banner", "favicon")
         self.assertContains(self.client.get(settings_url), "Original unavailable", count=3)
         self.assertEqual(self.client.get(reverse("branding_original", args=["logo"])).status_code, 404)

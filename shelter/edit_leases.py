@@ -32,7 +32,7 @@ def revision(target):
     return hashlib.sha256(json.dumps(values).encode()).hexdigest()
 
 
-def editor_context(request, target, lease=None, *, read_only=False):
+def editor_context(request, target, lease=None):
     if target is None:
         return {}
     return {
@@ -40,7 +40,6 @@ def editor_context(request, target, lease=None, *, read_only=False):
         "edit_lease_revision": revision(target),
         "edit_lease_token": str(lease.token) if lease else "",
         "edit_lease_lost": request.method == "POST" and lease is None,
-        "edit_lease_read_only": read_only,
         "edit_lease_message": LOST_MESSAGE,
     }
 

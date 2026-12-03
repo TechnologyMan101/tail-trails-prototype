@@ -1391,7 +1391,6 @@ def organization(request):
         lock_lost = lease is None
         if lock_lost and request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return lock_lost_response()
-    read_only = request.method == "GET" and request.GET.get("saved") == "1"
     initial = None
     if request.method == "GET":
         draft = request.session.get("branding_field_draft", {})
@@ -1403,7 +1402,7 @@ def organization(request):
         request.POST or None, request.FILES or None, instance=org, initial=initial
     )
     context = {
-        **editor_context(request, org, lease, read_only=read_only),
+        **editor_context(request, org, lease),
         "edit_lease_inner_gates": True,
         "branding_originals": {
             kind: bool(original and original.storage.exists(original.name))
@@ -1441,7 +1440,7 @@ def organization(request):
             return invalid_response()
         lease.delete()
         favicon_urls(org, force=True)
-        destination = reverse("organization") + "?saved=1"
+        destination = reverse("organization")
         messages.success(request, "Organization settings saved.")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return JsonResponse({"redirect_url": destination})
