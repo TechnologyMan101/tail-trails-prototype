@@ -951,7 +951,8 @@ class TailTrailsTests(EditorTestCase):
         self.assertIn(
             "grid-template-columns:repeat(auto-fill,minmax(210px,1fr))", styles
         )
-        self.assertIn("aspect-ratio:4/3;object-fit:cover", styles)
+        self.assertRegex(styles, r"\.photo-preview-button\{[^}]*aspect-ratio:4/3")
+        self.assertRegex(styles, r"\.photo-preview-button img\{[^}]*object-fit:contain")
 
     def test_heic_upload_is_retained_and_converted_to_web_jpg(self):
         self.login(self.employee)

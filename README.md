@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Photo bank tiles in the animal editor use a subtle tint from the organization's primary color without tinting the photos themselves. This release has no new database migrations.
+Sidebar icons use SVGs instead of browser-dependent symbols, and the account menu uses a consistent text color. Editor, contribution and review photo tiles share the organization’s primary-color tint, as do checked choices and the selected volunteer row. Saving an activity requires an explicit volunteer ID so it cannot fall back to the first person listed. This release has no new database migrations.
 
 ## Install with Docker Compose
 

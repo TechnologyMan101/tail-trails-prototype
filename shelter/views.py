@@ -27,7 +27,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST, require_GET
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from .edit_leases import active_lease, editor_context, lock_lost_response
@@ -1206,11 +1206,19 @@ def filter_volunteers(volunteers, query):
     q = query.strip()
     if not q:
         return volunteers
-    id_text = q.upper().removeprefix("V-").lstrip("0")
+    pk = parse_volunteer_pk(q.upper().removeprefix("V-"))
     match = Q(full_name__icontains=q)
-    if id_text.isascii() and id_text.isdecimal() and len(id_text) <= 19:
-        match |= Q(pk=int(id_text))
+    if pk is not None:
+        match |= Q(pk=pk)
     return volunteers.filter(match)
+
+
+def parse_volunteer_pk(value):
+    digits = value.lstrip("0")
+    if not digits.isascii() or not digits.isdecimal() or len(digits) > 19:
+        return None
+    pk = int(digits)
+    return pk if pk < 2**63 else None
 
 
 @roles("Administrator", "Employee")
@@ -1250,10 +1258,20 @@ def my_activities(request):
 
 
 @roles("Administrator", "Employee")
+@require_http_methods(["GET", "HEAD", "POST"])
 @transaction.atomic
 def volunteer_hours(request):
-    if request.method == "POST" and "hour_id" in request.POST:
-        return HttpResponse("Existing activities cannot be edited.", status=400)
+    if request.method == "POST":
+        if "hour_id" in request.POST:
+            return HttpResponse("Existing activities cannot be edited.", status=400)
+        selected_id = parse_volunteer_pk(request.POST.get("user_id", ""))
+        if selected_id is None:
+            return HttpResponse("Select a volunteer before saving an activity.", status=400)
+    else:
+        raw_id = request.GET.get("user_id", "")
+        selected_id = parse_volunteer_pk(raw_id) if raw_id else None
+        if raw_id and selected_id is None:
+            raise Http404
     volunteers = (
         User.objects.filter(role="Volunteer")
         .annotate(
@@ -1277,20 +1295,18 @@ def volunteer_hours(request):
     key = orders.get(sort.lstrip("-"), "full_name")
     volunteers = volunteers.order_by(("-" if sort.startswith("-") else "") + key, "pk")
     page = Paginator(volunteers, 20).get_page(request.GET.get("page"))
-    selected_id = (
-        request.POST.get("user_id")
-        or request.GET.get("user_id")
-        or (page.object_list[0].pk if page.object_list else None)
-    )
+    if selected_id is None and page.object_list:
+        selected_id = page.object_list[0].pk
     selected = (
-        get_object_or_404(User, role="Volunteer", pk=selected_id)
+        get_object_or_404(
+            User.objects.select_for_update() if request.method == "POST" else User.objects,
+            role=User.Role.VOLUNTEER,
+            pk=selected_id,
+        )
         if selected_id
         else None
     )
     if request.method == "POST" and selected:
-        selected = get_object_or_404(
-            User.objects.select_for_update(), pk=selected.pk, role="Volunteer"
-        )
         form = VolunteerHourForm(request.POST, instance=VolunteerHour(user=selected))
         if form.is_valid():
             form.save()

@@ -37,6 +37,14 @@ from . import test_django_app as fixtures
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 
 class TeamTestingTests(EditorTestCase):
+    def test_sidebar_uses_decorative_svg_icons_for_each_role(self):
+        for user, count in ((self.admin, 7), (self.employee, 4), (self.volunteer, 3)):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                page = self.client.get(reverse("animals"))
+                self.assertContains(page, 'class="nav-icon"', count=count)
+                self.assertContains(page, 'stroke="currentColor" stroke-width="1.8"', count=count)
+
     @classmethod
     def setUpTestData(cls):
         fixtures.TailTrailsTests.setUpTestData.__func__(cls)

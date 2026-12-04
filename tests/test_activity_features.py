@@ -125,6 +125,18 @@ class ActivityFeaturesTests(EditorTestCase):
             self.client.get(reverse("account")), "Total volunteer hours"
         )
 
+    def test_activity_creation_requires_explicit_valid_volunteer(self):
+        self.client.force_login(self.employee)
+        url = reverse("volunteer_hours")
+        data = {"activity_date": date.today(), "hours": "2", "activity_type": "Dog Walking"}
+        self.assertEqual(self.client.post(f"{url}?user_id={self.volunteer.pk}", data).status_code, 400)
+        for value in ("", "not-a-number", "9223372036854775808"):
+            with self.subTest(value=value):
+                self.assertEqual(self.client.post(url, {**data, "user_id": value}).status_code, 400)
+        self.assertEqual(self.client.post(url, {**data, "user_id": self.employee.pk}).status_code, 404)
+        self.assertEqual(self.client.get(url, {"user_id": "invalid"}).status_code, 404)
+        self.assertFalse(VolunteerHour.objects.exists())
+
     def test_activity_edit_and_delete_are_unavailable_to_staff(self):
         entry = self.activity()
         url = reverse("volunteer_hours")
