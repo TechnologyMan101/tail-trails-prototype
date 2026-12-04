@@ -6,8 +6,7 @@ from .editor_client import EditorTestCase
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
-from django.core.files.base import ContentFile
-from shelter.models import User, Animal, AnimalPhoto, VolunteerHour, Installation
+from shelter.models import User, Animal, VolunteerHour, Installation
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
@@ -158,69 +157,30 @@ class ActivityFeaturesTests(EditorTestCase):
         self.assertTrue(VolunteerHour.objects.filter(pk=entry.pk).exists())
         self.assertEqual(self.client.post(url, {"confirm": "on"}).status_code, 302)
 
-    def test_animal_delete_requires_admin_checkbox_and_password(self):
-        url = reverse("animal_delete", args=[self.animal.pk])
-        self.client.force_login(self.employee)
+    def test_animal_editor_offers_archive_not_deletion(self):
+        self.client.force_login(self.admin)
+        edit = self.client.get(reverse("animal_edit", args=[self.animal.pk]))
+        self.assertContains(edit, "Archive this record")
+        self.assertNotContains(edit, "Delete animal record")
+        url = f"{reverse('animal_profile', args=[self.animal.pk])}/delete"
+        self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(
             self.client.post(
                 url, {"confirm": "on", "password": "Trail123!"}
             ).status_code,
-            403,
+            404,
         )
-        self.assertNotContains(
-            self.client.get(reverse("animal_edit", args=[self.animal.pk])),
-            "Delete animal record",
-        )
-        self.client.force_login(self.admin)
-        self.assertContains(
-            self.client.get(reverse("animal_edit", args=[self.animal.pk])),
-            "Delete animal record",
-        )
-        self.assertEqual(self.client.get(url).status_code, 200)
-        for data in ({"confirm": "on", "password": "wrong"}, {"password": "Trail123!"}):
-            self.assertEqual(self.client.post(url, data).status_code, 200)
-            self.assertTrue(Animal.objects.filter(pk=self.animal.pk).exists())
-        self.assertEqual(
-            self.client.post(
-                url, {"confirm": "on", "password": "Trail123!"}
-            ).status_code,
-            302,
-        )
-        self.assertFalse(Animal.objects.filter(pk=self.animal.pk).exists())
+        self.assertTrue(Animal.objects.filter(pk=self.animal.pk).exists())
 
-    def test_deleted_photo_files_are_removed_after_commit(self):
-        photo = AnimalPhoto(animal=self.animal)
-        photo.image.save("delete.jpg", ContentFile(b"test"), save=True)
-        storage, name = photo.image.storage, photo.image.name
-        self.client.force_login(self.admin)
-        with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
-                reverse("animal_delete", args=[self.animal.pk]),
-                {"confirm": "on", "password": "Trail123!"},
-            )
-            self.assertTrue(storage.exists(name))
-        self.assertFalse(storage.exists(name))
-
-    def test_delete_does_not_remove_a_file_shared_with_another_animal(self):
-        photo = AnimalPhoto(animal=self.animal)
-        photo.image.save("shared.jpg", ContentFile(b"test"), save=True)
-        other = Animal.objects.create(
-            animal_id="TT-OTHER",
-            name="Other",
-            age=1,
-            intake_date=date.today(),
-            placed_date=date.today(),
-            status="Not Available",
+    def test_django_admin_still_disallows_animal_deletion(self):
+        superuser = User.objects.create_superuser(
+            username="superuser@test.com", email="superuser@test.com"
         )
-        AnimalPhoto.objects.create(animal=other, image=photo.image.name)
-        storage, name = photo.image.storage, photo.image.name
-        self.client.force_login(self.admin)
-        with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
-                reverse("animal_delete", args=[self.animal.pk]),
-                {"confirm": "on", "password": "Trail123!"},
-            )
-        self.assertTrue(storage.exists(name))
+        self.client.force_login(superuser)
+        url = reverse("admin:shelter_animal_delete", args=[self.animal.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 403)
+        self.assertTrue(Animal.objects.filter(pk=self.animal.pk).exists())
 
     def test_negative_activity_hours_rejected_on_add_and_edit(self):
         first = self.activity("3")

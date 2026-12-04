@@ -81,8 +81,8 @@ class AnimalSearchForm(forms.Form):
         super().__init__(data)
         if not user.is_authenticated:
             self.fields.pop("held_at")
-            self.fields.pop("status")
         if not staff_user(user):
+            self.fields.pop("status")
             self.fields.pop("include_archived")
 
     def clean(self):

@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-The homepage, Organization preview and sign-in page share the same contrast-bounded banner palette. This release has no new database migrations.
+Permanent animal-record deletion has been removed; staff can still archive and restore records. Animal cards omit tags for unset values, such as optional coat color. Search restricts the status filter to staff and clears the loading state when a layout switch is canceled. This release has no new database migrations.
 
 ## Install with Docker Compose
 
@@ -81,7 +81,7 @@ Demo animals use current choices, metric values and complete required medical fi
 
 ## Roles and animal records
 
-Public visitors can search available, non-archived profiles and browse galleries. Volunteers submit observations and candidate photos for staff review and see their own contributions without review status, reviewer identities or internal rejection reasons. Employees and Administrators maintain official records and volunteer activities. Administrators additionally manage users, branding, total-hour adjustments, system information and permanent animal deletion.
+Public visitors can search available, non-archived profiles and browse galleries. Volunteers submit observations and candidate photos for staff review and see their own contributions without review status, reviewer identities or internal rejection reasons. Employees and Administrators maintain official records and volunteer activities. Administrators additionally manage users, branding, total-hour adjustments and system information.
 
 Switching between Cards and List or Table keeps the current filters, sort and result page. The results update in place and preserve the scroll position. Browser Back and Forward restore the selected layout.
 
@@ -115,19 +115,19 @@ Age uses whole Weeks, or Months/Years with one decimal place. The unit selector 
 - All profile views display imperial ounces/inches to one decimal, kilograms to at most three decimals and centimeters to at most one. Recorded-value and conversion notes appear only in the editor.
 - Unit preferences use a non-sensitive browser cookie. JavaScript enables interactive input conversion and in-place viewing changes. Explicit viewing links remain available without JavaScript. No units are applied to unrelated system/storage information.
 
-## Deceased status, archive and deletion
+## Deceased status and archive
 
 Employees and Administrators select **Deceased** in the normal status dropdown. Saving requires a reason, an acknowledgement checkbox and the signed-in user's current password. The reason, actor and time are retained on the animal. Model checks and PostgreSQL/SQLite triggers prevent reversing that confirmation, while other details remain editable. Django's backend does not offer a bypass for confirming or reversing this status.
 
 **Archive this record** is reversible and separate from status. Archived animals disappear from normal searches, homepage features and public pages. Staff can tick **Include archived records**, open the record and restore it. Volunteers cannot start contributions to archived records; their existing submission outcomes remain accessible.
 
-Only Administrators see the distinct red **Delete animal record…** action next to Cancel/Save. A second page requires acknowledgement and password. Deletion removes the animal, submissions, gallery associations and pending batches in a transaction, then removes unshared image files after commit. Files referenced elsewhere are preserved. Direct Django backend deletion is disabled. Use Archive when the record should be retained. A permanent deceased status cannot be reversed, but an Administrator can deliberately delete the whole record through this protected workflow.
+Animal records cannot be permanently deleted through Tail Trails or Django admin. Use **Archive this record** to remove an animal from normal listings without deleting its record.
 
 ## Editing locks
 
 Opening an existing animal editor or Organization settings claims an editing lock for that tab. A second tab cannot edit the same record, even under the same account. It can retry after the first tab finishes. If the record changed, reload to open the saved version. Different animal editors and Organization settings have independent locks.
 
-The browser renews the lock every 30 seconds. It expires after two minutes without renewal. Successful saves and Cancel release it; closing a tab attempts to release it. Validation errors keep the lock. A tab that loses its lock can copy unsaved text before reloading, but cannot save it. Archive, deceased confirmation and permanent deletion require the animal’s lock. The Django admin shows protected records read-only.
+The browser renews the lock every 30 seconds. It expires after two minutes without renewal. Successful saves and Cancel release it; closing a tab attempts to release it. Validation errors keep the lock. A tab that loses its lock can copy unsaved text before reloading, but cannot save it. Archive, restoration and deceased confirmation require the animal’s lock. The Django admin shows protected records read-only.
 
 Profile browsing, volunteer submissions and review queues are unaffected. Staff photo cropping starts after the profile save releases its lock. Crop commits and photo approvals still validate the private photo bank within their own transactions. After saving organization settings, the page automatically requests a new editing lock.
 

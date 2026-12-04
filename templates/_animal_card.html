@@ -10,7 +10,9 @@
     <p>{{ animal.breed }} · {{ animal.age|floatformat:"-1" }} {{ animal.age_unit }}</p>
     <div class="chips">
       {% if animal.is_archived %}<span>Archived</span>{% endif %}
-      <span>{{ animal.species }}</span><span>{{ animal.color }}</span><span>{{ animal.held_at }}</span>
+      {% if animal.species %}<span>{{ animal.species }}</span>{% endif %}
+      {% if animal.color %}<span>{{ animal.color }}</span>{% endif %}
+      {% if animal.held_at %}<span>{{ animal.held_at }}</span>{% endif %}
     </div>
     <a class="text-link"{% if not preview %} href="{% url 'animal_profile' animal.pk %}{% querystring %}"{% endif %}>View profile →</a>
   </div>

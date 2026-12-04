@@ -410,7 +410,7 @@ table(
         ],
         [
             "Administrator",
-            "Employee capabilities plus users, Total Hours replacement, branding, system information and password-confirmed animal deletion.",
+            "Employee capabilities plus users, Total Hours replacement, branding and system information.",
         ],
     ],
     [1.25, 5.85],
@@ -465,16 +465,16 @@ table(
 )
 head("Browsing and staff history")
 para(
-    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location. Cards and compact rows switch in place while preserving the query and page. Profile navigation retains the search and result position. Empty home, card/row and branding views show a clear no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Private editor panels are labeled Staff only to match profile access. Deceased confirmation details stay staff-only."
+    "Search combines age range, size, coat color and spay/neuter filters with name, breed, species and sex. Signed-in users can filter holding location; only staff can filter status. Cards and compact rows switch in place while preserving the query and page. Canceling a switch clears the loading state. Home, search and branding cards omit tags for unset values such as coat color. Profile navigation retains the search and result position. Empty results show a no-animals panel; unmatched searches offer Clear filters. Branding never inserts a fictional animal. Employees and Administrators can view a read-only animal timeline. Private editor panels are labeled Staff only. Deceased confirmation details stay staff-only."
 )
 head("Editing locks")
 para("Animal profiles and organization settings each allow one editing tab. PostgreSQL serializes claims and writes on the target row. Tabs renew every 30 seconds; a lock expires after two minutes without renewal. Saves and Cancel release the lock. A stale tab keeps its unsaved text for copying and cannot save. Volunteer suggestions and staff review remain available.")
-head("Permanent status, archive and deletion")
+head("Permanent status and archive")
 bullets(
     [
         "Selecting Deceased reveals a required reason, acknowledgement and current-password field. Actor, time and reason stay on the animal. Model checks and database triggers prevent reversing the confirmation.",
         "Archive is separate and reversible. It hides records from normal search and public pages; staff can include archived records and restore them.",
-        "Only Administrators see the distinct red Delete animal record action. A secondary page requires a checkbox and password. Deletion removes related submissions, pending batches and photo associations transactionally; unshared files are removed after commit.",
+        "Permanent animal-record deletion is not available in Tail Trails or Django admin.",
     ]
 )
 

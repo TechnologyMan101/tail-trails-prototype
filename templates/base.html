@@ -51,7 +51,7 @@
     {% if user.is_authenticated and not setup_in_progress %}
       {% with route=request.resolver_match.url_name %}
       <nav class="sidebar" aria-label="Staff and volunteer navigation">
-        <a class="nav-link" {% if route == 'animals' or route == 'animal_profile' or route == 'animal_edit' or route == 'animal_history' or route == 'animal_delete' or route == 'submit_update' %}aria-current="page"{% endif %} href="{% url 'animals' %}">⌕ Animal search</a>
+        <a class="nav-link" {% if route == 'animals' or route == 'animal_profile' or route == 'animal_edit' or route == 'animal_history' or route == 'submit_update' %}aria-current="page"{% endif %} href="{% url 'animals' %}">⌕ Animal search</a>
         {% if user.role == 'Volunteer' %}<a class="nav-link" {% if route == 'submissions' or route == 'contribution_detail' %}aria-current="page"{% endif %} href="{% url 'submissions' %}">✓ My contributions</a>{% endif %}
         {% if user.role == 'Employee' or user.role == 'Administrator' %}
           <a class="nav-link" {% if route == 'animal_new' %}aria-current="page"{% endif %} href="{% url 'animal_new' %}">＋ Add animal</a>

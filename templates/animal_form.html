@@ -94,7 +94,7 @@
     {% endif %}
   </section>
 
-  <div class="form-footer wide">{% if animal and not suggestion %}{% if user.role == 'Administrator' or user.is_superuser %}<a class="button danger delete-record-link" data-edit-lease-navigation href="{% url 'animal_delete' animal.pk %}">Delete animal record…</a>{% endif %}{% endif %}<a class="button ghost" data-edit-lease-navigation href="{% if suggestion %}{% url 'submissions' %}?kind=suggestions{% elif animal %}{% url 'animal_profile' animal.pk %}{% else %}{% url 'animals' %}{% endif %}">Cancel</a><button class="button primary" type="submit"{% if suggestion and suggestion.status != 'Pending' %} disabled{% endif %}>{% if suggestion %}Save profile and accept suggestion{% else %}Save animal profile{% endif %}</button></div>
+  <div class="form-footer wide"><a class="button ghost" data-edit-lease-navigation href="{% if suggestion %}{% url 'submissions' %}?kind=suggestions{% elif animal %}{% url 'animal_profile' animal.pk %}{% else %}{% url 'animals' %}{% endif %}">Cancel</a><button class="button primary" type="submit"{% if suggestion and suggestion.status != 'Pending' %} disabled{% endif %}>{% if suggestion %}Save profile and accept suggestion{% else %}Save animal profile{% endif %}</button></div>
 </form>
 {% if suggestion %}</div>{% endif %}
 {% endblock %}

@@ -19,7 +19,7 @@ class EditorClient(Client):
             return super().post(path, data, *args, **kwargs)
         if "HTTP_X_EDIT_LEASE" in kwargs:
             return super().post(path, data, *args, **kwargs)
-        if route.url_name in ("animal_edit", "animal_edit_suggestion", "animal_delete"):
+        if route.url_name in ("animal_edit", "animal_edit_suggestion"):
             target = Animal.objects.filter(pk=route.kwargs["pk"]).first()
         elif route.url_name in ("organization", "branding_preview"):
             target = Organization.objects.first()

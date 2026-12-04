@@ -39,7 +39,6 @@ urlpatterns = [
     path("animals/<int:pk>/history", views.animal_history, name="animal_history"),
     path("animals/<int:pk>/submit", views.submit_update, name="submit_update"),
     path("animals/<int:pk>/photo-duplicates", upload_views.photo_duplicates, name="photo_duplicates"),
-    path("animals/<int:pk>/delete", views.animal_delete, name="animal_delete"),
     path("hours/<int:pk>/delete", views.hour_delete, name="hour_delete"),
     path("submissions", views.submissions, name="submissions"),
     path(

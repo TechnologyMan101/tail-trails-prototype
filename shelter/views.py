@@ -1,6 +1,5 @@
 import asyncio
 import hmac
-import logging
 import json
 from uuid import UUID, uuid4
 from decimal import Decimal
@@ -95,8 +94,6 @@ from .photo_batches import (
     finalize_photo_batch,
     parse_crop_payload,
 )
-from .confirmation import AnimalDeleteForm
-from .models import PendingPhoto
 
 
 def roles(*allowed):
@@ -605,65 +602,6 @@ def animal_edit(request, pk=None, suggestion_id=None):
             else set(),
             "resumable_batch": resumable,
         },
-        status=409 if lock_lost else 200,
-    )
-
-
-def _remove_orphan_files(files):
-    from django.core.files.storage import default_storage
-
-    for name in files:
-        if AnimalPhoto.objects.filter(Q(image=name) | Q(original_image=name)).exists():
-            continue
-        if SubmissionPhoto.objects.filter(
-            Q(image=name) | Q(original_image=name)
-        ).exists():
-            continue
-        if PendingPhoto.objects.filter(original=name).exists():
-            continue
-        try:
-            default_storage.delete(name)
-        except OSError:
-            logging.getLogger(__name__).exception(
-                "Unable to remove an unreferenced image file after animal deletion."
-            )
-
-
-@roles("Administrator")
-@never_cache
-@transaction.atomic
-def animal_delete(request, pk):
-    animals = Animal.objects.select_for_update() if request.method == "POST" else Animal.objects
-    animal = get_object_or_404(animals, pk=pk)
-    lease = active_lease(request, animal) if request.method == "POST" else None
-    lock_lost = request.method == "POST" and not lease
-    form = AnimalDeleteForm(request.POST or None, user=request.user, animal=animal)
-    if lease and form.is_valid():
-        with transaction.atomic():
-            files = set()
-            for model, query in (
-                (AnimalPhoto, {"animal": animal}),
-                (SubmissionPhoto, {"submission__animal": animal}),
-            ):
-                for photo in model.objects.filter(**query):
-                    files.update(
-                        field.name
-                        for field in (photo.image, photo.original_image)
-                        if field
-                    )
-            files.update(
-                PendingPhoto.objects.filter(batch__animal=animal).values_list(
-                    "original", flat=True
-                )
-            )
-            lease.delete()
-            animal.delete()
-            transaction.on_commit(lambda: _remove_orphan_files(files))
-        messages.success(request, "Animal record permanently deleted.")
-        return redirect("animals")
-    return render(
-        request, "animal_delete.html",
-        {"animal": animal, "form": form, **editor_context(request, animal, lease)},
         status=409 if lock_lost else 200,
     )
 

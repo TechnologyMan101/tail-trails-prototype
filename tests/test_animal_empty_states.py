@@ -1,4 +1,4 @@
-"""Animal empty states across roles, result layouts and branding samples."""
+"""Animal empty states and card rendering across home, search and branding."""
 
 
 from .editor_client import EditorTestCase
@@ -74,6 +74,25 @@ class AnimalEmptyStateTests(EditorTestCase):
         self.assertContains(page, "Correct the highlighted filters and search again.")
         self.assertTrue(page.context["filter_form"].errors)
 
+    def test_only_staff_can_filter_animal_search_by_status(self):
+        for user in (None, self.volunteer, self.employee, self.admin):
+            self.use_role(user)
+            is_staff = user in (self.employee, self.admin)
+            params = {"status": "Not Available"}
+            with self.subTest(user=user):
+                page = self.client.get(reverse("animals"), params)
+                self.assertEqual("status" in page.context["filter_form"].fields, is_staff)
+                appeared = list(page.context["animals"])
+                self.assertEqual(self.available in appeared, not is_staff)
+                self.assertEqual(self.hidden in appeared, user is not None)
+                suggestions = self.client.get(
+                    reverse("animal_search_options"), {**params, "field": "q"}
+                ).json()["results"]
+                self.assertEqual(
+                    self.available.name in [item["name"] for item in suggestions],
+                    not is_staff,
+                )
+
     def test_empty_branding_preview_has_no_fictional_animal_card(self):
         Animal.objects.all().delete()
         self.client.force_login(self.admin)
@@ -119,3 +138,24 @@ class AnimalEmptyStateTests(EditorTestCase):
         self.assertNotContains(
             self.client.get(reverse("organization")), 'class="animal-empty-state"'
         )
+
+    def test_cards_omit_blank_color_and_keep_populated_tags(self):
+        self.client.force_login(self.admin)
+        for color in ("", "Tan"):
+            Animal.objects.filter(pk=self.available.pk).update(color=color)
+            color_tag = f"<span>{color}</span>" if color else ""
+            for route, params in (
+                ("home", {}),
+                ("animals", {"view": "cards", "q": self.available.name}),
+                ("organization", {}),
+            ):
+                with self.subTest(route=route, color=color):
+                    page = self.client.get(reverse(route), params)
+                    self.assertContains(page, self.available.name)
+                    self.assertContains(
+                        page,
+                        '<div class="chips"><span>Dog</span>'
+                        f"{color_tag}<span>Kennel</span></div>",
+                        count=1,
+                        html=True,
+                    )

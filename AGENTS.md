@@ -7,7 +7,7 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 ## Implementing changes
 
 - Trace affected forms, views, templates, JavaScript, models and tests together. Enforce permissions and validation in Python; browser behavior supplements them.
-- Employees and Administrators maintain animal records and can view paginated, read-only per-animal history. The project scope excludes a global admin activity log. Keep confirmed Deceased status, reason and confirmation details permanent.
+- Employees and Administrators maintain animal records and can view paginated, read-only per-animal history. Staff can archive and restore records; permanent animal-record deletion is out of scope. The project scope excludes a global admin activity log. Keep confirmed Deceased status, reason and confirmation details permanent.
 - Vaccination, heartworm and flea status are required, start blank and offer Unknown. Vaccination notes were removed.
 - Keep Kennel, Foster Contact and Litter Information in their own responsive conditional sections. Foster uses name/phone/email, with phone/email required and contact details staff-only. Nursing requires litter size; estimated DOB and estimated weaning date are optional. Keep browser and server rules synchronized.
 - Use optional known-value checkboxes for staff and volunteer Temperament/Good With. Empty official selections display as Unknown. Energy level is optional Low/Medium/High, with the editor behavior fields and volunteer updates. Preserve energy through photo finalization and cancellation. Mark private editor fields according to the staff profile visibility rules.

@@ -57,6 +57,8 @@
     event.preventDefault();
     if (results.dataset.view === link.dataset.searchView) {
       pending?.abort();
+      pending = null;
+      results.removeAttribute('aria-busy');
       message.hidden = true;
       return;
     }

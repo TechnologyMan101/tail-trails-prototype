@@ -74,7 +74,7 @@ class EditLeaseTests(TestCase):
             self.claim(self.client, self.available, waiting, saved_revision=old_revision).json()["stale"]
         )
 
-    def test_validation_keeps_lock_and_delete_requires_ownership(self):
+    def test_validation_keeps_lock(self):
         self.client.force_login(self.admin)
         token = uuid4()
         self.claim(self.client, self.available, token)
@@ -82,9 +82,6 @@ class EditLeaseTests(TestCase):
         response = self.client.post(edit, self.animal_form_data(name="", edit_lease_token=token))
         self.assertContains(response, f'value="{token}"')
         self.assertEqual(self.claim(self.client, self.available, uuid4()).status_code, 409)
-        path = reverse("animal_delete", args=[self.available.pk])
-        self.assertEqual(self.client.post(path, {"confirm": "on", "password": "Trail123!"}).status_code, 409)
-        self.assertTrue(type(self.available).objects.filter(pk=self.available.pk).exists())
 
     def test_branding_lease_is_independent_and_save_releases_it(self):
         self.client.force_login(self.admin)
