@@ -169,7 +169,7 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 .hours-filter .button {min-height:42px;align-self:end;flex:0 0 auto;width:auto}
 .account-grid .hours-readout{margin-top:16px}
 .activity-log th:not(:last-child){width:1%;white-space:nowrap}
-.activity-log td:first-child{white-space:nowrap}
+.activity-log td:first-child,.activity-log td:nth-child(3){white-space:nowrap}
 .activity-log td:last-child{overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:650px){.behavior-field-grid{grid-template-columns:1fr}}
 /* Bounded review queues and readable, expandable change comparisons. */
@@ -272,6 +272,16 @@ form[data-edit-lease-url] [aria-disabled="true"]{opacity:.55;cursor:not-allowed}
   --viewer-control:color-mix(in srgb, var(--secondary) 13%, #353942);
   --viewer-hover:color-mix(in srgb, var(--secondary) 19%, #444955);
 }
+.photo-manager-card{
+  background:color-mix(in srgb, var(--primary) 4%, white);
+  border-color:var(--brand-border);
+}
+.photo-manager-card .photo-preview-button,
+.photo-manager-card .photo-unavailable{background:color-mix(in srgb, var(--primary) 12%, white)}
+.photo-manager-card .publish-choice,
+.photo-manager-card .cover-choice{background:var(--brand-wash)}
+.photo-manager-card .original-unavailable{background:color-mix(in srgb, var(--primary) 6%, white)}
+.photo-manager-card .cover-choice input{accent-color:var(--primary)}
 @supports (color: oklch(from #444 clamp(0.34, l, 0.47) c h)){
   :root{
     --banner-panel:oklch(from color-mix(in oklch, var(--primary) 72%, #171923) clamp(0.34, l, 0.47) c h);

@@ -505,7 +505,7 @@ para("On a fresh install, the initial schema creates the tables and permanent de
 
 page("5. Animal photos and branding")
 para(
-    "Public cards and profiles use optimized assets. Original files remain available for authorized backend purposes with their original download filenames. Each animal bank allows 20 images, with up to five chosen for publication. Public galleries have a cover, thumbnails, and a numbered viewer with keyboard arrows and touch swipes."
+    "Public cards and profiles use optimized images. Staff can download originals with their original filenames. Each animal bank holds 20 images, up to five public. Editor tiles use a subtle primary color tint; the photos are unchanged. Public galleries have a cover, thumbnails and a numbered viewer with keyboard and swipe controls."
 )
 table(
     [
@@ -586,7 +586,7 @@ table(
     [3.05, 1.15, 1.45, 1.45],
 )
 para(
-    "Staff search volunteers by name/ID with suggestions, sort and see last activity. Volunteer lists, activity logs and user lists show counts and paginate after twenty rows. Both activity logs sort by activity date, newest first, even for backdated entries. Adjustments are signed and new activities preserve them."
+    "Staff search volunteers by name/ID with suggestions, sort and see last activity. Volunteer lists, activity logs and user lists show counts and paginate after twenty rows. Both logs sort by activity date, newest first. Activity types stay on one line and notes wrap in the remaining space. Adjustments are signed and new activities preserve them."
 )
 head("Account controls")
 para(

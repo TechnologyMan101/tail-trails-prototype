@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Staff can add volunteer activities but cannot edit or delete existing entries. Administrators can still adjust Total Hours. Volunteers can see their own totals and date-ordered log in My activities. Staff volunteer search offers suggestions, and the user, volunteer and activity lists display counts and paginate. An orderly Compose shutdown drains web requests and runs a final expired-upload sweep. This release has no new database migrations.
+Photo bank tiles in the animal editor use a subtle tint from the organization's primary color without tinting the photos themselves. This release has no new database migrations.
 
 ## Install with Docker Compose
 
