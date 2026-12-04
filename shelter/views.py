@@ -316,7 +316,7 @@ def animal_search_options(request):
 
 
 def animal_profile(request, pk):
-    animal = get_object_or_404(Animal.objects.prefetch_related("photos"), pk=pk)
+    animal = get_object_or_404(Animal, pk=pk)
     if animal.is_archived and not staff_user(request.user):
         raise Http404
     if not request.user.is_authenticated and animal.status != "Available":

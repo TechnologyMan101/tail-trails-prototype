@@ -17,11 +17,11 @@
 <section class="profile-hero">
   <div class="gallery" data-gallery>
     <div class="gallery-stage">
-    {% with first=animal.primary_photo %}
-      <button class="gallery-main" type="button" data-gallery-open {% if not first %}disabled{% endif %} aria-label="Open {{ animal.name }} photo gallery">
-        {% if first %}<img data-gallery-main src="{{ first.url }}" alt="{{ animal.name }} photo 1">{% else %}{% include '_animal_photo_placeholder.html' %}{% endif %}
-      </button>
-    {% endwith %}
+      {% with first=profile_photos.0 %}
+        <button class="gallery-main" type="button" data-gallery-open {% if not first %}disabled{% endif %} aria-label="Open {{ animal.name }} photo gallery">
+          {% if first %}<img data-gallery-main src="{{ first.url }}" alt="{{ animal.name }} photo 1">{% else %}{% include '_animal_photo_placeholder.html' %}{% endif %}
+        </button>
+      {% endwith %}
 
     {% if profile_photos|length > 1 %}
       <button class="gallery-arrow previous" type="button" data-gallery-inline-prev aria-label="Previous photo">‹</button>

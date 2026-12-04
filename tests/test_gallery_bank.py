@@ -103,6 +103,11 @@ class GalleryBankTests(EditorTestCase):
         )
         self.assertEqual(self.available.published_photos.count(), 5)
         self.assertEqual(self.available.primary_photo.pk, ids[4])
+        profile = self.client.get(reverse("animal_profile", args=[self.available.pk]))
+        cover = self.available.photos.get(pk=ids[4])
+        self.assertEqual(profile.context["profile_photos"][0], cover)
+        self.assertContains(profile, f'data-gallery-main src="{cover.url}"')
+        self.assertContains(profile, 'data-gallery-position>1</span> / 5 photos')
 
     def test_rejection_deletes_files_but_keeps_readable_metadata(self):
         photo = self.candidate(observations="Written suggestion")

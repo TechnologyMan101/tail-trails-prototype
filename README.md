@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-On narrow screens, animal profile information stacks values below their labels and wraps long text. Clearing animal search keeps the current layout, and unavailable thumbnails stay the same size as normal row thumbnails. Profiles without published photos use the shared paw placeholder. Mobile header and navigation behavior are unchanged. There are no new database migrations.
+Long ages fit inside the animal profile summary on narrow screens. Foster, kennel and restricted staff sections use consistent padding, and the profile cover, thumbnails and count come from the same published photo list. Mobile header and navigation behavior are unchanged. There are no new database migrations.
 
 ## Install with Docker Compose
 
