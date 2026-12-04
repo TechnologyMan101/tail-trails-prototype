@@ -568,7 +568,7 @@ para(
 page("6. Volunteer contributions and hours")
 head("Submission and review")
 para("Staff review written suggestions in the profile editor. Saving archives the suggestion in the same transaction. Rejected suggestions are filed separately, and review reasons stay staff-only.")
-para("Pending, Approved and Rejected photos paginate by animal. Larger groups show a View all tile, and pending pages support select-all. Approval adds photos to a private bank of up to 20. Staff choose up to five public photos and a cover. Approval and crop finalization recheck capacity under a lock.")
+para("Pending, Approved and Rejected photos paginate by animal. Larger groups show a View all tile, and pending pages offer select-all and explain approval and rejection. Approval adds unpublished photos to a private bank of up to 20. Staff choose up to five public photos and a cover. Approval and crop finalization recheck capacity under a lock.")
 para("Rejected and deleted images lose their files, and retained contributions show a placeholder. My contributions shows up to three previews and hides omitted fields. SHA-256 checks skip exact duplicates before upload, and the server checks again. Volunteer lookups cover public photos and their own contributions. Duplicate-only forms skip saving.")
 para("Animal history, suggestions and contributions show ten entries per page. Photo review shows up to six animal groups or twelve photos per animal page. Activity lists show twenty entries. Animal and account searches offer suggestions scoped to the viewer’s role.", "small")
 head("Accumulated Total Hours")

@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Sidebar icons use SVGs instead of browser-dependent symbols, and the account menu uses a consistent text color. Editor, contribution and review photo tiles share the organization’s primary-color tint, as do checked choices and the selected volunteer row. Saving an activity requires an explicit volunteer ID so it cannot fall back to the first person listed. This release has no new database migrations.
+This release corrects the capitalization of the pending photo approvals notice. There are no new database migrations.
 
 ## Install with Docker Compose
 

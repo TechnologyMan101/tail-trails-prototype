@@ -19,7 +19,7 @@
 {% endif %}
 <form method="post" action="{% url 'review_photos' %}" class="photo-review-bank">{% csrf_token %}
 <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
-{% if status == 'Pending' %}<div class="capacity-note"><strong>Photos only:</strong> approve photos into an animal’s private bank (20 max), or reject and delete their files. Approved photos start unpublished.</div>{% endif %}
+{% if status == 'Pending' %}<div class="capacity-note"><strong>Photos only:</strong> Approve photos into an animal’s private bank (20 max), or reject and delete their files. Approved photos start unpublished.</div>{% endif %}
 {% if photo_groups %}
   <div class="photo-review-groups">
     {% for group in photo_groups %}
