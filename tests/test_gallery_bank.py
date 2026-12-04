@@ -225,6 +225,20 @@ class GalleryBankTests(EditorTestCase):
             404,
         )
 
+    def test_single_page_history_shows_count_without_navigation(self):
+        self.client.force_login(self.employee)
+        url = reverse("animal_history", args=[self.available.pk])
+        for count in (0, 1, 2):
+            with self.subTest(count=count):
+                if count:
+                    AnimalChange.objects.create(
+                        animal=self.available, actor=self.employee, action="Profile updated"
+                    )
+                page = self.client.get(url)
+                label = "entry" if count == 1 else "entries"
+                self.assertContains(page, f"{count} history {label}")
+                self.assertNotContains(page, 'aria-label="Result pages"')
+
     def test_history_is_readable_and_bounded_and_queue_pages_are_bounded(self):
         for n in range(25):
             AnimalChange.objects.create(

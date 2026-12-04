@@ -3,6 +3,8 @@
 .account-editor input[type=checkbox]{width:auto}
 .confirmation-form{display:grid;gap:14px;max-width:650px}.confirmation-check{display:flex!important;align-items:center;gap:10px}.confirmation-check input{width:auto}.panel+.stack-form{margin-top:22px}
 .field-row input[type=checkbox]{width:auto;justify-self:start}
+small.field-error{display:block}
+small.field-error + small:not(.field-error){display:block;margin-top:6px}
 .record-status-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.record-status-row .field-row{height:100%}
 .inactive-field{background:#edf0ee;color:#738078}.inactive-field input,.inactive-field textarea{background:#e5eae7;color:#738078;cursor:not-allowed}
 div.coat-color-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-top:8px}div.coat-color-options label,.archive-choice{display:flex!important;align-items:center;gap:7px;font-weight:500!important;min-height:36px;cursor:pointer}div.coat-color-options input[type=checkbox],.archive-choice input[type=checkbox]{display:inline-block;appearance:auto;-webkit-appearance:checkbox;flex:0 0 18px;width:18px;height:18px;min-width:18px;margin:0;padding:0;accent-color:var(--primary);cursor:pointer}

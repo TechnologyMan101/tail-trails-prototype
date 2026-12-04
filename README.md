@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Permanent animal-record deletion has been removed; staff can still archive and restore records. Animal cards omit tags for unset values, such as optional coat color. Search restricts the status filter to staff and clears the loading state when a layout switch is canceled. This release has no new database migrations.
+Inline form validation errors appear on their own line, separate from help text. Animal history shows an entry count when it fits on one page and keeps navigation for longer histories. This release has no new database migrations.
 
 ## Install with Docker Compose
 
@@ -167,7 +167,7 @@ Kennel, Foster Contact and Litter Information each appear in their own titled fi
 
 Animal search supports age range in years, size, coat color, spay/neuter status and the existing name/breed/species/sex filters. Signed-in users can filter holding location. Staff can filter status and include archived records. The name and breed fields offer suggestions from profiles the current visitor can see. Administrators get name and email suggestions in Manage users. Cards and compact rows share filters, sorting and pagination. Profile Back/Previous/Next actions preserve the same query and result position. Empty home sections, card/row results and branding previews display a full-width no-animals message. Filtered searches with no matches offer Clear filters while preserving the selected layout. Branding uses real eligible animals or an empty state, with no fictional sample animal.
 
-Employees and Administrators can open View Animal History for a read-only timeline of profile and gallery changes, including approved contributions. Deceased confirmation details are restricted to staff. History shows ten expandable entries per page, with clear Field / Previous value / Saved value columns. Deleting a bank image or rejecting a candidate removes its bytes even when contribution metadata remains.
+Employees and Administrators can open View Animal History for a read-only timeline of profile and gallery changes, including approved contributions. Deceased confirmation details are restricted to staff. History shows ten expandable entries per page, with clear Field / Previous value / Saved value columns. A history that fits on one page shows the entry count without navigation buttons. Deleting a bank image or rejecting a candidate removes its bytes even when contribution metadata remains.
 
 Volunteer hours lists support name/ID search, sortable columns, pagination, stable V- prefixed IDs and last activity dates. Activity types are General Support, Dog Walking, Kennel Cleaning and Event Support. User management supports name/email search, role/status filters, sortable columns and pagination. Activation changes require confirmation. Phone fields in setup, account settings, user management and foster contact are limited to 10 digits and format them as (555) 123-4567 while you type or paste. Password changes require a matching confirmation and at least a letter, a number and a symbol, in addition to Django's password checks. Password fields offer visibility toggles. Logout returns to sign-in.
 
