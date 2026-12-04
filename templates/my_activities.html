@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block content %}
+<div class="page-head"><div><span class="eyebrow">Volunteer program</span><h1>My activities</h1><p>See your recorded volunteer activities and hours.</p></div></div>
+<div class="stack">
+  <section class="panel"><h2>Total volunteer hours</h2>{% include '_activity_totals.html' %}</section>
+  {% include '_activity_log.html' %}
+</div>
+{% endblock %}

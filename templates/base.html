@@ -52,11 +52,14 @@
       {% with route=request.resolver_match.url_name %}
       <nav class="sidebar" aria-label="Staff and volunteer navigation">
         <a class="nav-link" {% if route == 'animals' or route == 'animal_profile' or route == 'animal_edit' or route == 'animal_history' or route == 'submit_update' %}aria-current="page"{% endif %} href="{% url 'animals' %}">⌕ Animal search</a>
-        {% if user.role == 'Volunteer' %}<a class="nav-link" {% if route == 'submissions' or route == 'contribution_detail' %}aria-current="page"{% endif %} href="{% url 'submissions' %}">✓ My contributions</a>{% endif %}
+        {% if user.role == 'Volunteer' %}
+          <a class="nav-link" {% if route == 'submissions' or route == 'contribution_detail' %}aria-current="page"{% endif %} href="{% url 'submissions' %}">✓ My contributions</a>
+          <a class="nav-link" {% if route == 'my_activities' %}aria-current="page"{% endif %} href="{% url 'my_activities' %}">◷ My activities</a>
+        {% endif %}
         {% if user.role == 'Employee' or user.role == 'Administrator' %}
           <a class="nav-link" {% if route == 'animal_new' %}aria-current="page"{% endif %} href="{% url 'animal_new' %}">＋ Add animal</a>
           <a class="nav-link" {% if route == 'submissions' or route == 'contribution_detail' or route == 'animal_edit_suggestion' %}aria-current="page"{% endif %} href="{% url 'submissions' %}">✓ Suggestions &amp; photos</a>
-          <a class="nav-link" {% if route == 'volunteer_hours' or route == 'hour_delete' %}aria-current="page"{% endif %} href="{% url 'volunteer_hours' %}">◷ Volunteer hours</a>
+          <a class="nav-link" {% if route == 'volunteer_hours' %}aria-current="page"{% endif %} href="{% url 'volunteer_hours' %}">◷ Volunteer hours</a>
         {% endif %}
         {% if user.role == 'Administrator' %}
           <div class="nav-label">Administration</div>

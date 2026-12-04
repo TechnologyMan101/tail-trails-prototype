@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Inline form validation errors appear on their own line, separate from help text. Animal history shows an entry count when it fits on one page and keeps navigation for longer histories. This release has no new database migrations.
+Staff can add volunteer activities but cannot edit or delete existing entries. Administrators can still adjust Total Hours. Volunteers can see their own totals and date-ordered log in My activities. Staff volunteer search offers suggestions, and the user, volunteer and activity lists display counts and paginate. An orderly Compose shutdown drains web requests and runs a final expired-upload sweep. This release has no new database migrations.
 
 ## Install with Docker Compose
 
@@ -40,6 +40,8 @@ On Linux, set `TAILTRAILS_UID` and `TAILTRAILS_GID` to match the local folder ow
 ## Upgrade an existing installation
 
 To upgrade an existing deployment, back up the database, uploads and `.env`. Stop the Compose services with `docker compose stop`, update the application files in the existing deployment directory, and keep its `.env`, `postgres-data/`, `uploads/` and `data/`. Run `docker compose up --build -d` and check `/healthz` for the new build number. Keep the existing PostgreSQL major version and deployment settings. Upgrade startup preserves the completed setup and applies any pending migrations automatically.
+
+On a full `docker compose stop` or `docker compose down`, the cleanup worker stops first and runs one final sweep of expired animal, branding and transfer uploads while PostgreSQL is still running. Saved uploads and unexpired drafts are not purged. Uvicorn receives the stop signal directly after startup and has up to 60 seconds to drain requests. Compose allows up to 90 seconds per service, including PostgreSQL, before forcing termination. The final sweep requires an orderly stop; it cannot run after a forced kill or power loss. To inspect shutdown logs, use `docker compose stop` before removing containers.
 
 ## Install on a phone
 
@@ -157,7 +159,7 @@ Volunteer updates use labeled checkbox fieldsets with the same controls as anima
 
 Written suggestions and photos have independent staff queues. **Review and edit profile** opens the animal editor with the submitted text in a collapsible reference panel. Staff enter their own changes. **Save profile and accept suggestion** saves the profile and archives the written suggestion together. Canceling or a failed save leaves it pending. Reject suggestion files it separately with an optional staff-only reason. Photos are approved or rejected separately, in batches of up to 20. Approval adds unpublished images to the animal bank after locking and checking its 20-image capacity. Rejection deletes image bytes and retains a placeholder/history record. Reviewing text never approves photos, and reviewing photos never files the text. Both queues have searchable animal filters, status tabs and pagination; photos in every review tab are grouped by animal. Pending sections have a select-all checkbox for that animal’s photos on the current page. My contributions shows up to three clickable thumbnails per contribution and a tile to open the full set. Contribution history and staff review show only submitted fields and hide empty sections. Removed photos keep their placeholder, and staff review details stay private.
 
-**Displayed Total Hours = recorded activity sum + manual adjustment.** Administrators replace Total Hours in **Manage users → Edit**; the adjustment becomes entered total minus recorded sum. Activity entries remain unchanged. Employees and Administrators can add/edit/delete activities; deletion has a separate acknowledgement page. Later activity changes preserve the adjustment. Consequently, deleting activities after a downward adjustment can yield a negative calculated total; the system does not silently rewrite the adjustment or clamp the calculation.
+**Displayed Total Hours = recorded activity sum + manual adjustment.** Administrators replace Total Hours in **Manage users → Edit**; the adjustment becomes entered total minus recorded sum. Employees and Administrators can add activities, but existing entries cannot be edited or deleted through Tail Trails or Django admin. New activities preserve the adjustment. Volunteers can see their own total, adjustment and read-only log in **My activities**.
 
 Changing Volunteer to Employee/Administrator preserves entries and adjustment but hides Volunteer Hours for that account. Restoring Volunteer reveals the preserved total. Total replacement is enabled only for Volunteer accounts.
 
@@ -169,7 +171,7 @@ Animal search supports age range in years, size, coat color, spay/neuter status 
 
 Employees and Administrators can open View Animal History for a read-only timeline of profile and gallery changes, including approved contributions. Deceased confirmation details are restricted to staff. History shows ten expandable entries per page, with clear Field / Previous value / Saved value columns. A history that fits on one page shows the entry count without navigation buttons. Deleting a bank image or rejecting a candidate removes its bytes even when contribution metadata remains.
 
-Volunteer hours lists support name/ID search, sortable columns, pagination, stable V- prefixed IDs and last activity dates. Activity types are General Support, Dog Walking, Kennel Cleaning and Event Support. User management supports name/email search, role/status filters, sortable columns and pagination. Activation changes require confirmation. Phone fields in setup, account settings, user management and foster contact are limited to 10 digits and format them as (555) 123-4567 while you type or paste. Password changes require a matching confirmation and at least a letter, a number and a symbol, in addition to Django's password checks. Password fields offer visibility toggles. Logout returns to sign-in.
+Volunteer hours supports name/ID search with keyboard-accessible suggestions, sortable columns, stable V- prefixed IDs and last activity dates. Activity types are General Support, Dog Walking, Kennel Cleaning and Event Support. User management supports name/email search, role/status filters and sortable columns. User lists, volunteer lists and activity logs show their matching entry counts and paginate at 20 entries per page. Activation changes require confirmation. Phone fields in setup, account settings, user management and foster contact are limited to 10 digits and format them as (555) 123-4567 while you type or paste. Password changes require a matching confirmation and at least a letter, a number and a symbol, in addition to Django's password checks. Password fields offer visibility toggles. Logout returns to sign-in.
 
 ## Organization branding
 

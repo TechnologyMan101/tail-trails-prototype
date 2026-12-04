@@ -574,20 +574,19 @@ para("Animal history, suggestions and contributions show ten entries per page. P
 head("Accumulated Total Hours")
 para("Displayed total = recorded activity sum + manual adjustment.", "note")
 para(
-    "Administrators replace Total Hours through Manage users. The entered total minus recorded activities becomes the adjustment; activity entries remain unchanged. Staff can add/edit activities or delete them after acknowledgement."
+    "Administrators replace Total Hours through Manage users. The entered total minus recorded activities becomes the adjustment. Staff can add activities, but cannot edit or delete existing entries. Volunteers see only their own total, adjustment and read-only log in My activities."
 )
 table(
     [
         ["Example action", "Activity sum", "Adjustment", "Total"],
         ["Recorded entries", "8 h", "0 h", "8 h"],
         ["Administrator enters 20", "8 h", "+12 h", "20 h"],
-        ["An activity changes from 5 to 7", "10 h", "+12 h", "22 h"],
-        ["That 7-hour entry is deleted", "3 h", "+12 h", "15 h"],
+        ["Staff record a new 2-hour activity", "10 h", "+12 h", "22 h"],
     ],
     [3.05, 1.15, 1.45, 1.45],
 )
 para(
-    "Staff search volunteers by name/ID, sort, paginate and see last activity. Activity types are fixed. Inputs reject negative hours, but adjustments are signed: replacing 5 recorded hours with 2 stores -3. Later activities preserve the adjustment; totals are not silently clamped."
+    "Staff search volunteers by name/ID with suggestions, sort and see last activity. Volunteer lists, activity logs and user lists show counts and paginate after twenty rows. Both activity logs sort by activity date, newest first, even for backdated entries. Adjustments are signed and new activities preserve them."
 )
 head("Account controls")
 para(
@@ -610,7 +609,7 @@ table(
         ],
         [
             "cleanup",
-            "Expired animal/branding draft cleanup loop",
+            "Periodic and final shutdown sweeps of expired uploads",
             "Same ./uploads folder and database; no published port",
         ],
         [
@@ -628,7 +627,7 @@ PGDATA           -> /var/lib/postgresql/data/pgdata
 127.0.0.1:${TAILTRAILS_PORT:-8000}:8000
 [::1]:${TAILTRAILS_PORT:-8000}:8000""")
 para(
-    "All persistent data stays in folders beside docker-compose.yml. There are no named Docker volumes. PGDATA uses a child directory so metadata files at the mount root do not prevent initialization. Host port and UID/GID are configured in .env."
+    "All persistent data stays in folders beside docker-compose.yml. There are no named Docker volumes. PGDATA uses a child directory so metadata files at the mount root do not prevent initialization. Host port and UID/GID are configured in .env. On orderly shutdown the cleanup worker sweeps expired uploads before the app and database stop. Uvicorn has up to 60 seconds to drain requests; Compose allows 90 seconds per service. Forced termination can interrupt shutdown work."
 )
 head("Reverse proxy")
 para(

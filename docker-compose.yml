@@ -1,5 +1,6 @@
 services:
   app:
+    stop_grace_period: 90s
     build:
       context: .
       args:
@@ -47,6 +48,8 @@ services:
       start_period: 10s
 
   cleanup:
+    # Stop before app (and its database dependency) so the final sweep can finish.
+    stop_grace_period: 90s
     build:
       context: .
       args:
@@ -71,6 +74,7 @@ services:
 
   db:
     image: postgres:17-alpine
+    stop_grace_period: 90s
     restart: unless-stopped
     environment:
       # Keep the actual cluster below the bind-mount root so .gitkeep and

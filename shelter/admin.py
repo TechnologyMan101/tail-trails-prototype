@@ -100,4 +100,9 @@ class SubmissionPhotoAdmin(admin.ModelAdmin):
         )
 
 
-admin.site.register([Submission, VolunteerHour])
+@admin.register(VolunteerHour)
+class VolunteerHourAdmin(ReadOnlyEditorAdmin):
+    list_display = ("user", "activity_date", "hours", "activity_type")
+
+
+admin.site.register(Submission)

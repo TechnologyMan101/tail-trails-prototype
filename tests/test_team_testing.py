@@ -387,6 +387,8 @@ class TeamTestingTests(EditorTestCase):
         self.assertEqual(page.context["page_obj"].paginator.count, 22)
         self.assertEqual(len(page.context["users"]), 2)
         self.assertContains(page, "List Person 01")
+        self.assertContains(page, "Page 2 of 2 · 22 users")
+        self.assertContains(self.client.get(reverse("users"), {"q": "List Person 01"}), "1 user")
         self.assertNotContains(page, "List Person 22")
 
     def test_deactivation_requires_explicit_confirmation(self):
@@ -559,3 +561,4 @@ class TeamTestingTests(EditorTestCase):
         page = self.client.get(reverse("volunteer_hours"), {"page": 2, "sort": "id"})
         self.assertEqual(page.context["page_obj"].paginator.count, 24)
         self.assertEqual(len(page.context["volunteers"]), 4)
+        self.assertContains(page, "Page 2 of 2 · 24 volunteers")

@@ -606,28 +606,6 @@ def animal_edit(request, pk=None, suggestion_id=None):
     )
 
 
-@roles("Administrator", "Employee")
-def hour_delete(request, pk):
-    entry = get_object_or_404(
-        VolunteerHour.objects.select_related("user"), pk=pk, user__role="Volunteer"
-    )
-    if request.method == "POST" and request.POST.get("confirm") == "on":
-        with transaction.atomic():
-            user = get_object_or_404(
-                User.objects.select_for_update(), pk=entry.user_id, role="Volunteer"
-            )
-            get_object_or_404(VolunteerHour, pk=pk, user=user).delete()
-        messages.success(
-            request, "Activity deleted. The manual adjustment was preserved."
-        )
-        return redirect(f"{reverse('volunteer_hours')}?user_id={user.pk}")
-    return render(
-        request,
-        "hour_delete.html",
-        {"entry": entry, "needs_confirmation": request.method == "POST"},
-    )
-
-
 @roles("Volunteer")
 @transaction.atomic
 def submit_update(request, pk):
@@ -1224,9 +1202,58 @@ def review_photos(request):
     return redirect(queue_url)
 
 
+def filter_volunteers(volunteers, query):
+    q = query.strip()
+    if not q:
+        return volunteers
+    id_text = q.upper().removeprefix("V-").lstrip("0")
+    match = Q(full_name__icontains=q)
+    if id_text.isascii() and id_text.isdecimal() and len(id_text) <= 19:
+        match |= Q(pk=int(id_text))
+    return volunteers.filter(match)
+
+
+@roles("Administrator", "Employee")
+@require_GET
+@never_cache
+def volunteer_search_options(request):
+    volunteers = filter_volunteers(
+        User.objects.filter(role=User.Role.VOLUNTEER), request.GET.get("q", "")
+    ).order_by(Lower("full_name"), "pk")
+    return search_options_page(
+        request,
+        volunteers.only("full_name"),
+        lambda user: {
+            "name": user.full_name,
+            "description": user.volunteer_id,
+            "value": user.volunteer_id,
+        },
+    )
+
+
+def activity_page(request, volunteer):
+    return Paginator(volunteer.hour_entries.all(), 20).get_page(
+        request.GET.get("activity_page")
+    )
+
+
+@login_required
+@require_GET
+def my_activities(request):
+    if request.user.role != User.Role.VOLUNTEER:
+        raise PermissionDenied
+    return render(
+        request,
+        "my_activities.html",
+        {"volunteer": request.user, "entries": activity_page(request, request.user)},
+    )
+
+
 @roles("Administrator", "Employee")
 @transaction.atomic
 def volunteer_hours(request):
+    if request.method == "POST" and "hour_id" in request.POST:
+        return HttpResponse("Existing activities cannot be edited.", status=400)
     volunteers = (
         User.objects.filter(role="Volunteer")
         .annotate(
@@ -1239,13 +1266,7 @@ def volunteer_hours(request):
         )
         .annotate(hours_total=F("recorded_total") + F("manual_adjustment"))
     )
-    q = request.GET.get("q", "").strip()
-    if q:
-        id_text = q.upper().removeprefix("V-")
-        match = Q(full_name__icontains=q)
-        if id_text.isdigit():
-            match |= Q(pk=int(id_text))
-        volunteers = volunteers.filter(match)
+    volunteers = filter_volunteers(volunteers, request.GET.get("q", ""))
     sort = request.GET.get("sort", "name")
     orders = {
         "name": "full_name",
@@ -1270,25 +1291,13 @@ def volunteer_hours(request):
         selected = get_object_or_404(
             User.objects.select_for_update(), pk=selected.pk, role="Volunteer"
         )
-        entry = (
-            get_object_or_404(
-                VolunteerHour, pk=request.POST.get("hour_id"), user=selected
-            )
-            if request.POST.get("hour_id")
-            else VolunteerHour(user=selected)
-        )
-        form = VolunteerHourForm(request.POST, instance=entry)
+        form = VolunteerHourForm(request.POST, instance=VolunteerHour(user=selected))
         if form.is_valid():
             form.save()
             messages.success(request, "Volunteer hours saved.")
             return redirect(f"{reverse('volunteer_hours')}?user_id={selected.pk}")
     else:
-        entry = (
-            get_object_or_404(VolunteerHour, pk=request.GET.get("edit"), user=selected)
-            if selected and request.GET.get("edit")
-            else None
-        )
-        form = VolunteerHourForm(instance=entry)
+        form = VolunteerHourForm()
     return render(
         request,
         "hours.html",
@@ -1306,13 +1315,8 @@ def volunteer_hours(request):
                 ]
             ],
             "selected": selected,
-            "entries": Paginator(selected.hour_entries.all(), 20).get_page(
-                request.GET.get("activity_page")
-            )
-            if selected
-            else [],
+            "entries": activity_page(request, selected) if selected else None,
             "form": form,
-            "editing_entry": entry if selected else None,
         },
     )
 

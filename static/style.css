@@ -1,7 +1,7 @@
 :root{--primary:#245c4a;--secondary:#d47a45;--ink:#183129;--muted:#687a73;--cream:#f6f4ed;--line:#dce3df;--white:#fff;--danger:#ad3636;--content:1180px;--gutter:clamp(18px,4vw,48px);--shadow:0 12px 35px rgba(25,57,47,.1)}
 .account-editor label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}.account-editor{margin-bottom:24px}.table-wrap small{color:var(--muted)}
 .account-editor input[type=checkbox]{width:auto}
-.confirmation-form{display:grid;gap:14px;max-width:650px}.confirmation-check{display:flex!important;align-items:center;gap:10px}.confirmation-check input{width:auto}.panel+.stack-form{margin-top:22px}
+.confirmation-check{display:flex!important;align-items:center;gap:10px}.confirmation-check input{width:auto}.panel+.stack-form{margin-top:22px}
 .field-row input[type=checkbox]{width:auto;justify-self:start}
 small.field-error{display:block}
 small.field-error + small:not(.field-error){display:block;margin-top:6px}
@@ -167,6 +167,10 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 .hours-filter {margin-bottom:24px;align-items:end;grid-template-columns:minmax(200px,1fr) auto auto}
 @media(max-width:520px){.hours-filter{grid-template-columns:1fr}}
 .hours-filter .button {min-height:42px;align-self:end;flex:0 0 auto;width:auto}
+.account-grid .hours-readout{margin-top:16px}
+.activity-log th:not(:last-child){width:1%;white-space:nowrap}
+.activity-log td:first-child{white-space:nowrap}
+.activity-log td:last-child{overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:650px){.behavior-field-grid{grid-template-columns:1fr}}
 /* Bounded review queues and readable, expandable change comparisons. */
 .review-sections,.photo-review-actions .filter-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:22px}.review-sections{margin-bottom:22px}.suggestion-actions{display:flex;align-items:flex-end;flex-wrap:wrap;gap:16px;margin:16px 0}

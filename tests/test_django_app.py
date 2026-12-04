@@ -1498,6 +1498,13 @@ class TailTrailsTests(EditorTestCase):
             compose,
         )
 
+    def test_compose_allows_graceful_shutdown_before_forcing_stop(self):
+        compose = (settings.BASE_DIR / "docker-compose.yml").read_text()
+        dockerfile = (settings.BASE_DIR / "Dockerfile").read_text()
+        self.assertEqual(compose.count("stop_grace_period: 90s"), 3)
+        self.assertIn("&& exec uvicorn", dockerfile)
+        self.assertIn("--timeout-graceful-shutdown 60", dockerfile)
+
     def test_reverse_proxy_examples_use_the_https_subdomain_layout(self):
         nginx = (settings.BASE_DIR / "nginx.example.conf").read_text()
         apache = (settings.BASE_DIR / "apache.example.conf").read_text()

@@ -63,8 +63,8 @@ class ActivityFeaturesTests(EditorTestCase):
             activity_type="Dog Walking",
         )
 
-    def test_total_replacement_and_activity_edit_delete_preserve_adjustment(self):
-        first = self.activity("5")
+    def test_total_replacement_and_new_activity_preserve_adjustment(self):
+        self.activity("5")
         self.activity("3")
         self.client.force_login(self.admin)
         self.assertEqual(
@@ -82,7 +82,6 @@ class ActivityFeaturesTests(EditorTestCase):
                 reverse("volunteer_hours"),
                 {
                     "user_id": self.volunteer.pk,
-                    "hour_id": first.pk,
                     "activity_date": date.today(),
                     "hours": "7",
                     "activity_type": "Dog Walking",
@@ -91,23 +90,9 @@ class ActivityFeaturesTests(EditorTestCase):
             302,
         )
         self.volunteer.refresh_from_db()
-        self.assertEqual(self.volunteer.total_hours, Decimal("22"))
-        self.client.post(reverse("hour_delete", args=[first.pk]), {"confirm": "on"})
-        self.volunteer.refresh_from_db()
-        self.assertEqual(self.volunteer.total_hours, Decimal("15"))
+        self.assertEqual(self.volunteer.total_hours, Decimal("27"))
         self.assertEqual(self.volunteer.manual_adjustment, Decimal("12"))
-        self.client.post(
-            reverse("volunteer_hours"),
-            {
-                "user_id": self.volunteer.pk,
-                "activity_date": date.today(),
-                "hours": "2",
-                "activity_type": "General Support",
-            },
-        )
-        self.volunteer.refresh_from_db()
-        self.assertEqual(self.volunteer.total_hours, Decimal("17"))
-        self.assertEqual(self.volunteer.manual_adjustment, Decimal("12"))
+        self.assertEqual(self.volunteer.hour_entries.count(), 3)
 
     def test_role_round_trip_hides_but_preserves_hours(self):
         self.activity()
@@ -140,22 +125,38 @@ class ActivityFeaturesTests(EditorTestCase):
             self.client.get(reverse("account")), "Total volunteer hours"
         )
 
-    def test_hour_delete_permissions_and_confirmation(self):
+    def test_activity_edit_and_delete_are_unavailable_to_staff(self):
         entry = self.activity()
-        url = reverse("hour_delete", args=[entry.pk])
-        self.client.force_login(self.volunteer)
-        self.assertEqual(self.client.post(url, {"confirm": "on"}).status_code, 403)
-        self.client.force_login(self.employee)
-        self.assertEqual(
-            self.client.get(
-                reverse("volunteer_hours")
-                + f"?user_id={self.volunteer.pk}&edit={entry.pk}"
-            ).status_code,
-            200,
-        )
-        self.client.post(url, {})
-        self.assertTrue(VolunteerHour.objects.filter(pk=entry.pk).exists())
-        self.assertEqual(self.client.post(url, {"confirm": "on"}).status_code, 302)
+        url = reverse("volunteer_hours")
+        for user in (self.admin, self.employee):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                page = self.client.get(url, {"user_id": self.volunteer.pk, "edit": entry.pk})
+                self.assertContains(page, "Add activity")
+                self.assertContains(page, "1 entry")
+                self.assertNotContains(page, "Edit activity")
+                self.assertNotContains(page, 'name="hour_id"')
+                self.assertEqual(self.client.post(url, {
+                    "user_id": self.volunteer.pk, "hour_id": entry.pk,
+                    "activity_date": date.today(), "hours": "9", "activity_type": "Dog Walking",
+                }).status_code, 400)
+                self.assertEqual(self.client.post(f"{url}/{entry.pk}/delete", {"confirm": "on"}).status_code, 404)
+        entry.refresh_from_db()
+        self.assertEqual(entry.hours, Decimal("5"))
+        self.assertEqual(self.volunteer.hour_entries.count(), 1)
+
+    def test_django_admin_activity_records_are_read_only(self):
+        entry = self.activity()
+        self.client.force_login(User.objects.create_superuser(
+            username="activity-admin@test.com", email="activity-admin@test.com"
+        ))
+        change = reverse("admin:shelter_volunteerhour_change", args=[entry.pk])
+        delete = reverse("admin:shelter_volunteerhour_delete", args=[entry.pk])
+        self.assertEqual(self.client.get(change).status_code, 200)
+        self.assertEqual(self.client.post(change, {"hours": "9"}).status_code, 403)
+        self.assertEqual(self.client.post(delete, {"post": "yes"}).status_code, 403)
+        entry.refresh_from_db()
+        self.assertEqual(entry.hours, Decimal("5"))
 
     def test_animal_editor_offers_archive_not_deletion(self):
         self.client.force_login(self.admin)
@@ -172,6 +173,92 @@ class ActivityFeaturesTests(EditorTestCase):
         )
         self.assertTrue(Animal.objects.filter(pk=self.animal.pk).exists())
 
+    def test_my_activities_is_private_read_only_and_paginated(self):
+        other = User.objects.create_user(username="other", email="other@test.com")
+        VolunteerHour.objects.create(
+            user=other, hours="8", activity_date=date.today(), notes="Another user's private log"
+        )
+        for i in range(21):
+            entry = self.activity("1")
+            entry.notes = f"Own activity {i:02d}"
+            entry.save(update_fields=["notes"])
+        self.volunteer.manual_adjustment = Decimal("-2")
+        self.volunteer.save(update_fields=["manual_adjustment"])
+        url = reverse("my_activities")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        for user in (self.admin, self.employee):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.volunteer)
+        page = self.client.get(url, {"user_id": other.pk})
+        self.assertContains(page, "19.00 hours")
+        self.assertContains(page, "Manual adjustment: -2.00 hours")
+        self.assertContains(page, "Page 1 of 2 · 21 entries")
+        self.assertNotContains(page, "Another user's private log")
+        self.assertNotContains(page, "Own activity 00")
+        self.assertNotContains(page, "Save activity")
+        self.assertContains(self.client.get(url, {"activity_page": 2}), "Own activity 00")
+        self.assertEqual(self.client.post(url).status_code, 405)
+
+    def test_both_logs_order_backdated_entries_by_activity_date(self):
+        staff_url = reverse("volunteer_hours")
+        self.client.force_login(self.employee)
+        for activity_date, notes in (
+            ("2026-11-20", "First entry on the newest date"),
+            ("2026-11-20", "Second entry on the newest date"),
+            ("2026-11-05", "Backdated entry added last"),
+        ):
+            response = self.client.post(staff_url, {
+                "user_id": self.volunteer.pk,
+                "activity_date": activity_date,
+                "hours": "1",
+                "activity_type": "Dog Walking",
+                "notes": notes,
+            })
+            self.assertEqual(response.status_code, 302)
+
+        for user, url in (
+            (self.employee, staff_url),
+            (self.admin, staff_url),
+            (self.volunteer, reverse("my_activities")),
+        ):
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                page = self.client.get(url)
+                self.assertEqual(page.status_code, 200)
+                self.assertEqual([entry.notes for entry in page.context["entries"]], [
+                    "Second entry on the newest date",
+                    "First entry on the newest date",
+                    "Backdated entry added last",
+                ])
+
+    def test_staff_activity_pages_preserve_the_selected_volunteer(self):
+        for _ in range(21):
+            self.activity("1")
+        self.client.force_login(self.employee)
+        url = reverse("volunteer_hours")
+        page = self.client.get(url)
+        self.assertContains(page, "Page 1 of 2 · 21 entries")
+        self.assertContains(page, f'?activity_page=2&amp;user_id={self.volunteer.pk}')
+        second = self.client.get(url, {"activity_page": 2, "user_id": self.volunteer.pk})
+        self.assertEqual(len(second.context["entries"]), 1)
+        self.assertContains(second, "Page 2 of 2 · 21 entries")
+
+    def test_volunteer_search_suggestions_are_staff_only_and_match_list(self):
+        url = reverse("volunteer_search_options")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.volunteer)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        for user in (self.employee, self.admin):
+            self.client.force_login(user)
+            for query in (self.volunteer.full_name, self.volunteer.volunteer_id):
+                with self.subTest(user=user, query=query):
+                    results = self.client.get(url, {"q": query}).json()["results"]
+                    self.assertEqual([result["value"] for result in results], [self.volunteer.volunteer_id])
+                    page = self.client.get(reverse("volunteer_hours"), {"q": query})
+                    self.assertEqual(list(page.context["volunteers"]), [self.volunteer])
+        self.assertEqual(self.client.get(url, {"q": self.employee.full_name}).json()["count"], 0)
+
     def test_django_admin_still_disallows_animal_deletion(self):
         superuser = User.objects.create_superuser(
             username="superuser@test.com", email="superuser@test.com"
@@ -182,23 +269,21 @@ class ActivityFeaturesTests(EditorTestCase):
         self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 403)
         self.assertTrue(Animal.objects.filter(pk=self.animal.pk).exists())
 
-    def test_negative_activity_hours_rejected_on_add_and_edit(self):
+    def test_nonpositive_activity_hours_rejected_on_add(self):
         first = self.activity("3")
         self.client.force_login(self.admin)
-        for hour_id in ("", first.pk):
-            for value in ("-1", "-0.01", "0"):
-                response = self.client.post(
-                    reverse("volunteer_hours"),
-                    {
-                        "user_id": self.volunteer.pk,
-                        "hour_id": hour_id,
-                        "activity_date": date.today(),
-                        "hours": value,
-                        "activity_type": "Dog Walking",
-                    },
-                )
-                self.assertEqual(response.status_code, 200)
-                self.assertIn("hours", response.context["form"].errors)
+        for value in ("-1", "-0.01", "0"):
+            response = self.client.post(
+                reverse("volunteer_hours"),
+                {
+                    "user_id": self.volunteer.pk,
+                    "activity_date": date.today(),
+                    "hours": value,
+                    "activity_type": "Dog Walking",
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("hours", response.context["form"].errors)
         first.refresh_from_db()
         self.assertEqual(first.hours, Decimal("3"))
         self.assertEqual(self.volunteer.hour_entries.count(), 1)

@@ -39,7 +39,6 @@ urlpatterns = [
     path("animals/<int:pk>/history", views.animal_history, name="animal_history"),
     path("animals/<int:pk>/submit", views.submit_update, name="submit_update"),
     path("animals/<int:pk>/photo-duplicates", upload_views.photo_duplicates, name="photo_duplicates"),
-    path("hours/<int:pk>/delete", views.hour_delete, name="hour_delete"),
     path("submissions", views.submissions, name="submissions"),
     path(
         "contributions/<int:pk>", views.contribution_detail, name="contribution_detail"
@@ -56,6 +55,8 @@ urlpatterns = [
         name="reject_submission",
     ),
     path("hours", views.volunteer_hours, name="volunteer_hours"),
+    path("hours/search-options", views.volunteer_search_options, name="volunteer_search_options"),
+    path("my-activities", views.my_activities, name="my_activities"),
     path("users", views.manage_users, name="users"),
     path("users/search-options", views.user_search_options, name="user_search_options"),
     path("users/<int:pk>/status", views.user_status, name="user_status"),
