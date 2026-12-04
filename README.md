@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-List and Table views now show the same neutral paw placeholder as Cards when an animal has no published photo. There are no new database migrations.
+On narrow screens, animal profile information stacks values below their labels and wraps long text. Clearing animal search keeps the current layout, and unavailable thumbnails stay the same size as normal row thumbnails. Profiles without published photos use the shared paw placeholder. Mobile header and navigation behavior are unchanged. There are no new database migrations.
 
 ## Install with Docker Compose
 

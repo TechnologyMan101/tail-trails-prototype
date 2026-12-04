@@ -19,7 +19,7 @@
     <div class="gallery-stage">
     {% with first=animal.primary_photo %}
       <button class="gallery-main" type="button" data-gallery-open {% if not first %}disabled{% endif %} aria-label="Open {{ animal.name }} photo gallery">
-        {% if first %}<img data-gallery-main src="{{ first.url }}" alt="{{ animal.name }} photo 1">{% else %}<span>🐾</span>{% endif %}
+        {% if first %}<img data-gallery-main src="{{ first.url }}" alt="{{ animal.name }} photo 1">{% else %}{% include '_animal_photo_placeholder.html' %}{% endif %}
       </button>
     {% endwith %}
 

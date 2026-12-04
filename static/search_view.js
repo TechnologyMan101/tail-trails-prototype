@@ -1,6 +1,7 @@
 (() => {
   const results = document.querySelector('[data-search-results]');
   const viewInput = document.querySelector('[data-search-view-input]');
+  const clearLink = document.querySelector('[data-search-clear]');
   const message = document.querySelector('[data-search-view-message]');
   let pending;
   let renderedUrl = location.href;
@@ -30,6 +31,11 @@
       const shortfall = scrollTop + window.innerHeight - document.documentElement.scrollHeight;
       if (shortfall > 0) results.style.minBlockSize = `${Math.ceil(results.getBoundingClientRect().height + shortfall)}px`;
       results.dataset.view = viewInput.value = next.dataset.view;
+      if (clearLink) {
+        const clearUrl = new URL(clearLink.href);
+        clearUrl.searchParams.set('view', next.dataset.view);
+        clearLink.href = clearUrl.href;
+      }
       if (!restore) history.pushState(null, '', url);
       renderedUrl = url;
       if (focusWasInResults) results.querySelector('[aria-current="true"]')?.focus({preventScroll: true});

@@ -153,6 +153,18 @@ class AnimalEmptyStateTests(EditorTestCase):
                     self.assertContains(page, 'aria-label="No photo available"', count=1)
                     self.available.photos.all().update(is_published=True)
 
+    def test_clear_search_keeps_layout_and_profile_reuses_paw_placeholder(self):
+        search = reverse("animals")
+        for view in ("cards", "rows"):
+            page = self.client.get(search, {"q": self.available.name, "view": view})
+            self.assertContains(
+                page, f'href="{search}?view={view}" data-search-clear'
+            )
+        self.available.photos.update(is_published=False)
+        profile = self.client.get(reverse("animal_profile", args=[self.available.pk]))
+        self.assertTemplateUsed(profile, "_animal_photo_placeholder.html")
+        self.assertContains(profile, 'aria-label="No photo available"', count=1)
+
     def test_cards_omit_blank_color_and_keep_populated_tags(self):
         self.client.force_login(self.admin)
         for color in ("", "Tan"):
