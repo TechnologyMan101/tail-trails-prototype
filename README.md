@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-This release corrects the capitalization of the pending photo approvals notice. There are no new database migrations.
+List and Table views now show the same neutral paw placeholder as Cards when an animal has no published photo. There are no new database migrations.
 
 ## Install with Docker Compose
 

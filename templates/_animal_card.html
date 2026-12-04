@@ -1,7 +1,7 @@
 <article class="animal-card">
   <a class="animal-photo"{% if not preview %} href="{% url 'animal_profile' animal.pk %}{% querystring %}"{% endif %}>
     {% with photo=animal.primary_photo %}
-      {% if photo %}<img src="{{ photo.url }}" alt="{{ animal.name }}">{% else %}<span>🐾</span>{% endif %}
+      {% if photo %}<img src="{{ photo.url }}" alt="{{ animal.name }}">{% else %}{% include '_animal_photo_placeholder.html' %}{% endif %}
     {% endwith %}
     <b class="status-badge">{{ animal.status }}</b>
   </a>

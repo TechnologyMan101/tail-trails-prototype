@@ -139,6 +139,20 @@ class AnimalEmptyStateTests(EditorTestCase):
             self.client.get(reverse("organization")), 'class="animal-empty-state"'
         )
 
+    def test_search_layouts_show_paw_placeholder_when_animal_has_no_photo(self):
+        for user in (None, self.employee):
+            self.use_role(user)
+            for layout in ("cards", "rows"):
+                with self.subTest(user=user, layout=layout):
+                    params = {"q": self.available.name, "view": layout}
+                    page = self.client.get(reverse("animals"), params)
+                    self.assertNotContains(page, 'class="animal-photo-placeholder"')
+                    self.available.photos.all().update(is_published=False)
+                    page = self.client.get(reverse("animals"), params)
+                    self.assertTemplateUsed(page, "_animal_photo_placeholder.html")
+                    self.assertContains(page, 'aria-label="No photo available"', count=1)
+                    self.available.photos.all().update(is_published=True)
+
     def test_cards_omit_blank_color_and_keep_populated_tags(self):
         self.client.force_login(self.admin)
         for color in ("", "Tan"):

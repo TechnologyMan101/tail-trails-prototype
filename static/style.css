@@ -90,6 +90,7 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 .photo-unavailable{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;height:150px;padding:16px;background:#edf2ef;color:var(--muted);text-align:center;font:600 13px/1.4 "DM Sans",sans-serif}
 .photo-unavailable .photo-unavailable-icon{font-size:30px;line-height:1;color:#78958a}
 .animal-photo>.photo-unavailable{position:absolute;inset:0;height:100%}
+.animal-results-table .animal-photo-placeholder{display:inline-grid;place-items:center;width:72px;height:60px;border-radius:8px;background:#e7ece9;font-size:24px;vertical-align:middle}
 .gallery-main>.photo-unavailable,.photo-dialog-stage>.photo-unavailable{height:100%;font-size:14px}
 .gallery-thumb>.photo-unavailable{height:100%;padding:4px;gap:0}.gallery-thumb>.photo-unavailable>span:last-child{display:none}.gallery-thumb .photo-unavailable-icon{font-size:24px}
 .summary-card>.photo-unavailable{height:220px}
