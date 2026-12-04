@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block content %}
 <div class="page-head"><div><span class="eyebrow">{% if volunteer_view %}Your contributions{% else %}Staff review{% endif %}</span><h1>{% if volunteer_view %}My contributions{% else %}Suggestions and photos{% endif %}</h1><p>{% if volunteer_view %}Your submitted suggestions and photos. Review details are reserved for staff.{% else %}Review written suggestions in the profile editor. Approved photos go to the private photo bank for later publication.{% endif %}</p></div></div>
 {% if not volunteer_view %}<nav class="review-sections" aria-label="Review type"><a class="button {% if kind == 'suggestions' %}primary{% else %}ghost{% endif %}" href="{% querystring kind='suggestions' status='Pending' page=None photo_animal=None %}">Written suggestions</a><a class="button {% if kind == 'photos' %}primary{% else %}ghost{% endif %}" href="{% querystring kind='photos' status='Pending' page=None photo_animal=None %}">Photo approvals</a></nav>{% endif %}
-{% if not volunteer_view %}<form class="filter-panel submission-filters" method="get">
+{% if not volunteer_view %}<form class="filter-panel submission-filters" method="get" action="{% url 'submissions' %}#submission-results">
   <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="status" value="{{ status }}">
   <div class="search-picker" data-search-picker data-search-url="{% url 'submission_animal_search' %}">
     <label for="search-picker-query">Animal</label>
@@ -13,9 +13,10 @@
   <div class="filter-actions"><button class="button primary" type="submit">Filter</button><a class="button ghost" href="{% url 'submissions' %}?kind={{ kind }}&amp;status={{ status }}">Clear</a></div>
 </form><nav class="tabs" aria-label="Submission status">{% for key,value in counts.items %}<a class="{% if status == key %}active{% endif %}" href="{% querystring status=key page=None %}">{{ key }} <b>{{ value }}</b></a>{% endfor %}</nav>{% endif %}
 
+<div id="submission-results" class="results-scroll-target">
 {% if kind == 'photos' %}
 {% if photo_animal %}
-  <a class="back-link" href="{% querystring photo_animal=None page=None %}">← All animals with {{ status|lower }} photos</a>
+  <a class="back-link" href="{% querystring photo_animal=None page=None %}#submission-results">← All animals with {{ status|lower }} photos</a>
 {% endif %}
 <form method="post" action="{% url 'review_photos' %}" class="photo-review-bank">{% csrf_token %}
 <input type="hidden" name="return_to" value="{{ request.get_full_path }}">
@@ -35,7 +36,7 @@
       <div class="submission-photo-grid">
         {% for photo in group.photos %}{% include '_review_photo.html' with preview_only=group.preview_only %}{% endfor %}
         {% if group.preview_only %}
-          <a class="submission-photo contribution-more-photos" href="{% querystring photo_animal=group.animal.pk page=None %}">
+          <a class="submission-photo contribution-more-photos" href="{% querystring photo_animal=group.animal.pk page=None %}#submission-results">
             <span>View all {{ group.count }} {{ status|lower }} photos</span>
             <span aria-hidden="true">→</span>
           </a>
@@ -78,4 +79,5 @@
   </section>
 {% endif %}
 {% if not volunteer_view and status == 'Pending' %}<div class="suggestion-actions"><a class="button primary" href="{% url 'animal_edit_suggestion' s.animal.pk s.pk %}">Review and edit profile</a><form class="suggestion-rejection" method="post" action="{% url 'reject_submission' s.pk %}">{% csrf_token %}<label>Rejection reason (staff only, optional)<input name="reason" maxlength="1000"></label><button class="button danger">Reject suggestion</button></form></div><p class="field-help">The suggestion is accepted when you save the profile. Review any submitted photos in Photo approvals.</p>{% endif %}</article>{% empty %}<div class="empty"><h2>{% if volunteer_view %}No contributions yet{% else %}No {{ status|lower }} suggestions{% endif %}</h2></div>{% endfor %}</div>{% endif %}
-{% include '_pagination.html' %}{% endblock %}
+{% include '_pagination.html' with page_anchor='submission-results' %}
+</div>{% endblock %}

@@ -253,7 +253,7 @@ class ActivityFeaturesTests(EditorTestCase):
         url = reverse("volunteer_hours")
         page = self.client.get(url)
         self.assertContains(page, "Page 1 of 2 · 21 entries")
-        self.assertContains(page, f'?activity_page=2&amp;user_id={self.volunteer.pk}')
+        self.assertContains(page, f'?activity_page=2&amp;user_id={self.volunteer.pk}#activity-log')
         self.assertContains(page, 'role="region" aria-label="Activity log table" tabindex="0"')
         second = self.client.get(url, {"activity_page": 2, "user_id": self.volunteer.pk})
         self.assertEqual(len(second.context["entries"]), 1)

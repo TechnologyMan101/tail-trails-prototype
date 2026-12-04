@@ -15,7 +15,7 @@ async function testCanceledLayoutSwitch() {
   };
   const requests = [];
   vm.runInNewContext(fs.readFileSync('static/search_view.js', 'utf8'), {
-    AbortController, location,
+    AbortController, URL, location,
     document: {querySelector: selector => ({
       '[data-search-results]': results,
       '[data-search-view-input]': {value: 'cards'},

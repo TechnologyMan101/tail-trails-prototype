@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block content %}
 <div class="page-head"><div><span class="eyebrow">Volunteer program</span><h1>Volunteer hours</h1><p>New activities add to the recorded sum. Manual adjustments remain unchanged.</p></div></div>
-<form class="filter-panel hours-filter" method="get">
+<form class="filter-panel hours-filter" method="get" action="{% url 'volunteer_hours' %}#volunteer-results">
   <div class="search-picker" data-search-picker data-search-url="{% url 'volunteer_search_options' %}">
     <label for="volunteer-search-query">Volunteer name or ID</label>
     <input id="volunteer-search-query" type="search" name="q" value="{{ request.GET.q }}" placeholder="Name or V-000001" autocomplete="off" data-search-picker-query>
@@ -10,14 +10,14 @@
   <button class="button primary">Search</button><a class="button ghost" href="{% url 'volunteer_hours' %}">Clear</a>
 </form>
 <div class="hours-workspace">
-  <section class="panel table-wrap">
+  <section id="volunteer-results" class="panel table-wrap results-scroll-target">
     <h2>Volunteers</h2>
-    <table><thead><tr>{% for col in columns %}<th><a href="{% querystring sort=col.next_sort page=None user_id=None activity_page=None %}">{{ col.label }} ↕</a></th>{% endfor %}<th>Record</th></tr></thead>
-      <tbody>{% for v in volunteers %}<tr {% if selected.pk == v.pk %}class="selected-row"{% endif %}><td><strong>{{ v.full_name }}</strong><small class="block">{{ v.email }}</small></td><td>{{ v.volunteer_id }}</td><td>{{ v.hours_total|floatformat:2 }}h</td><td>{{ v.last_activity|date:'M j, Y'|default:'No activity' }}</td><td><a class="text-link" href="{% querystring user_id=v.pk activity_page=None %}">Open hours →</a></td></tr>{% empty %}<tr><td colspan="5">No matching Volunteer accounts.</td></tr>{% endfor %}</tbody>
+    <table><thead><tr>{% for col in columns %}<th><a href="{% querystring sort=col.next_sort page=None activity_page=None %}#volunteer-results">{{ col.label }} ↕</a></th>{% endfor %}<th>Record</th></tr></thead>
+      <tbody>{% for v in volunteers %}<tr {% if selected.pk == v.pk %}class="selected-row"{% endif %}><td><strong>{{ v.full_name }}</strong><small class="block">{{ v.email }}</small></td><td>{{ v.volunteer_id }}</td><td>{{ v.hours_total|floatformat:2 }}h</td><td>{{ v.last_activity|date:'M j, Y'|default:'No activity' }}</td><td><a class="text-link" href="{% querystring user_id=v.pk activity_page=None %}#volunteer-hours-record">Open hours →</a></td></tr>{% empty %}<tr><td colspan="5">No matching Volunteer accounts.</td></tr>{% endfor %}</tbody>
     </table>
-    {% include '_pagination.html' with singular_label='volunteer' result_label='volunteers' show_count=True reset_selection=True %}
+    {% include '_pagination.html' with singular_label='volunteer' result_label='volunteers' show_count=True reset_selection=True page_anchor='volunteer-results' %}
   </section>
-  {% if selected %}<div class="stack">
+  {% if selected %}<div id="volunteer-hours-record" class="stack results-scroll-target">
     <section class="panel"><h2>{{ selected.full_name }}</h2><p>{{ selected.email }} · {{ selected.phone }}</p>
       {% include '_activity_totals.html' with volunteer=selected %}
       {% if user.role == 'Administrator' or user.is_superuser %}<a class="text-link" href="{% url 'users' %}?edit={{ selected.pk }}">Replace Total Hours / manage account →</a>{% endif %}

@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-The animal editor keeps the ID badge beside the heading while there is room and adds space above it when it wraps. Back links have consistent space before the next section. There are no new database migrations.
+Animal Search sorts in place without resetting scroll, and later filtering keeps the selected sort. Pagination opens at the section it updates. On narrow System information pages, the refresh dropdown sits below its label so option text fits. There are no new database migrations.
 
 ## Install with Docker Compose
 

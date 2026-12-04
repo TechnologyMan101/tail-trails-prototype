@@ -17,7 +17,7 @@
   {% endif %}
 {% endwith %}
 {% if page_obj %}
-  <section class="contribution-detail-photos" aria-labelledby="submitted-photos">
+  <section class="contribution-detail-photos results-scroll-target" id="submitted-photo-results" aria-labelledby="submitted-photos">
     <h2 id="submitted-photos">Submitted photos ({{ page_obj.paginator.count }})</h2>
     <div class="submission-photo-grid">
       {% for photo in page_obj %}
@@ -27,7 +27,7 @@
         </figure>
       {% endfor %}
     </div>
-    {% include '_pagination.html' %}
+    {% include '_pagination.html' with page_anchor='submitted-photo-results' %}
   </section>
 {% endif %}
 {% endblock %}

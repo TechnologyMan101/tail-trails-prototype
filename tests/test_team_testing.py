@@ -358,6 +358,8 @@ class TeamTestingTests(EditorTestCase):
         self.assertEqual(page.context["page_obj"].paginator.count, 15)
         self.assertEqual(len(page.context["animals"]), 3)
         self.assertContains(page, "animal-results-table")
+        self.assertContains(page, 'id="animal-results"')
+        self.assertContains(page, 'page=1#animal-results')
         current = page.context["animals"][0]
         profile = self.client.get(reverse("animal_profile", args=[current.pk]), params)
         self.assertEqual(profile.context["result_position"], 13)
