@@ -80,7 +80,6 @@
         <div id="homepage-preview" class="branding-preview-frame" data-branding-preview-frame>
           <div class="preview-window" data-branding-preview-window>
             <header><img {% if org.logo %}src="{{ org.logo.url }}"{% else %}hidden{% endif %} alt="" data-live-logo><span data-live-logo-fallback {% if org.logo %}hidden{% endif %}>♥</span><strong data-live-name>{{ form.name.value|default:org.name }}</strong></header>
-            <nav class="branding-preview-nav" aria-label="Sample navigation"><span>Home</span><span>Animal search</span><span>Staff login</span></nav>
             <div class="preview-homepage">
               {% include '_home_hero.html' with preview=True %}
               <section aria-labelledby="preview-featured-heading">

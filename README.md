@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-This release adds search suggestions, grouped photo review, a smaller Organization settings layout for phones, and feedback while crop saves are processing. Animal photo crops and orientations are retained if processing fails and the batch can still be retried. This release has no new database migrations.
+The homepage and Organization preview use a lighter tint on the banner photo and keep the text panel readable across branding colors. This release has no new database migrations.
 
 ## Install with Docker Compose
 
@@ -181,13 +181,13 @@ Branding uses synchronized color pickers/hex values and the shared fixed-image c
 | Banner | JPG/PNG/HEIC/HEIF | 1920×640 progressive JPG by default |
 | Favicon | JPG/PNG | 32×32 and 180×180 PNG variants |
 
-Static SVG logos are accepted up to 512 KiB and rasterized before cropping. SVG support is limited to self-contained shapes, gradients and text: scripts, animation, embedded images, use references and external resources are rejected. Docker includes Cairo; native local application tests also require Cairo installed on the host. The live preview includes sample navigation and uses the homepage animal cards with the same 4:3 photo framing. Expand preview opens a larger view with Desktop and Mobile modes and retains unsaved branding edits. On narrow phones the preview opens on demand in Mobile mode. Cancel changes abandons the unsaved form and returns to animal search.
+Static SVG logos are accepted up to 512 KiB and rasterized before cropping. SVG support is limited to self-contained shapes, gradients and text: scripts, animation, embedded images, use references and external resources are rejected. Docker includes Cairo; native local application tests also require Cairo installed on the host. The live preview shows the branded header, homepage banner and featured animal cards with the same 4:3 photo framing as the homepage. Expand preview opens a larger view with Desktop and Mobile modes and retains unsaved branding edits. On narrow phones the preview opens on demand in Mobile mode. Cancel changes abandons the unsaved form and returns to animal search.
 
 Each selected branding image uploads once, with progress, into a private temporary session. The server generates its crop preview without changing the source aspect ratio. Save sends the upload references and crop coordinates, not the image files again. The status beside the save button shows when the server is applying crops and saving settings. Opening the branding editor requires JavaScript to acquire the editing lock.
 
 Selecting an image, removing a saved image or moving/resizing a crop starts the shared `PHOTO_BATCH_TTL_MINUTES` timer (30 minutes by default). Opening the page, resizing the window and name/color-only edits do not. Pending references are restricted to their administrator, asset type and unexpired session. Invalid forms retain pending files and crops for retry. Saving applies all settings/crops in one transaction, clears temporary uploads and reopens the settings editor. Each branding section lets Administrators download the saved original using its upload filename. Unset or missing originals show **Original unavailable**. Cancel changes and Discard image changes remove the session's pending files. Discard image changes restores the form with unsaved name/colors kept; Cancel changes abandons all unsaved settings. Saved branding is unchanged by either action; abandoned sessions become unusable at expiry and are removed at startup, opportunistically or by the same cleanup service as animal uploads (`PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES`, default 60). Unused selections from the same session are removed with it.
 
-Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage displays the full saved banner crop in a lightly tinted strip that fades into the copy panel at the bottom edge. Desktop and Mobile in Organization settings preview the same component and show pending banner crop changes before saving.
+Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage displays the full saved banner crop with a light accent tint. The bottom edge fades into a text panel with bounded lightness to keep the copy readable. Desktop and Mobile in Organization settings preview the same component and show pending banner crop changes before saving.
 
 ## Environment and reverse proxy
 

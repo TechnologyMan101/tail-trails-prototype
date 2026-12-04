@@ -511,10 +511,10 @@ class TeamTestingTests(EditorTestCase):
             )
             self.assertEqual(preview.status_code, 400)
 
-    def test_branding_preview_has_navigation_cards_and_cancel(self):
+    def test_branding_preview_has_cards_and_cancel_without_sample_navigation(self):
         self.client.force_login(self.admin)
         page = self.client.get(reverse("organization"))
-        self.assertContains(page, "Sample navigation")
+        self.assertNotContains(page, "Sample navigation")
         self.assertContains(page, "Featured animals")
         self.assertTemplateUsed(page, "_animal_card.html")
         self.assertContains(page, "Expand preview")
