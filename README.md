@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Long ages fit inside the animal profile summary on narrow screens. Foster, kennel and restricted staff sections use consistent padding, and the profile cover, thumbnails and count come from the same published photo list. Mobile header and navigation behavior are unchanged. There are no new database migrations.
+Login and editing forms stack before controls become cramped on tablets. Photo crop and System information pages keep long text within their panels. On phones, Notes has a minimum width in both activity logs, with sideways scrolling limited to the table. The homepage has more space above View all animals on narrow screens. Mobile header and navigation behavior are unchanged. There are no new database migrations.
 
 ## Install with Docker Compose
 

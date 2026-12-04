@@ -328,7 +328,7 @@ table(
         [
             "Frontend",
             "HTML, CSS, vanilla JavaScript",
-            "Responsive forms, SVG navigation icons, galleries, uploads and live system snapshots",
+            "Forms respond to available space; SVG navigation, galleries and live snapshots",
         ],
         [
             "Images",
@@ -586,7 +586,7 @@ table(
     [3.05, 1.15, 1.45, 1.45],
 )
 para(
-    "Staff search volunteers by name/ID with suggestions and must select a volunteer to log an activity. Volunteer lists, activity logs and user lists show counts and paginate after twenty rows. Both logs sort by activity date, newest first. Activity types stay on one line and notes wrap. New activities preserve the adjustment."
+    "Staff search volunteers by name/ID and select a volunteer to log activities. Lists show counts and paginate after twenty rows. Both logs sort newest activity date first. Activity types stay on one line, and Notes keeps a minimum width on phones. Only the table scrolls sideways. New activities preserve the adjustment."
 )
 head("Account controls")
 para(

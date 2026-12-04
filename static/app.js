@@ -724,6 +724,16 @@ const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxW
     write(true);
   });
   window.addEventListener('resize', () => layout(true));
+  if (typeof ResizeObserver === 'function') {
+    const shell = stage.parentElement;
+    let lastWidth = shell.clientWidth;
+    new ResizeObserver(() => {
+      const width = shell.clientWidth;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      if (ready && width) layout(true);
+    }).observe(shell);
+  }
   return {layout, setRatio};
 };
 

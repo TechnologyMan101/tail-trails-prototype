@@ -1,9 +1,18 @@
-<section class="panel table-wrap" aria-labelledby="activity-log-heading">
+<section class="panel activity-log-panel" aria-labelledby="activity-log-heading">
   <h2 id="activity-log-heading">Activity log</h2>
   <p class="field-help">Newest activity date first.</p>
-  <table class="activity-log"><thead><tr><th scope="col">Date</th><th scope="col">Hours</th><th scope="col">Activity</th><th scope="col">Notes</th></tr></thead>
-    <tbody>{% for entry in entries %}<tr><td>{{ entry.activity_date }}</td><td>{{ entry.hours }}</td><td>{{ entry.activity_type }}</td><td>{{ entry.notes|default:'—' }}</td></tr>{% empty %}<tr><td colspan="4">No entries yet.</td></tr>{% endfor %}</tbody>
-  </table>
+  <div class="table-wrap" role="region" aria-label="Activity log table" tabindex="0">
+    <table class="activity-log">
+      <thead><tr><th scope="col">Date</th><th scope="col">Hours</th><th scope="col">Activity</th><th scope="col" class="activity-notes">Notes</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr><td>{{ entry.activity_date }}</td><td>{{ entry.hours }}</td><td>{{ entry.activity_type }}</td><td class="activity-notes">{{ entry.notes|default:'—' }}</td></tr>
+        {% empty %}
+          <tr><td colspan="4">No entries yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% if entries.has_other_pages %}<nav class="pagination" aria-label="Activity pages">
     {% if entries.has_previous %}<a class="button ghost compact" href="{% if selected_volunteer %}{% querystring activity_page=entries.previous_page_number user_id=selected_volunteer %}{% else %}{% querystring activity_page=entries.previous_page_number %}{% endif %}">Previous activities</a>{% endif %}
     <span>Page {{ entries.number }} of {{ entries.paginator.num_pages }} · {{ entries.paginator.count }} entries</span>

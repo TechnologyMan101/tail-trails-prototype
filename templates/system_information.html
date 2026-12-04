@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}System information · {{ org.name }}{% endblock %}
 {% block content %}
-<div class="page-head">
+<div class="page-head system-page-head">
   <div><span class="eyebrow">Administration</span><h1>System information</h1><p>Request-time operational details visible from the application container.</p></div>
   <form class="system-refresh-control" method="get" action="{% url 'system_information' %}" data-system-refresh-form data-system-stream-url="{% url 'system_information_stream' %}">
     <label for="system-refresh-interval">Refresh frequency</label>
