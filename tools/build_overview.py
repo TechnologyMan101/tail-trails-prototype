@@ -468,7 +468,7 @@ para(
     "Search filters include age, size, coat color, spay/neuter status, name, breed, species and sex. Signed-in users can filter holding location; status filtering is staff-only. Cards and rows switch in place; clearing filters keeps the layout. Profiles share the no-photo paw placeholder. Long ages wrap inside the summary on narrow screens, and staff-only sections have matching insets. Read-only history shows ten entries per page and a count on a single page. Inline errors are separate from help text. Deceased confirmation details stay staff-only."
 )
 head("Editing locks")
-para("Animal profiles and organization settings each allow one editing tab. PostgreSQL serializes claims and writes on the target row. Tabs renew every 30 seconds; a lock expires after two minutes without renewal. Saves and Cancel release the lock. A stale tab keeps its unsaved text for copying and cannot save. Volunteer suggestions and staff review remain available.")
+para("Animal profiles and organization settings each allow one editing tab. PostgreSQL serializes claims and writes. Tabs renew every 30 seconds; locks expire after two minutes. Saves and Cancel release the lock. Stale tabs keep text for copying but cannot save. The animal ID stays beside the editor heading when space allows. Back links have consistent spacing.")
 head("Permanent status and archive")
 bullets(
     [

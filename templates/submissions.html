@@ -15,7 +15,7 @@
 
 {% if kind == 'photos' %}
 {% if photo_animal %}
-  <a class="back-link section-back-link" href="{% querystring photo_animal=None page=None %}">← All animals with {{ status|lower }} photos</a>
+  <a class="back-link" href="{% querystring photo_animal=None page=None %}">← All animals with {{ status|lower }} photos</a>
 {% endif %}
 <form method="post" action="{% url 'review_photos' %}" class="photo-review-bank">{% csrf_token %}
 <input type="hidden" name="return_to" value="{{ request.get_full_path }}">

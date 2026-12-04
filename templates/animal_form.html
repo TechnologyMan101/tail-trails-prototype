@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}{% if animal %}Edit {{ animal.name }}{% else %}Add animal{% endif %} · {{ org.name }}{% endblock %}
 {% block content %}
-<div class="page-head">
+<div class="page-head animal-editor-heading">
   <div><span class="eyebrow">Animal profiles</span><h1>{% if animal %}Edit {{ animal.name }}{% else %}Add a new animal{% endif %}</h1><p>Required fields are marked with an asterisk. Accent panels labeled “Staff only” contain private information visible only to Employees and Administrators.</p></div>
   {% if animal %}<span class="id-chip">{{ animal.animal_id }}</span>{% endif %}
 </div>

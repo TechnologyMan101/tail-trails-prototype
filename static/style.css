@@ -436,7 +436,10 @@ body:has(.branding-preview-dialog[open]){overflow:hidden}
   .sidebar .nav-link{flex-shrink:0}
 }
 
-.section-back-link{display:inline-block;margin-bottom:16px}
+.back-link{display:inline-block;margin-bottom:16px;max-width:100%;overflow-wrap:anywhere}
+.page-head.animal-editor-heading{display:flex;flex-wrap:wrap;gap:14px 20px}
+.animal-editor-heading>div{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}
+.animal-editor-heading>.id-chip{flex:none;white-space:nowrap}
 .sidebar .nav-link{display:flex;align-items:center;gap:8px}
 .nav-icon{width:1em;height:1em;flex:none}
 .user-menu summary,.user-menu .link-button,.user-menu .account-menu a{color:inherit}

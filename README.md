@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Login and editing forms stack before controls become cramped on tablets. Photo crop and System information pages keep long text within their panels. On phones, Notes has a minimum width in both activity logs, with sideways scrolling limited to the table. The homepage has more space above View all animals on narrow screens. Mobile header and navigation behavior are unchanged. There are no new database migrations.
+The animal editor keeps the ID badge beside the heading while there is room and adds space above it when it wraps. Back links have consistent space before the next section. There are no new database migrations.
 
 ## Install with Docker Compose
 
