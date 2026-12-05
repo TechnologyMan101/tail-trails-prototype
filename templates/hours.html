@@ -24,7 +24,16 @@
     </section>
     <form class="panel" method="post">
       {% csrf_token %}<input type="hidden" name="user_id" value="{{ selected.pk }}">
-      <h2>Add activity</h2>{{ form.as_p }}
+      <h2>Add activity</h2>
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="activity-form-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.help_text %}<small class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
       <div class="form-footer"><button class="button primary">Save activity</button></div>
     </form>
     {% include '_activity_log.html' with selected_volunteer=selected.pk %}

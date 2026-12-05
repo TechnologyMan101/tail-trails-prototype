@@ -309,9 +309,27 @@ class ActivityFeaturesTests(EditorTestCase):
             )
             self.assertEqual(response.status_code, 200)
             self.assertIn("hours", response.context["form"].errors)
+            self.assertContains(response, 'aria-invalid="true"')
+            self.assertContains(response, 'aria-describedby="id_hours_helptext id_hours_error"')
         first.refresh_from_db()
         self.assertEqual(first.hours, Decimal("3"))
         self.assertEqual(self.volunteer.hour_entries.count(), 1)
+
+    def test_last_activity_sort_keeps_volunteers_without_entries_at_end(self):
+        self.client.force_login(self.employee)
+        earlier = User.objects.create_user(username="earlier", email="earlier@test.com", role="Volunteer")
+        no_activity = User.objects.create_user(username="none", email="none@test.com", role="Volunteer")
+        today = self.activity("3")
+        VolunteerHour.objects.create(
+            user=earlier, activity_date=date(2020, 1, 1), hours=1, activity_type="Dog Walking"
+        )
+        for sort, expected in (
+            ("last", [earlier, today.user, no_activity]),
+            ("-last", [today.user, earlier, no_activity]),
+        ):
+            with self.subTest(sort=sort):
+                page = self.client.get(reverse("volunteer_hours"), {"sort": sort})
+                self.assertEqual(list(page.context["volunteers"]), expected)
 
     def test_total_replacement_rejects_negative_input_but_keeps_signed_adjustment(self):
         self.activity("5")
@@ -335,10 +353,14 @@ class ActivityFeaturesTests(EditorTestCase):
 
     def test_activity_hour_boundaries_and_fraction_save_exactly(self):
         self.client.force_login(self.admin)
+        url = reverse("volunteer_hours")
+        page = self.client.get(url)
+        self.assertContains(page, '<small class="field-help" id="id_hours_helptext">Enter 0 to 24 hours.</small>', html=True)
+        self.assertContains(page, 'aria-describedby="id_hours_helptext"')
         for value in ("0.0", "0.01", "24.0"):
             with self.subTest(hours=value):
                 response = self.client.post(
-                    reverse("volunteer_hours"),
+                    f"{url}?q=volunteer&sort=-hours&activity_page=2",
                     {
                         "user_id": self.volunteer.pk,
                         "activity_date": date.today(),
@@ -347,6 +369,6 @@ class ActivityFeaturesTests(EditorTestCase):
                     },
                 )
                 self.assertRedirects(
-                    response, f"{reverse('volunteer_hours')}?user_id={self.volunteer.pk}"
+                    response, f"{url}?q=volunteer&sort=-hours&user_id={self.volunteer.pk}#volunteer-hours-record"
                 )
                 self.assertTrue(self.volunteer.hour_entries.filter(hours=Decimal(value)).exists())

@@ -1306,7 +1306,9 @@ def volunteer_hours(request):
     }
     sort = normalize_table_sort(sort, orders)
     key = orders[sort.lstrip("-")]
-    volunteers = volunteers.order_by(("-" if sort.startswith("-") else "") + key, "pk")
+    descending = sort.startswith("-")
+    order = F(key).desc(nulls_last=True) if descending else F(key).asc(nulls_last=True)
+    volunteers = volunteers.order_by(order, "pk")
     page = Paginator(volunteers, 20).get_page(request.GET.get("page"))
     if selected_id is None and page.object_list:
         selected_id = page.object_list[0].pk
@@ -1324,7 +1326,10 @@ def volunteer_hours(request):
         if form.is_valid():
             form.save()
             messages.success(request, "Volunteer hours saved.")
-            return redirect(f"{reverse('volunteer_hours')}?user_id={selected.pk}")
+            query = request.GET.copy()
+            query["user_id"] = selected.pk
+            query.pop("activity_page", None)
+            return redirect(f"{reverse('volunteer_hours')}?{query.urlencode()}#volunteer-hours-record")
     else:
         form = VolunteerHourForm()
     return render(

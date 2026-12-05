@@ -19,7 +19,10 @@
     {% if status == 'Pending' and not preview_only %}<label class="checkbox-option"><input type="checkbox" name="photo" value="{{ photo.pk }}"><span>Select photo</span></label>{% endif %}
   </div>
   {% if photo.original_image %}
-    <a class="original-download" href="{% url 'original_photo' 'submission' photo.pk %}" aria-label="Download original file for {{ photo.original_filename|default:'submitted photo' }}">{% include '_icon.html' with icon='download' only %} Download original</a>
+    {% url 'original_photo' 'submission' photo.pk as download_url %}
+    {% with filename=photo.original_filename|default:'submitted photo' %}
+      {% include '_original_download.html' with download_url=download_url download_label='Download original file for '|add:filename only %}
+    {% endwith %}
   {% else %}
     <span class="original-unavailable">Original unavailable</span>
   {% endif %}

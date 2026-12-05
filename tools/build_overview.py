@@ -586,7 +586,7 @@ table(
     [3.05, 1.15, 1.45, 1.45],
 )
 para(
-    "Staff search volunteers by name/ID and select a volunteer to log activities. Lists show counts and paginate after twenty rows. Both logs sort newest activity date first. Activity types stay on one line, and Notes keeps a minimum width on phones. Only the table scrolls sideways. New activities preserve the adjustment."
+    "Staff search volunteers by name/ID and select a volunteer to log activities. Saving keeps the selected volunteer and search context. The Last Activity sort puts volunteers without entries last. Both logs sort newest activity date first. Only the table scrolls sideways on phones. New activities preserve the adjustment."
 )
 head("Account controls")
 para(
