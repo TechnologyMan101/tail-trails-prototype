@@ -359,6 +359,11 @@ class TeamTestingTests(EditorTestCase):
         self.assertEqual(page.context["page_obj"].paginator.count, 15)
         self.assertEqual(len(page.context["animals"]), 3)
         self.assertContains(page, "animal-results-table")
+        self.assertContains(page, '<strong class="results-count">15 animals</strong>', html=True)
+        self.assertRegex(
+            page.content.decode(),
+            r'<div class="results-layout">\s*<strong[^>]*>15 animals</strong>\s*<div class="view-switch"',
+        )
         self.assertContains(page, 'id="animal-results"')
         self.assertContains(page, 'page=1#animal-results')
         current = page.context["animals"][0]

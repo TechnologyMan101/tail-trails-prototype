@@ -27,7 +27,28 @@
 </form>
 <p class="search-view-message" data-search-view-message role="status" hidden></p>
 <div id="animal-results" class="results-scroll-target" data-search-results data-view="{{ result_view }}" data-sort="{{ sort }}">
-<div class="results-bar"><strong>{{ page_obj.paginator.count }} animal{{ page_obj.paginator.count|pluralize }}</strong><div class="view-switch" role="group" aria-label="Result layout"><a class="button ghost compact" href="{% querystring view='cards' %}" data-search-view="cards" {% if result_view == 'cards' %}aria-current="true"{% endif %}>Cards</a><a class="button ghost compact" href="{% querystring view='rows' %}" data-search-view="rows" {% if result_view == 'rows' %}aria-current="true"{% endif %}>{% if can_archive %}Table{% else %}List{% endif %}</a></div><form class="sort-form" method="get" action="{% url 'animals' %}#animal-results" data-search-sort>{% for key,value in request.GET.items %}{% if key != 'include_archived' or can_archive %}{% if key != 'sort' and key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endif %}{% endfor %}<label for="sort">Sort by</label><select id="sort" name="sort"><option value="name_asc" {% if sort == 'name_asc' %}selected{% endif %}>Name (A–Z)</option><option value="name_desc" {% if sort == 'name_desc' %}selected{% endif %}>Name (Z–A)</option><option value="age_asc" {% if sort == 'age_asc' %}selected{% endif %}>Age (youngest first)</option><option value="age_desc" {% if sort == 'age_desc' %}selected{% endif %}>Age (oldest first)</option><option value="id_asc" {% if sort == 'id_asc' %}selected{% endif %}>Animal ID (ascending)</option><option value="id_desc" {% if sort == 'id_desc' %}selected{% endif %}>Animal ID (descending)</option></select><button class="button ghost compact">Apply sort</button></form></div>
+<div class="results-bar">
+  <div class="results-layout">
+    <strong class="results-count">{{ page_obj.paginator.count }} animal{{ page_obj.paginator.count|pluralize }}</strong>
+    <div class="view-switch" role="group" aria-label="Result layout">
+      <a class="button ghost compact" href="{% querystring view='cards' %}" data-search-view="cards" {% if result_view == 'cards' %}aria-current="true"{% endif %}>Cards</a>
+      <a class="button ghost compact" href="{% querystring view='rows' %}" data-search-view="rows" {% if result_view == 'rows' %}aria-current="true"{% endif %}>{% if can_archive %}Table{% else %}List{% endif %}</a>
+    </div>
+  </div>
+  <form class="sort-form" method="get" action="{% url 'animals' %}#animal-results" data-search-sort>
+    {% for key,value in request.GET.items %}{% if key != 'include_archived' or can_archive %}{% if key != 'sort' and key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endif %}{% endfor %}
+    <label for="sort">Sort by</label>
+    <select id="sort" name="sort">
+      <option value="name_asc" {% if sort == 'name_asc' %}selected{% endif %}>Name (A–Z)</option>
+      <option value="name_desc" {% if sort == 'name_desc' %}selected{% endif %}>Name (Z–A)</option>
+      <option value="age_asc" {% if sort == 'age_asc' %}selected{% endif %}>Age (youngest first)</option>
+      <option value="age_desc" {% if sort == 'age_desc' %}selected{% endif %}>Age (oldest first)</option>
+      <option value="id_asc" {% if sort == 'id_asc' %}selected{% endif %}>Animal ID (ascending)</option>
+      <option value="id_desc" {% if sort == 'id_desc' %}selected{% endif %}>Animal ID (descending)</option>
+    </select>
+    <button class="button ghost compact">Apply sort</button>
+  </form>
+</div>
 {% if not animals %}{% include '_animal_empty.html' with empty_context='search' %}{% elif result_view == 'rows' %}<div class="panel table-wrap"><table class="animal-results-table"><thead><tr><th>Photo</th>{% querystring sort=sort_columns.name.next_sort page=None as sort_query %}{% include '_sortable_heading.html' with column=sort_columns.name sort_url=sort_query|add:'#animal-results' in_place=True only %}{% querystring sort=sort_columns.id.next_sort page=None as sort_query %}{% include '_sortable_heading.html' with column=sort_columns.id sort_url=sort_query|add:'#animal-results' in_place=True only %}<th>Species / breed</th>{% querystring sort=sort_columns.age.next_sort page=None as sort_query %}{% include '_sortable_heading.html' with column=sort_columns.age sort_url=sort_query|add:'#animal-results' in_place=True only %}<th>Sex</th><th>Size</th>{% if not public %}<th>Status / location</th>{% endif %}<th>Profile</th></tr></thead><tbody>{% for animal in animals %}<tr><td>{% with photo=animal.primary_photo %}{% if photo %}<img class="result-thumb" src="{{ photo.url }}" alt="{{ animal.name }}">{% else %}{% include "_animal_photo_placeholder.html" %}{% endif %}{% endwith %}</td><td>{{ animal.name }}</td><td>{{ animal.animal_id }}</td><td>{{ animal.species }} · {{ animal.breed }}</td><td>{{ animal.age|floatformat:'-1' }} {{ animal.age_unit }}</td><td>{% include '_sex_icon.html' %}</td><td>{{ animal.size_class }}</td>{% if not public %}<td>{{ animal.status }} · {{ animal.held_at }}</td>{% endif %}<td><a class="text-link" href="{% url 'animal_profile' animal.pk %}{% querystring %}">View profile {% include '_icon.html' with icon='right' only %}</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="animal-grid">{% for animal in animals %}{% include '_animal_card.html' %}{% endfor %}</div>{% endif %}
 {% include '_pagination.html' with page_anchor='animal-results' %}
 </div>
