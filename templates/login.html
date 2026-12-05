@@ -15,7 +15,7 @@
     <label>Email address<input type="email" name="email" autocomplete="username" required></label>
     <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
     <button class="button primary full">Sign in</button>
-    {% if not setup_in_progress %}<a class="text-link center" href="{% url 'home' %}">← Return to public site</a>{% endif %}
+    {% if not setup_in_progress %}<a class="text-link center" href="{% url 'home' %}">{% include '_icon.html' with icon='left' only %} Return to public site</a>{% endif %}
   </form>
 </div>
 {% endblock %}

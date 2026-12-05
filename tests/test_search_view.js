@@ -46,8 +46,38 @@ async function testCanceledLayoutSwitch() {
   assert.equal(results.dataset.view, 'cards');
 }
 
-testCanceledLayoutSwitch().then(() => {
-  console.log('Search layout cancellation clears the busy state without affecting a newer switch.');
+async function testShorterReviewPageClampsScroll() {
+  const scroller = {scrollHeight: 2400, clientHeight: 600};
+  const listeners = {};
+  const results = {
+    dataset: {},
+    addEventListener(name, handler) { listeners[name] = handler; },
+    setAttribute() {}, removeAttribute() {}, dispatchEvent() {},
+    contains() { return false; },
+    replaceChildren() { scroller.scrollHeight = 950; },
+  };
+  const scrolls = [];
+  const url = 'https://example.test/submissions';
+  vm.runInNewContext(fs.readFileSync('static/search_view.js', 'utf8'), {
+    AbortController, URL, CustomEvent, location: {href: url},
+    history: {pushState() {}},
+    document: {scrollingElement: scroller, querySelector: selector => ({
+      '[data-search-results]': results,
+      '[data-search-view-message]': {hidden: true},
+    })[selector]},
+    window: {scrollY: 1600, addEventListener() {}, scrollTo: position => scrolls.push(position.top)},
+    fetch: async () => ({ok: true, text: async () => ''}),
+    DOMParser: class {parseFromString() {return {querySelector: () => ({childNodes: []})};}},
+  });
+  listeners.click({button: 0, preventDefault() {}, target: {
+    closest: () => ({dataset: {reviewTab: ''}, href: `${url}?kind=photos`}),
+  }});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(scrolls, [350]);
+}
+
+testCanceledLayoutSwitch().then(testShorterReviewPageClampsScroll).then(() => {
+  console.log('Layout cancellation and scroll clamping passed.');
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

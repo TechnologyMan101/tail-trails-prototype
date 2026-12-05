@@ -5,7 +5,7 @@
   <div><span class="eyebrow">Animal profiles</span><h1>{% if animal %}Edit {{ animal.name }}{% else %}Add a new animal{% endif %}</h1><p>Required fields are marked with an asterisk. Accent panels labeled “Staff only” contain private information visible only to Employees and Administrators.</p></div>
   {% if animal %}<span class="id-chip">{{ animal.animal_id }}</span>{% endif %}
 </div>
-{% if resumable_batch %}<div class="flash"><strong>Unfinished photo crop:</strong> this animal has {{ resumable_batch.photos.count }} successfully uploaded photo{{ resumable_batch.photos.count|pluralize }} waiting to be cropped. <a class="text-link" href="{% url 'photo_batch_crop' resumable_batch.pk %}">Resume cropping →</a></div>{% endif %}
+{% if resumable_batch %}<div class="flash"><strong>Unfinished photo crop:</strong> this animal has {{ resumable_batch.photos.count }} successfully uploaded photo{{ resumable_batch.photos.count|pluralize }} waiting to be cropped. <a class="text-link" href="{% url 'photo_batch_crop' resumable_batch.pk %}">Resume cropping {% include '_icon.html' with icon='right' only %}</a></div>{% endif %}
 
 {% include '_edit_lease_notice.html' %}
 {% if suggestion %}
@@ -82,7 +82,7 @@
             <label class="publish-choice"><input type="checkbox" name="publish_photo" value="{{ photo.pk }}" {% if photo.pk in selected_public_ids %}checked{% endif %}> Show on public profile</label>
             <label class="cover-choice"><input type="radio" name="primary_photo" value="{{ photo.pk }}" {% if selected_primary_id == photo_id %}checked{% endif %}> <span>{% if selected_primary_id == photo_id %}Current cover{% else %}Set as cover{% endif %}</span></label>
             {% if photo.has_original %}
-              <a class="original-download" href="{% url 'original_photo' 'animal' photo.pk %}" aria-label="Download original file for {{ animal.name }} photo {{ forloop.counter }}">⇩ Download original</a>
+              <a class="original-download" href="{% url 'original_photo' 'animal' photo.pk %}" aria-label="Download original file for {{ animal.name }} photo {{ forloop.counter }}">{% include '_icon.html' with icon='download' only %} Download original</a>
             {% else %}
               <span class="original-unavailable" aria-label="No retained original is available for {{ animal.name }} photo {{ forloop.counter }}">Original unavailable</span>
             {% endif %}

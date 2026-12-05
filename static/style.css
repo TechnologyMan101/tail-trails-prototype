@@ -131,7 +131,10 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 .sex-symbol{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:32px;height:32px;color:var(--primary);background:#edf3ef;border-radius:50%;font-size:22px;font-weight:700}.sex-symbol svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.card-title .sex-symbol{width:32px;height:32px}
 
 /* Keep user filters separate from the list at every viewport width. */
-.user-search{margin-bottom:24px}
+.filter-panel.user-search{margin-bottom:24px;align-items:end;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto}
+.user-search .search-picker,.user-search>label{min-width:0}
+.user-search :is(input,select,.filter-actions .button){min-height:44px}
+.user-search .filter-actions{flex-wrap:wrap}
 
 /* A single full-width empty state for animal cards, rows and branding samples. */
 .animal-empty-state{grid-column:1/-1;min-width:0;padding:42px 24px;text-align:center;background:#f5f8f6;border:1px dashed #c9d6d0;border-radius:14px;color:var(--ink)}
@@ -146,10 +149,9 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 
 
 
-.crop-cancel-help{max-width:620px;margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.6}.branding-discard-help{margin:0;max-width:440px;font-size:13px;line-height:1.6}.cancel-batch-form .crop-cancel-help{text-align:right;margin-left:auto}
-@media(max-width:600px){.cancel-batch-form .crop-cancel-help{text-align:left}}
+.crop-cancel-help{width:min(100%,620px);margin:0;color:var(--muted);font-size:13px;line-height:1.6;text-align:start;overflow-wrap:anywhere}.branding-discard-help{margin:0;max-width:440px;font-size:13px;line-height:1.6}
 
-.cancel-batch-form{flex-direction:column;align-items:flex-end}.cancel-batch-form .crop-cancel-help{width:min(100%,620px);text-align:left;margin-left:0}.cancel-batch-form .button{flex-shrink:0}
+.cancel-batch-form{flex-direction:column;align-items:flex-end;gap:12px}.cancel-batch-form .button{max-width:100%;white-space:normal}
 
 /* Compact age controls and one grouped measurement editor. */
 .quantity-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,130px);gap:12px;align-items:end}.quantity-row>div{min-width:0}.quantity-unit{min-width:0}.quantity-unit label{font-size:12px}.quantity-row label,.measurement-numbers label{display:block;margin-bottom:6px}.age-field .field-help{display:block}
@@ -167,6 +169,13 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 @media(max-width:520px){.hours-filter{grid-template-columns:1fr}}
 .hours-filter .button {min-height:42px;align-self:end;flex:0 0 auto;width:auto}
 .account-grid .hours-readout{margin-top:16px}
+.hours-readout p{margin:10px 0 0;font-size:13px}
+.hours-readout .text-link{justify-self:center;margin-top:12px}
+.ui-icon{display:inline-block;width:1em;height:1em;vertical-align:-.15em;flex:none}
+.brand-mark .ui-icon,[data-live-logo-fallback] .ui-icon{width:18px;height:18px}
+.mission .paw{flex:none;font-size:24px}
+.animal-photo-placeholder{color:#586760}
+.gallery-main .animal-photo-placeholder{font-size:48px}
 
 /* Split forms need room for inputs, not just room for two grid tracks. */
 .page-container{container:page-content / inline-size}
@@ -180,8 +189,8 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 }
 @container page-content (width < 760px){
   .account-grid,.volunteer-submission-layout,.animal-editor{grid-template-columns:minmax(0,1fr)}
-  .user-search{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
-  .user-search .search-picker{grid-column:1/-1}
+  .filter-panel.user-search{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .user-search .search-picker,.user-search .filter-actions{grid-column:1/-1}
   .system-page-head,.crop-page-head{display:grid;justify-items:start;gap:16px}
   .system-page-head .system-refresh-control{width:min(100%,280px);min-width:0;margin:0;grid-template-columns:minmax(0,1fr)}
   .system-page-head .system-refresh-control select{grid-column:1}
@@ -190,7 +199,7 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
   .batch-crop-card header label{width:min(100%,180px)}
 }
 @container page-content (width < 380px){
-  .user-search{grid-template-columns:minmax(0,1fr)}
+  .filter-panel.user-search{grid-template-columns:minmax(0,1fr)}
   .setup-card .form-footer .button{max-width:100%;white-space:normal;text-align:center}
 }
 .animal-editor{container:animal-editor / inline-size;min-width:0}
@@ -234,7 +243,8 @@ input:disabled,select:disabled,textarea:disabled{background:#cdd4cf!important;co
 .result-thumb + .photo-unavailable{display:inline-flex;min-height:0;width:72px;height:60px;gap:2px;border-radius:8px;font-size:10px;line-height:1.15;padding:4px;vertical-align:middle}
 .result-thumb + .photo-unavailable .photo-unavailable-icon{font-size:16px}
 
-.history-entry summary::after{content:"+";font-size:24px;font-weight:700;color:var(--primary)}.history-entry[open] summary::after{content:"−"}
+.history-entry summary::after{content:"";width:8px;height:8px;flex:none;border:solid var(--primary);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.history-entry[open] summary::after{transform:rotate(225deg)}
 .photo-preview-button{display:block;position:relative;width:100%;aspect-ratio:4/3;border:0;padding:0;overflow:hidden;background:var(--photo-tile-preview);cursor:zoom-in}.photo-preview-button img{display:block;width:100%;height:100%;object-fit:contain}.photo-preview-button>.photo-unavailable{height:100%;min-height:0}.photo-preview-button:focus-visible{outline:3px solid var(--secondary);outline-offset:-4px}
 
 .photo-review-groups{display:grid;gap:16px}

@@ -38,12 +38,13 @@ from . import test_django_app as fixtures
 
 class TeamTestingTests(EditorTestCase):
     def test_sidebar_uses_decorative_svg_icons_for_each_role(self):
-        for user, count in ((self.admin, 7), (self.employee, 4), (self.volunteer, 3)):
+        for user, count in ((self.admin, 8), (self.employee, 5), (self.volunteer, 4)):
             with self.subTest(user=user):
                 self.client.force_login(user)
                 page = self.client.get(reverse("animals"))
-                self.assertContains(page, 'class="nav-icon"', count=count)
-                self.assertContains(page, 'stroke="currentColor" stroke-width="1.8"', count=count)
+                self.assertContains(page, '<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"', count=count)
+                home = self.client.get(reverse("home"))
+                self.assertRegex(home.content.decode(), r'<a class="nav-link"\s+aria-current="page"\s+href="/">')
 
     @classmethod
     def setUpTestData(cls):
@@ -374,6 +375,28 @@ class TeamTestingTests(EditorTestCase):
         self.assertNotIn("American Shorthair", BREEDS["Cat"])
         self.assertIn("Hairless", dict(Animal._meta.get_field("coat_length").choices))
         self.assertContains(self.client.get(reverse("animals")), "♂")
+
+    def test_user_editor_is_a_separate_admin_page(self):
+        listing = reverse("users")
+        add = reverse("user_new")
+        edit = reverse("user_edit", args=[self.volunteer.pk])
+        for role in (self.employee, self.volunteer):
+            self.client.force_login(role)
+            self.assertEqual(self.client.get(add).status_code, 403)
+            self.assertEqual(self.client.post(edit, {}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get(listing), "data-user-editor")
+        self.assertContains(self.client.get(listing), f'href="{add}"')
+        for url in (add, edit):
+            page = self.client.get(f"{url}?q=Volunteer")
+            self.assertContains(page, "data-user-editor")
+            self.assertNotContains(page, "user-search-query")
+            self.assertContains(page, f'href="{listing}?q=Volunteer#user-results"')
+        for params in ({"edit": self.volunteer.pk}, {"new": "1"}):
+            page = self.client.get(listing, params)
+            self.assertTemplateUsed(page, "users.html")
+            self.assertNotContains(page, "data-user-editor")
+        self.assertEqual(self.client.post(listing, {}).status_code, 405)
 
     def test_user_search_filter_sort_and_pagination(self):
         self.client.force_login(self.admin)

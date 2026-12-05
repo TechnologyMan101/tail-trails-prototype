@@ -4,6 +4,7 @@
   const sortInput = document.querySelector('[data-search-sort-input]');
   const clearLink = document.querySelector('[data-search-clear]');
   const message = document.querySelector('[data-search-view-message]');
+  if (!results || !message) return;
   const resultsUrl = href => {
     const url = new URL(href);
     url.hash = '';
@@ -11,6 +12,15 @@
   };
   let pending;
   let renderedUrl = resultsUrl(location.href).href;
+
+  function replacementFocus(active) {
+    if (active?.closest('[data-search-sort]')) return '[data-search-sort] select';
+    if (active?.closest('[data-search-sort-link]')) return '[data-search-sort-link]';
+    const reviewNav = active?.closest('[data-review-tab]')?.closest('nav');
+    if (reviewNav?.classList.contains('tabs')) return '.tabs [aria-current="page"]';
+    if (reviewNav) return '.review-sections [aria-current="page"]';
+    return '[aria-current="true"]';
+  }
 
   async function showView(url, restore = false) {
     pending?.abort();
@@ -32,17 +42,10 @@
       if (controller.signal.aborted) return;
       const focusWasInResults = results.contains(document.activeElement);
       const scrollTop = window.scrollY;
-      const focusSelector = document.activeElement?.closest('[data-search-sort]')
-        ? '[data-search-sort] select'
-        : document.activeElement?.closest('[data-search-sort-link]')
-          ? '[data-search-sort-link]'
-          : '[aria-current="true"]';
-      results.style.minBlockSize = '';
+      const focusSelector = replacementFocus(document.activeElement);
+      results.dispatchEvent(new CustomEvent('results-replacing', {bubbles: true}));
       results.replaceChildren(...next.childNodes);
-      // Preserve the scroll range if the new layout is shorter than the viewport position.
-      const shortfall = scrollTop + window.innerHeight - document.documentElement.scrollHeight;
-      if (shortfall > 0) results.style.minBlockSize = `${Math.ceil(results.getBoundingClientRect().height + shortfall)}px`;
-      results.dataset.view = viewInput.value = next.dataset.view;
+      if (viewInput) results.dataset.view = viewInput.value = next.dataset.view;
       if (sortInput) sortInput.value = next.dataset.sort;
       if (clearLink) {
         const clearUrl = new URL(clearLink.href);
@@ -51,8 +54,11 @@
       }
       if (!restore) history.pushState(null, '', url);
       renderedUrl = url;
+      results.dispatchEvent(new CustomEvent('results-updated', {bubbles: true}));
       if (focusWasInResults) results.querySelector(focusSelector)?.focus({preventScroll: true});
-      window.scrollTo({top: scrollTop, behavior: 'instant'});
+      const scroller = document.scrollingElement;
+      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      window.scrollTo({top: Math.min(scrollTop, maxScroll), behavior: 'instant'});
     } catch {
       if (controller.signal.aborted) return;
       if (restore) {
@@ -70,11 +76,11 @@
   }
 
   results.addEventListener('click', event => {
-    const link = event.target.closest('[data-search-view], [data-search-sort-link]');
+    const link = event.target.closest('[data-search-view], [data-search-sort-link], [data-review-tab]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (results.dataset.view === link.dataset.searchView) {
+    if (link.dataset.searchView && results.dataset.view === link.dataset.searchView) {
       pending?.abort();
       pending = null;
       results.removeAttribute('aria-busy');

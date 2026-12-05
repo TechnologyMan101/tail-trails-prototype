@@ -96,7 +96,8 @@ const showUnavailablePhoto = (photo) => {
   const icon = document.createElement('span');
   icon.className = 'photo-unavailable-icon';
   icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '▧';
+  const imageIcon = $('#unavailable-photo-icon');
+  if (imageIcon) icon.append(imageIcon.content.cloneNode(true));
   const label = document.createElement('span');
   label.textContent = 'Image no longer available';
   placeholder.append(icon, label);
@@ -282,7 +283,9 @@ const initializePhotoEditor = (photoEditor) => {
     const refresh = () => {
       const current = values(); selected.replaceChildren();
       current.forEach((value) => {
-        const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'selected-chip'; chip.textContent = `${value} ×`;
+        const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'selected-chip'; chip.textContent = value;
+        const removeIcon = $('#remove-chip-icon');
+        if (removeIcon) chip.append(' ', removeIcon.content.cloneNode(true));
         chip.setAttribute('aria-label', `Remove ${value}`); chip.addEventListener('click', () => { toggle(value); filter.focus(); }); selected.append(chip);
       });
       $$('button', options).forEach((button) => {
@@ -1207,7 +1210,8 @@ if (systemRefreshForm) {
 }
 
 // Search suggestions for filter forms.
-$$('[data-search-picker]').forEach((picker) => {
+const searchPickerCleanup = new WeakMap();
+const initializeSearchPickers = (root = document) => $$('[data-search-picker]', root).forEach((picker) => {
   const input = $('[data-search-picker-query]', picker);
   const selected = $('[data-search-picker-id]', picker);
   const popup = $('[data-search-picker-results]', picker);
@@ -1309,9 +1313,16 @@ $$('[data-search-picker]').forEach((picker) => {
   });
   previous.addEventListener('click', () => load(page - 1));
   next.addEventListener('click', () => load(page + 1));
-  document.addEventListener('pointerdown', (event) => { if (!picker.contains(event.target)) close(); });
-  document.addEventListener('focusin', (event) => { if (!picker.contains(event.target)) close(); });
+  const closeOutside = event => { if (!picker.contains(event.target)) close(); };
+  document.addEventListener('pointerdown', closeOutside);
+  document.addEventListener('focusin', closeOutside);
+  searchPickerCleanup.set(picker, () => {
+    cancel();
+    document.removeEventListener('pointerdown', closeOutside);
+    document.removeEventListener('focusin', closeOutside);
+  });
 });
+initializeSearchPickers();
 
 // Live age and measurement controls.
 const measurementMath = {
@@ -1451,7 +1462,8 @@ if(cropCards.length > 1){
   prev.addEventListener('click',()=>{index--;show();});next.addEventListener('click',()=>{index++;show();});nav.append(prev,label,next);list.before(nav);show();
 }
 
-$$('[data-photo-review-group]').forEach(group => {
+const photoReviewSync = new WeakMap();
+const initializePhotoReviewGroups = (root = document) => $$('[data-photo-review-group]', root).forEach(group => {
   const selectAll = $('[data-select-photo-group]', group);
   const photos = $$('input[name="photo"]', group);
   if (!selectAll) return;
@@ -1466,6 +1478,17 @@ $$('[data-photo-review-group]').forEach(group => {
     syncSelection();
   });
   group.addEventListener('change', syncSelection);
-  window.addEventListener('pageshow', syncSelection);
+  photoReviewSync.set(group, syncSelection);
   syncSelection();
+});
+initializePhotoReviewGroups();
+window.addEventListener('pageshow', () => {
+  $$('[data-photo-review-group]').forEach(group => photoReviewSync.get(group)?.());
+});
+document.addEventListener('results-replacing', event => {
+  $$('[data-search-picker]', event.target).forEach(picker => searchPickerCleanup.get(picker)?.());
+});
+document.addEventListener('results-updated', event => {
+  initializeSearchPickers(event.target);
+  initializePhotoReviewGroups(event.target);
 });

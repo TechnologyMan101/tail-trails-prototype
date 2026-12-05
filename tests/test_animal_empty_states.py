@@ -20,6 +20,12 @@ class AnimalEmptyStateTests(EditorTestCase):
         else:
             self.client.logout()
 
+    def test_only_public_search_shows_back_to_home(self):
+        url = reverse("animals")
+        self.assertContains(self.client.get(url), "Back to home")
+        self.client.force_login(self.volunteer)
+        self.assertNotContains(self.client.get(url), "Back to home")
+
     def test_empty_home_for_every_role(self):
         Animal.objects.all().delete()
         for user in (None, self.volunteer, self.employee, self.admin):

@@ -590,7 +590,7 @@ para(
 )
 head("Account controls")
 para(
-    "User management supports name/email search, role/status filters, sortable columns and pagination. Activation requires confirmation. Account and foster phone fields cap and format 10 digits as (555) 123-4567; passwords require matching confirmation plus a letter, number and symbol. Password visibility controls are provided. Logout returns to sign-in."
+    "User management has dedicated add/edit pages and a searchable list with role/status filters, sorting and pagination. Activation requires confirmation. Volunteer account settings shows the adjustment and links to My activities. Signed-in navigation includes Home; sign-in defaults to Animal Search."
 )
 head("Role changes preserve volunteer records")
 para(

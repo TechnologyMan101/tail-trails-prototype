@@ -79,11 +79,11 @@
         </div>
         <div id="homepage-preview" class="branding-preview-frame" data-branding-preview-frame>
           <div class="preview-window" data-branding-preview-window>
-            <header><img {% if org.logo %}src="{{ org.logo.url }}"{% else %}hidden{% endif %} alt="" data-live-logo><span data-live-logo-fallback {% if org.logo %}hidden{% endif %}>♥</span><strong data-live-name>{{ form.name.value|default:org.name }}</strong></header>
+            <header><img {% if org.logo %}src="{{ org.logo.url }}"{% else %}hidden{% endif %} alt="" data-live-logo><span data-live-logo-fallback {% if org.logo %}hidden{% endif %}>{% include '_icon.html' with icon='heart' only %}</span><strong data-live-name>{{ form.name.value|default:org.name }}</strong></header>
             <div class="preview-homepage">
               {% include '_home_hero.html' with preview=True %}
               <section aria-labelledby="preview-featured-heading">
-                <div class="section-head"><div><span class="eyebrow">Waiting to meet you</span><h2 id="preview-featured-heading">Featured animals</h2></div><span>View all animals →</span></div>
+                <div class="section-head"><div><span class="eyebrow">Waiting to meet you</span><h2 id="preview-featured-heading">Featured animals</h2></div><span>View all animals {% include '_icon.html' with icon='right' only %}</span></div>
                 <div class="animal-grid">
                   {% for animal in preview_animals %}{% include '_animal_card.html' with preview=True %}{% empty %}{% include '_animal_empty.html' with empty_context='branding' %}{% endfor %}
                 </div>

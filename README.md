@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Animal Search sorts in place without resetting scroll, and later filtering keeps the selected sort. Pagination opens at the section it updates. On narrow System information pages, the refresh dropdown sits below its label so option text fits. There are no new database migrations.
+User management uses dedicated add and edit pages. Staff review tabs and Animal Search layout switches preserve scroll without padding shorter pages. Signed-in navigation includes Home, while sign-in still opens Animal Search. Shared icons use SVGs, and volunteer account settings shows the adjustment and links to My activities. The photo crop discard warning appears below its button. There are no new database migrations.
 
 ## Install with Docker Compose
 

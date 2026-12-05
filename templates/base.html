@@ -25,7 +25,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       {% if setup_in_progress %}<div class="brand">{% else %}<a class="brand" href="{% url 'home' %}">{% endif %}
-        {% if org.logo %}<img src="{{ org.logo.url }}" alt="">{% else %}<span class="brand-mark">♥</span>{% endif %}
+        {% if org.logo %}<img src="{{ org.logo.url }}" alt="">{% else %}<span class="brand-mark">{% include '_icon.html' with icon='heart' only %}</span>{% endif %}
         <span>{{ org.name|default:'Tail Trails' }}</span>
       {% if setup_in_progress %}</div>{% else %}</a>{% endif %}
       {% if user.is_authenticated or not setup_in_progress and request.resolver_match.url_name != 'login' %}
@@ -51,6 +51,7 @@
     {% if user.is_authenticated and not setup_in_progress %}
       {% with route=request.resolver_match.url_name %}
       <nav class="sidebar" aria-label="Staff and volunteer navigation">
+        <a class="nav-link" {% if route == 'home' %}aria-current="page"{% endif %} href="{% url 'home' %}">{% include '_nav_icon.html' with icon='home' only %} Home</a>
         <a class="nav-link" {% if route == 'animals' or route == 'animal_profile' or route == 'animal_edit' or route == 'animal_history' or route == 'submit_update' %}aria-current="page"{% endif %} href="{% url 'animals' %}">{% include '_nav_icon.html' with icon='search' only %} Animal search</a>
         {% if user.role == 'Volunteer' %}
           <a class="nav-link" {% if route == 'submissions' or route == 'contribution_detail' %}aria-current="page"{% endif %} href="{% url 'submissions' %}">{% include '_nav_icon.html' with icon='check' only %} My contributions</a>
@@ -63,7 +64,7 @@
         {% endif %}
         {% if user.role == 'Administrator' %}
           <div class="nav-label">Administration</div>
-          <a class="nav-link" {% if route == 'users' or route == 'user_status' %}aria-current="page"{% endif %} href="{% url 'users' %}">{% include '_nav_icon.html' with icon='user' only %} Manage users</a>
+          <a class="nav-link" {% if route == 'users' or route == 'user_new' or route == 'user_edit' or route == 'user_status' %}aria-current="page"{% endif %} href="{% url 'users' %}">{% include '_nav_icon.html' with icon='user' only %} Manage users</a>
           <a class="nav-link" {% if route == 'organization' %}aria-current="page"{% endif %} href="{% url 'organization' %}">{% include '_nav_icon.html' with icon='settings' only %} Organization</a>
           <a class="nav-link" {% if route == 'system_information' %}aria-current="page"{% endif %} href="{% url 'system_information' %}">{% include '_nav_icon.html' with icon='info' only %} System information</a>
         {% endif %}
@@ -76,6 +77,8 @@
     </div></main>
   </div>
   {% include '_photo_viewer.html' %}
+  <template id="unavailable-photo-icon">{% include '_icon.html' with icon='image' only %}</template>
+  <template id="remove-chip-icon">{% include '_icon.html' with icon='close' only %}</template>
   <script src="{% static 'photo_viewer.js' %}?v={{ app_version }}"></script>
   <script src="{% static 'uploads.js' %}?v={{ app_version }}"></script>
   <script src="{% static 'edit_lease.js' %}?v={{ app_version }}"></script>

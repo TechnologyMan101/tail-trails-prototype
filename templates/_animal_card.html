@@ -14,6 +14,6 @@
       {% if animal.color %}<span>{{ animal.color }}</span>{% endif %}
       {% if animal.held_at %}<span>{{ animal.held_at }}</span>{% endif %}
     </div>
-    <a class="text-link"{% if not preview %} href="{% url 'animal_profile' animal.pk %}{% querystring %}"{% endif %}>View profile →</a>
+    <a class="text-link"{% if not preview %} href="{% url 'animal_profile' animal.pk %}{% querystring %}"{% endif %}>View profile {% include '_icon.html' with icon='right' only %}</a>
   </div>
 </article>

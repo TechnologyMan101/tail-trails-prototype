@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}{% if editing_user %}Edit {{ editing_user.full_name }}{% else %}Add user{% endif %} · {{ org.name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ return_url }}">{% include '_icon.html' with icon='left' only %} Manage users</a>
+<div class="page-head"><div><span class="eyebrow">Administration</span><h1>{% if editing_user %}Edit {{ editing_user.full_name }}{% else %}Add user{% endif %}</h1></div></div>
+<form class="panel account-editor" method="post" data-user-editor>
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}
+    <p {% if field.name == 'total_volunteer_hours' and form.role.value != 'Volunteer' %}hidden{% endif %}>
+      {{ field.label_tag }}{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+    </p>
+  {% endfor %}
+  <div class="form-footer"><a class="button ghost" href="{{ return_url }}">Cancel</a><button class="button primary">Save user</button></div>
+</form>
+{% endblock %}

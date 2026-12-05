@@ -1,6 +1,6 @@
 <dialog class="photo-dialog upload-photo-viewer" data-upload-photo-viewer aria-labelledby="upload-viewer-title">
-<header><h2 id="upload-viewer-title" data-viewer-caption>Photo</h2><button type="button" class="photo-dialog-control" data-viewer-close aria-label="Close photo viewer">×</button></header>
+<header><h2 id="upload-viewer-title" data-viewer-caption>Photo</h2><button type="button" class="photo-dialog-control" data-viewer-close aria-label="Close photo viewer">{% include '_icon.html' with icon='close' only %}</button></header>
 <div class="photo-dialog-stage" data-viewer-stage><img data-viewer-image alt="" hidden><span class="photo-unavailable" data-viewer-unavailable role="status">Loading photo…</span></div>
-<footer><button type="button" class="photo-dialog-control" data-viewer-previous aria-label="Previous photo">← Previous</button><span data-viewer-position aria-live="polite"></span><button type="button" class="photo-dialog-control" data-viewer-next aria-label="Next photo">Next →</button></footer>
+<footer><button type="button" class="photo-dialog-control" data-viewer-previous aria-label="Previous photo">{% include '_icon.html' with icon='left' only %} Previous</button><span data-viewer-position aria-live="polite"></span><button type="button" class="photo-dialog-control" data-viewer-next aria-label="Next photo">Next {% include '_icon.html' with icon='right' only %}</button></footer>
 <p class="photo-dialog-help" data-viewer-help>Use the arrow keys or swipe to browse. Unavailable photos keep their place in contribution history.</p>
 </dialog>

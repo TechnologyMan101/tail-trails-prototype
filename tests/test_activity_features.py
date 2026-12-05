@@ -69,7 +69,7 @@ class ActivityFeaturesTests(EditorTestCase):
         self.client.force_login(self.admin)
         self.assertEqual(
             self.client.post(
-                reverse("users"), self.user_data(total_volunteer_hours="20")
+                reverse("user_edit", args=[self.volunteer.pk]), self.user_data(total_volunteer_hours="20")
             ).status_code,
             302,
         )
@@ -101,7 +101,7 @@ class ActivityFeaturesTests(EditorTestCase):
         self.client.force_login(self.admin)
         for role in ("Employee", "Administrator"):
             self.client.post(
-                reverse("users"), self.user_data(role=role, total_volunteer_hours="0")
+                reverse("user_edit", args=[self.volunteer.pk]), self.user_data(role=role, total_volunteer_hours="0")
             )
             self.volunteer.refresh_from_db()
             self.assertEqual(self.volunteer.total_hours, Decimal("9"))
@@ -117,13 +117,23 @@ class ActivityFeaturesTests(EditorTestCase):
                 self.client.get(reverse("account")), "Total volunteer hours"
             )
             self.client.force_login(self.admin)
-        self.client.post(reverse("users"), self.user_data(role="Volunteer"))
+        self.client.post(reverse("user_edit", args=[self.volunteer.pk]), self.user_data(role="Volunteer"))
         self.volunteer.refresh_from_db()
         self.assertEqual(self.volunteer.total_hours, Decimal("9"))
         self.client.force_login(self.volunteer)
         self.assertContains(
             self.client.get(reverse("account")), "Total volunteer hours"
         )
+
+    def test_volunteer_account_links_to_activities_and_shows_adjustment(self):
+        self.volunteer.manual_adjustment = Decimal("-2.50")
+        self.volunteer.save(update_fields=["manual_adjustment"])
+        self.client.force_login(self.volunteer)
+        page = self.client.get(reverse("account"))
+        self.assertContains(page, "Manual adjustment: -2.50 hours")
+        self.assertContains(page, f'class="text-link" href="{reverse("my_activities")}"')
+        self.client.force_login(self.employee)
+        self.assertNotContains(self.client.get(reverse("account")), "Manual adjustment:")
 
     def test_activity_creation_requires_explicit_valid_volunteer(self):
         self.client.force_login(self.employee)
@@ -307,7 +317,7 @@ class ActivityFeaturesTests(EditorTestCase):
         self.activity("5")
         self.client.force_login(self.admin)
         response = self.client.post(
-            reverse("users"), self.user_data(total_volunteer_hours="-1")
+            reverse("user_edit", args=[self.volunteer.pk]), self.user_data(total_volunteer_hours="-1")
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("total_volunteer_hours", response.context["form"].errors)
@@ -315,7 +325,7 @@ class ActivityFeaturesTests(EditorTestCase):
         self.assertEqual(self.volunteer.total_hours, Decimal("5"))
         self.assertEqual(
             self.client.post(
-                reverse("users"), self.user_data(total_volunteer_hours="2")
+                reverse("user_edit", args=[self.volunteer.pk]), self.user_data(total_volunteer_hours="2")
             ).status_code,
             302,
         )

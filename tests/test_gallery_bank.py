@@ -189,7 +189,7 @@ class GalleryBankTests(EditorTestCase):
         candidate.refresh_from_db()
         self.assertEqual(candidate.status, "Pending")
         pending = self.client.get(reverse("submissions"), {"kind": "photos"})
-        self.assertContains(pending, "⇩ Download original")
+        self.assertContains(pending, "Download original")
         approved = self.candidate()
         approved.status = "Approved"
         approved.save(update_fields=["status"])

@@ -32,7 +32,7 @@ const context=vm.createContext({document,Event,window:{location:{protocol:'https
  $$:(selector)=>selector==='[data-nonnegative-decimal]'?allInputs:selector==='[data-age-control]'?[ageGroup]:selector==='[data-measurement]'?[weight.root,height.root]:selector==='[data-measurements-unit]'?[unitToggle]:[],
 });
 vm.runInContext(app.slice(app.indexOf('const initializeUnsignedNumbers'),app.indexOf('const initializePhotoEditor')),context);
-vm.runInContext(app.slice(app.indexOf('// Live age and measurement controls.')),context);
+vm.runInContext(app.slice(app.indexOf('// Live age and measurement controls.'),app.indexOf('const photoReviewSync')),context);
 const fire=(el,type)=>el.dispatchEvent(new Event(type));
 function units(value){unitToggle.value=value;fire(unitToggle,'change');}
 function edit(el,value){el.value=value;fire(el,'input');}
@@ -77,7 +77,7 @@ weightValue.dataset={metric:'1.234 kg',imperial:'2 lb 11.5 oz'};heightValue.data
 const navigations=[],viewDocument={cookie:''},replacements=[];
 const nextLink={href:'https://example.test/animals/3?q=Milo&units=imperial'},externalLink={href:'https://other.test/?units=imperial'};
 const viewWindow={location:{href:'https://example.test/animals/2?q=Milo&view=rows#basic-information',protocol:'https:',assign:()=>navigations.push('assign')},scrollY:580,history:{replaceState:(_a,_b,url)=>replacements.push(String(url))}};
-vm.runInNewContext(app.slice(app.indexOf('// In-place profile measurement display.')),{Event,URL,document:viewDocument,window:viewWindow,$$:s=>s==='[data-display-measurement-units]'?[viewSelect]:s==='[data-display-measurement]'?[weightValue,heightValue]:s==='a[href]'?[nextLink,externalLink]:[]});
+vm.runInNewContext(app.slice(app.indexOf('// In-place profile measurement display.'),app.indexOf('const photoReviewSync')),{Event,URL,document:viewDocument,window:viewWindow,$$:s=>s==='[data-display-measurement-units]'?[viewSelect]:s==='[data-display-measurement]'?[weightValue,heightValue]:s==='a[href]'?[nextLink,externalLink]:[]});
 viewSelect.value='metric';fire(viewSelect,'change');
 assert.equal(weightValue.textContent,'1.234 kg');assert.equal(heightValue.textContent,'10 cm');assert.equal(viewWindow.scrollY,580);
 assert.deepEqual(navigations,[]);assert.equal(new URL(replacements[0]).searchParams.get('q'),'Milo');assert.equal(new URL(replacements[0]).searchParams.get('units'),'metric');

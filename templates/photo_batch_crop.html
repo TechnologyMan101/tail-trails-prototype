@@ -34,7 +34,7 @@
   </div>
 </form>
 <form method="post" action="{% url 'photo_batch_cancel' batch.pk %}" class="cancel-batch-form">{% csrf_token %}
-  <p class="crop-cancel-help" id="crop-cancel-help">Only these uploaded photos will be discarded. {% if batch.workflow == 'staff' %}The saved animal profile and its existing photos will be kept.{% else %}Your written update will return to the form so you can edit it or submit it without photos. Nothing is sent for review when you cancel.{% endif %}</p>
   <button class="button danger" type="submit" aria-describedby="crop-cancel-help">Cancel and discard uploads</button>
+  <p class="crop-cancel-help" id="crop-cancel-help">Only these uploaded photos will be discarded. {% if batch.workflow == 'staff' %}The saved animal profile and its existing photos will be kept.{% else %}Your written update will return to the form so you can edit it or submit it without photos. Nothing is sent for review when you cancel.{% endif %}</p>
 </form>
 {% endblock %}

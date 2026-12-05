@@ -1206,14 +1206,14 @@ def filter_volunteers(volunteers, query):
     q = query.strip()
     if not q:
         return volunteers
-    pk = parse_volunteer_pk(q.upper().removeprefix("V-"))
+    pk = parse_positive_pk(q.upper().removeprefix("V-"))
     match = Q(full_name__icontains=q)
     if pk is not None:
         match |= Q(pk=pk)
     return volunteers.filter(match)
 
 
-def parse_volunteer_pk(value):
+def parse_positive_pk(value):
     digits = value.lstrip("0")
     if not digits.isascii() or not digits.isdecimal() or len(digits) > 19:
         return None
@@ -1264,12 +1264,12 @@ def volunteer_hours(request):
     if request.method == "POST":
         if "hour_id" in request.POST:
             return HttpResponse("Existing activities cannot be edited.", status=400)
-        selected_id = parse_volunteer_pk(request.POST.get("user_id", ""))
+        selected_id = parse_positive_pk(request.POST.get("user_id", ""))
         if selected_id is None:
             return HttpResponse("Select a volunteer before saving an activity.", status=400)
     else:
         raw_id = request.GET.get("user_id", "")
-        selected_id = parse_volunteer_pk(raw_id) if raw_id else None
+        selected_id = parse_positive_pk(raw_id) if raw_id else None
         if raw_id and selected_id is None:
             raise Http404
     volunteers = (
@@ -1369,17 +1369,17 @@ def user_search_options(request):
 
 
 @roles("Administrator")
+@require_http_methods(["GET", "HEAD", "POST"])
 @transaction.atomic
-def manage_users(request):
-    selected_id = (
-        request.POST.get("id") if request.method == "POST" else request.GET.get("edit")
+def user_editor(request, pk=None):
+    users = User.objects.select_for_update() if request.method == "POST" else User.objects
+    instance = get_object_or_404(users, pk=pk) if pk is not None else None
+    form = UserManageForm(
+        request.POST if request.method == "POST" else None, instance=instance
     )
-    instance = (
-        get_object_or_404(User.objects.select_for_update(), pk=selected_id)
-        if selected_id
-        else None
-    )
-    form = UserManageForm(request.POST or None, instance=instance)
+    list_url = reverse("users")
+    query = request.GET.urlencode()
+    return_url = f"{list_url}?{query}#user-results" if query else f"{list_url}#user-results"
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
         user.username = user.email.lower()
@@ -1396,7 +1396,17 @@ def manage_users(request):
             )
             user.save(update_fields=["manual_adjustment"])
         messages.success(request, "User account saved.")
-        return redirect("users")
+        return redirect(return_url)
+    return render(
+        request,
+        "user_editor.html",
+        {"form": form, "editing_user": instance, "return_url": return_url},
+    )
+
+
+@roles("Administrator")
+@require_http_methods(["GET", "HEAD"])
+def manage_users(request):
     users = User.objects.annotate(
         recorded_total=Coalesce(
             Sum("hour_entries__hours"),
@@ -1434,8 +1444,6 @@ def manage_users(request):
                     ("hours", "Volunteer hours"),
                 ]
             ],
-            "form": form,
-            "editing_user": instance,
         },
     )
 

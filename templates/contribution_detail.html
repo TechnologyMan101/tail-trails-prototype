@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
-<a class="back-link" href="{% url 'submissions' %}">{% if volunteer_view %}← Back to contributions{% else %}← Back to review{% endif %}</a>
+<a class="back-link" href="{% url 'submissions' %}">{% if volunteer_view %}{% include '_icon.html' with icon='left' only %} Back to contributions{% else %}{% include '_icon.html' with icon='left' only %} Back to review{% endif %}</a>
 <div class="page-head"><div>
   <h1>Contribution for {{ contribution.animal.name }}</h1>
   <p>Submitted {{ contribution.created_at }}{% if not volunteer_view %} by {{ contribution.user.full_name }}{% endif %}</p>

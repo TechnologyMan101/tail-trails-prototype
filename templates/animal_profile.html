@@ -2,15 +2,15 @@
 {% load measurement_tags %}
 {% block title %}{{ animal.name }} · {{ org.name }}{% endblock %}
 {% block content %}
-<a class="back-link" href="{% url 'animals' %}{% querystring %}">← Back to search results</a>
+<a class="back-link" href="{% url 'animals' %}{% querystring %}">{% include '_icon.html' with icon='left' only %} Back to search results</a>
 {% if animal.is_archived %}<div class="flash"><strong>Archived record.</strong> Hidden from normal searches and public adoption pages. Staff can restore it on the edit page.</div>{% endif %}
 {% if staff_view and animal.status == 'Deceased' %}<div class="flash profile-private-notice"><span class="privacy-label">Staff only</span><strong>Permanently confirmed deceased.</strong> Confirmed {{ animal.deceased_at }} by {{ animal.deceased_by.full_name }}. This status cannot be reversed.<p>Reason: {{ animal.deceased_reason }}</p></div>{% endif %}
 
 {% if result_position %}
 <nav class="profile-result-nav" aria-label="Animals in these search results">
-  {% if previous_animal %}<a class="button ghost compact profile-prev" aria-label="Previous Animal" href="{% url 'animal_profile' previous_animal %}{% querystring %}">← <span>Previous<span class="profile-nav-extra"> Animal</span></span></a>{% endif %}
+  {% if previous_animal %}<a class="button ghost compact profile-prev" aria-label="Previous Animal" href="{% url 'animal_profile' previous_animal %}{% querystring %}">{% include '_icon.html' with icon='left' only %} <span>Previous<span class="profile-nav-extra"> Animal</span></span></a>{% endif %}
   <span class="profile-result-position">{{ result_position }} of {{ result_total }}<span class="profile-nav-extra"> animals</span></span>
-  {% if next_animal %}<a class="button ghost compact profile-next" aria-label="Next Animal" href="{% url 'animal_profile' next_animal %}{% querystring %}"><span>Next<span class="profile-nav-extra"> Animal</span></span> →</a>{% endif %}
+  {% if next_animal %}<a class="button ghost compact profile-next" aria-label="Next Animal" href="{% url 'animal_profile' next_animal %}{% querystring %}"><span>Next<span class="profile-nav-extra"> Animal</span></span> {% include '_icon.html' with icon='right' only %}</a>{% endif %}
 </nav>
 {% endif %}
 {% if staff_view %}<p><a class="button ghost compact" href="{% url 'animal_history' animal.pk %}">View Animal History</a></p>{% endif %}
@@ -24,8 +24,8 @@
       {% endwith %}
 
     {% if profile_photos|length > 1 %}
-      <button class="gallery-arrow previous" type="button" data-gallery-inline-prev aria-label="Previous photo">‹</button>
-      <button class="gallery-arrow next" type="button" data-gallery-inline-next aria-label="Next photo">›</button>
+      <button class="gallery-arrow previous" type="button" data-gallery-inline-prev aria-label="Previous photo">{% include '_icon.html' with icon='chevron-left' only %}</button>
+      <button class="gallery-arrow next" type="button" data-gallery-inline-next aria-label="Next photo">{% include '_icon.html' with icon='chevron-right' only %}</button>
     {% endif %}
     {% if profile_photos %}<span class="gallery-count"><span data-gallery-position>1</span> / {{ profile_photos|length }} photo{{ profile_photos|length|pluralize }}</span>{% endif %}
     </div>
@@ -74,12 +74,12 @@
 </div>
 
 <dialog class="photo-dialog gallery-lightbox" data-gallery-dialog aria-label="Animal photos">
-  <header><button class="photo-dialog-control" type="button" data-gallery-close aria-label="Close">×</button></header>
+  <header><button class="photo-dialog-control" type="button" data-gallery-close aria-label="Close">{% include '_icon.html' with icon='close' only %}</button></header>
   <div class="photo-dialog-stage"><img data-gallery-lightbox alt=""></div>
   <footer>
-    <button class="photo-dialog-control" type="button" data-gallery-prev aria-label="Previous photo">←</button>
+    <button class="photo-dialog-control" type="button" data-gallery-prev aria-label="Previous photo">{% include '_icon.html' with icon='left' only %}</button>
     <span data-gallery-dialog-position aria-live="polite"></span>
-    <button class="photo-dialog-control" type="button" data-gallery-next aria-label="Next photo">→</button>
+    <button class="photo-dialog-control" type="button" data-gallery-next aria-label="Next photo">{% include '_icon.html' with icon='right' only %}</button>
   </footer>
   <p class="photo-dialog-help" data-gallery-dialog-help>Use the arrow keys or swipe left or right.</p>
 </dialog>
