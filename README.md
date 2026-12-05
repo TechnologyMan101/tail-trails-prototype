@@ -6,6 +6,8 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+The staff-only **Include archived records** checkbox sits beside Search and Clear so its label is not squeezed into a filter column.
+
 User management uses dedicated pages and preserves filters, sorting and pagination after edits and account status changes. The Animal Search table and its Sort by dropdown share the same Name, Animal ID and Age sorts. Volunteer Hours and Manage Users tables show the active sort direction. Each animal or organization crop preview shows its own loading indicator; the photo discard note wraps only when the available width requires it.
 
 New volunteer activity entries accept 0–24 hours, inclusive. The limit appears as field help beneath Hours. Saving an activity keeps the selected volunteer and list filters and returns to the volunteer’s record. Administrator Total Hours adjustments remain separate. Original-image download links use the same icon spacing in branding, the animal editor and photo review.

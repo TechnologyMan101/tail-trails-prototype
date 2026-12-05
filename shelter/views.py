@@ -282,8 +282,6 @@ def animals(request):
             "filter_form": form,
             "public": not request.user.is_authenticated,
             "can_archive": staff_user(request.user),
-            "include_archived": staff_user(request.user)
-            and request.GET.get("include_archived") == "1",
             "sort": sort,
             "sort_columns": {
                 key: {

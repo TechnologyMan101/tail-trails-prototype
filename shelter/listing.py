@@ -34,6 +34,11 @@ def optional_choices(values):
     return [("", "All")] + [(v, v) for v in values]
 
 
+class ArchiveFilterCheckbox(forms.CheckboxInput):
+    def value_from_datadict(self, data, files, name):
+        return data.get(name) == "1"
+
+
 class AnimalSearchForm(forms.Form):
     q = forms.CharField(
         label="Animal name or ID",
@@ -89,7 +94,7 @@ class AnimalSearchForm(forms.Form):
     include_archived = forms.BooleanField(
         label="Include archived records",
         required=False,
-        widget=forms.CheckboxInput(attrs={"value": "1"}),
+        widget=ArchiveFilterCheckbox(attrs={"value": "1"}),
     )
 
     def __init__(self, data, user):
@@ -114,8 +119,6 @@ class AnimalSearchForm(forms.Form):
 def animal_results(params, user):
     form = AnimalSearchForm(params, user)
     qs = Animal.objects.prefetch_related("photos")
-    if not staff_user(user) or params.get("include_archived") != "1":
-        qs = qs.filter(is_archived=False)
     if not user.is_authenticated:
         qs = qs.filter(status="Available")
     qs = qs.annotate(
@@ -143,6 +146,8 @@ def animal_results(params, user):
     if not form.is_valid():
         return qs.none(), form
     data = form.cleaned_data
+    if not data.get("include_archived"):
+        qs = qs.filter(is_archived=False)
     from django.db.models import Q
 
     if data.get("q"):

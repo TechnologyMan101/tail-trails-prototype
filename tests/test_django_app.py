@@ -226,6 +226,7 @@ class TailTrailsTests(EditorTestCase):
         )
         self.login(self.volunteer)
         self.assertEqual(self.client.get(profile).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("animals"), {"include_archived": "1"}), 'name="include_archived"')
         self.assertEqual(
             self.client.get(
                 reverse("submit_update", args=[self.available.pk])
@@ -235,10 +236,18 @@ class TailTrailsTests(EditorTestCase):
         self.login(self.employee)
         default = self.client.get(reverse("animals"))
         self.assertNotIn(self.available.pk, [a.pk for a in default.context["animals"]])
+        self.assertContains(default, 'class="search-filter-footer"')
+        self.assertContains(default, '<label class="checkbox-option" for="id_include_archived"><input type="checkbox" name="include_archived" value="1" id="id_include_archived"><span>Include archived records</span></label>', html=True)
         included = self.client.get(
             reverse("animals") + "?include_archived=1&sort=name_desc"
         )
         self.assertIn(self.available.pk, [a.pk for a in included.context["animals"]])
+        self.assertTrue(included.context["filter_form"]["include_archived"].value())
+        for value in ("0", "true", "on"):
+            with self.subTest(value=value):
+                page = self.client.get(reverse("animals"), {"include_archived": value})
+                self.assertFalse(page.context["filter_form"]["include_archived"].value())
+                self.assertNotIn(self.available, page.context["animals"])
         self.assertContains(self.client.get(profile), "Archived record")
 
     def test_archive_and_restore_does_not_reverse_deceased(self):
