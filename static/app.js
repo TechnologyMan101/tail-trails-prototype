@@ -537,6 +537,11 @@ const initializePhotoEditors = () => { initializePasswordControls(); $$('[data-p
 initializePhotoEditors();
 
 const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxWidth = 900, maxHeight = 680}) => {
+  const loading = $('[data-crop-loading]', stage);
+  const setLoading = (waiting) => {
+    loading.hidden = !waiting;
+    selection.inert = waiting;
+  };
   let stageWidth = 0;
   let stageHeight = 0;
   let currentRatio = Number(ratio) || 1;
@@ -737,7 +742,7 @@ const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxW
       if (ready && width) layout(true);
     }).observe(shell);
   }
-  return {layout, setRatio};
+  return {layout, setRatio, setLoading};
 };
 
 const brandingForm = $('[data-branding-form]');
@@ -967,12 +972,25 @@ if (brandingForm) {
       placeholder.hidden = false;
     };
     if (image.src) {
+      const instructions = status.textContent;
+      const storedPreviewFinished = (loaded) => {
+        if (previewVersion) return;
+        if (loaded) {
+          imageReady(true);
+          status.textContent = instructions;
+        } else {
+          storedPreviewUnavailable();
+          status.textContent = placeholder.textContent;
+        }
+        controller.setLoading(false);
+      };
       if (image.complete) {
-        if (image.naturalWidth) imageReady(true);
-        else storedPreviewUnavailable();
+        storedPreviewFinished(Boolean(image.naturalWidth));
       } else {
-        image.addEventListener('load', () => imageReady(true), {once: true});
-        image.addEventListener('error', storedPreviewUnavailable, {once: true});
+        controller.setLoading(true);
+        status.textContent = 'Loading crop preview…';
+        image.addEventListener('load', () => storedPreviewFinished(true), {once: true});
+        image.addEventListener('error', () => storedPreviewFinished(false), {once: true});
       }
     }
     const cropUpdated = () => {
@@ -990,6 +1008,7 @@ if (brandingForm) {
       previewRequest?.abort();
       cancelPreviewLoad?.();
       pendingInput.value = '';
+      controller.setLoading(true);
       status.textContent = 'Preparing crop preview…';
       previewCount += 1;
       const formData = new FormData();
@@ -1041,7 +1060,10 @@ if (brandingForm) {
         if (version === previewVersion) failedPreviews.delete(kind);
       } catch (error) {
         if (version === previewVersion) { status.textContent = error.message; failedPreviews.add(kind); }
-      } finally { previewCount -= 1; }
+      } finally {
+        if (version === previewVersion) controller.setLoading(false);
+        previewCount -= 1;
+      }
     });
   });
 }
@@ -1110,10 +1132,12 @@ if (photoCropForm) {
       orientation.value = orientation.dataset.savedOrientation || defaultOrientation;
       controller.setRatio(orientation.value === 'portrait' ? 1 / landscapeRatio : landscapeRatio, true);
       controller.layout();
+      controller.setLoading(false);
       previewsRemaining -= 1;
       syncSaveAvailability();
     };
     const imageUnavailable = () => {
+      controller.setLoading(false);
       image.hidden = true;
       stage.parentElement.hidden = true;
       orientation.disabled = true;
@@ -1125,6 +1149,7 @@ if (photoCropForm) {
       if (image.naturalWidth) imageLoaded();
       else imageUnavailable();
     } else {
+      controller.setLoading(true);
       image.addEventListener('load', imageLoaded, {once: true});
       image.addEventListener('error', imageUnavailable, {once: true});
     }
@@ -1151,6 +1176,7 @@ if (photoCropForm) {
       expired = true;
       statusNode.textContent = 'This crop session has expired.';
       syncSaveAvailability();
+      $$('[data-crop-loading]', photoCropForm).forEach((loading) => { loading.hidden = true; });
       $$('input,select', photoCropForm).forEach((control) => { control.disabled = true; });
       return;
     }

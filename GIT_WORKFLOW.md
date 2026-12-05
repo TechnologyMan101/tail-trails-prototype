@@ -141,7 +141,7 @@ The root `VERSION` file is the only application-version source. Django reads it 
 For a new iteration, change only `VERSION` before testing and committing:
 
 ```bash
-printf '%s\n' '2026.12.04.7' > VERSION
+printf '%s\n' '2026.12.04.8' > VERSION
 ```
 
 Use the same value for the release commit, annotated Git tag, ZIP, and overview PDF. Do not add `APP_VERSION` to `.env` or Compose.
@@ -233,7 +233,7 @@ The `tail-trails/` prefix preserves the expected extraction folder. Runtime data
 
 ### Deploy from Git
 
-For an existing deployment, follow the upgrade steps in [README.md](README.md#upgrade-an-existing-installation) and keep the existing configuration and data folders. The commands below set up a new deployment.
+This build requires a fresh installation. Use a new deployment directory and empty database and upload storage; do not reuse data folders from an earlier build.
 
 Clone the repository and check out the verified release tag:
 
@@ -274,7 +274,7 @@ git push origin "v$version"
 `VERSION` supplies the application, health endpoint, static cache keys and overview PDF. Set it when preparing a release, then read its value into the PowerShell variable used by Git commands:
 
 ```powershell
-Set-Content -LiteralPath .\VERSION -Value '2026.12.04.7' -Encoding ascii
+Set-Content -LiteralPath .\VERSION -Value '2026.12.04.8' -Encoding ascii
 $version = (Get-Content -LiteralPath .\VERSION -Raw).Trim()
 ```
 
@@ -391,7 +391,7 @@ The archive contains tracked files under `tail-trails/`. Keep runtime folders an
 
 ### Deploy from Git
 
-For an existing deployment, follow the upgrade steps in [README.md](README.md#upgrade-an-existing-installation) and keep the existing configuration and data folders. The commands below set up a new deployment.
+This build requires a fresh installation. Use a new deployment directory and empty database and upload storage; do not reuse data folders from an earlier build.
 
 With Git and Docker Compose available:
 

@@ -658,6 +658,35 @@ class TailTrailsTests(EditorTestCase):
             sorted(Image.open(path).size for path in generated), [(32, 32), (180, 180)]
         )
 
+    def test_default_favicon_replaces_cached_pre_svg_heart(self):
+        import hashlib
+        from django.template.loader import render_to_string
+
+        organization = Organization.current()
+        legacy_key = hashlib.sha256(
+            f"{organization.pk}|default-heart|{organization.primary_color}".encode()
+        ).hexdigest()[:12]
+        old_path = Path(settings.MEDIA_ROOT) / f"branding/generated/org-{organization.pk}-{legacy_key}-32.png"
+        old_path.parent.mkdir(parents=True, exist_ok=True)
+        old_path.write_bytes(b"old icon")
+        urls = favicon_urls(organization)
+        self.assertNotIn(legacy_key, urls["favicon_32_url"])
+        self.assertFalse(old_path.exists())
+        svg = render_to_string("default_favicon.svg", {"background": "#245c4a"})
+        self.assertIn(render_to_string("_heart_path.html").strip(), svg)
+        with Image.open(next(old_path.parent.glob("*-32.png"))) as icon:
+            self.assertEqual(icon.convert("RGB").getpixel((16, 16)), (255, 255, 255))
+            self.assertEqual(icon.convert("RGB").getpixel((0, 0)), (36, 92, 74))
+
+    def test_missing_favicon_uses_bundled_icon_without_losing_organization_name(self):
+        organization = Organization.current()
+        organization.name = "Rainier Animal Center"
+        organization.favicon = "branding/missing-favicon.png"
+        organization.save(update_fields=["name", "favicon"])
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, 'rel="icon" type="image/svg+xml"')
+        self.assertContains(page, organization.name)
+
     def test_uploaded_favicon_overrides_logo_and_refreshes_variants(self):
         organization = Organization.current()
         organization.logo = SimpleUploadedFile(

@@ -136,6 +136,7 @@ class CropCancellationAndReuploadTests(EditorTestCase):
             self.client.force_login(user)
             page = self.client.get(reverse("photo_batch_crop", args=[batch.pk]))
             self.assertContains(page, "Drag the selection to reposition it")
+            self.assertContains(page, '<div class="crop-loading" data-crop-loading aria-hidden="true">', count=1)
             self.assertContains(page, "Only these uploaded photos will be discarded.")
             self.assertContains(page, 'aria-describedby="crop-cancel-help"')
             for internal in ("stays fixed", "configured orientation", "letterboxing"):

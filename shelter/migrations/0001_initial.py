@@ -1031,7 +1031,8 @@ class Migration(migrations.Migration):
                         decimal_places=2,
                         max_digits=6,
                         validators=[
-                            django.core.validators.MinValueValidator(Decimal("0.01"))
+                            django.core.validators.MinValueValidator(Decimal("0")),
+                            django.core.validators.MaxValueValidator(Decimal("24")),
                         ],
                     ),
                 ),

@@ -1,10 +1,11 @@
 import hashlib
 import io
-import math
 
+from cairosvg import svg2png
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from PIL import Image, ImageDraw, ImageOps
+from django.template.loader import render_to_string
+from PIL import Image, ImageOps
 
 
 FAVICON_SIZES = (32, 180)
@@ -22,34 +23,15 @@ def _source_field(organization):
     return organization.favicon or organization.logo or None
 
 
-def _cache_key(organization):
-    source = _source_field(organization)
+def _cache_key(organization, source_identity):
     identity = "|".join(
         [
             str(organization.pk or 0),
-            getattr(source, "name", "") or "default-heart",
+            source_identity,
             organization.primary_color or "",
         ]
     )
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()[:12]
-
-
-def _heart_icon(size, background):
-    scale = size * 0.022
-    points = []
-    for step in range(180):
-        angle = (2 * math.pi * step) / 180
-        x = 16 * math.sin(angle) ** 3
-        y = (
-            13 * math.cos(angle)
-            - 5 * math.cos(2 * angle)
-            - 2 * math.cos(3 * angle)
-            - math.cos(4 * angle)
-        )
-        points.append((size / 2 + x * scale, size / 2 - y * scale + size * 0.04))
-    image = Image.new("RGB", (size, size), background)
-    ImageDraw.Draw(image).polygon(points, fill=(255, 255, 255))
-    return image
 
 
 def _source_icon(source, size, background):
@@ -65,14 +47,6 @@ def _source_icon(source, size, background):
             return canvas.convert("RGB")
     finally:
         source.close()
-
-
-def _render_icon(organization, size):
-    background = _brand_rgb(organization.primary_color)
-    source = _source_field(organization)
-    if source:
-        return _source_icon(source, size, background)
-    return _heart_icon(size, background)
 
 
 def _generated_path(organization, size, key):
@@ -93,19 +67,36 @@ def _cleanup_old_variants(organization, retained_paths):
 
 
 def favicon_urls(organization, force=False):
+    try:
+        return _favicon_urls(organization, force)
+    except OSError:
+        # The base template can use the bundled icon if a stored image or
+        # generated variant is unavailable, without discarding the site theme.
+        return {"favicon_32_url": "", "favicon_180_url": ""}
+
+
+def _favicon_urls(organization, force):
     if not organization or not organization.pk:
         return {"favicon_32_url": "", "favicon_180_url": ""}
-    key = _cache_key(organization)
+    source = _source_field(organization)
+    background = _brand_rgb(organization.primary_color)
+    default_svg = None if source else render_to_string(
+        "default_favicon.svg", {"background": "#%02x%02x%02x" % background}
+    )
+    key = _cache_key(organization, source.name if source else default_svg)
     paths = {_generated_path(organization, size, key) for size in FAVICON_SIZES}
     for size in FAVICON_SIZES:
         path = _generated_path(organization, size, key)
         if force and default_storage.exists(path):
             default_storage.delete(path)
         if not default_storage.exists(path):
-            image = _render_icon(organization, size)
-            output = io.BytesIO()
-            image.save(output, format="PNG", optimize=True)
-            default_storage.save(path, ContentFile(output.getvalue()))
+            if source:
+                output = io.BytesIO()
+                _source_icon(source, size, background).save(output, format="PNG", optimize=True)
+                png = output.getvalue()
+            else:
+                png = svg2png(bytestring=default_svg.encode(), output_width=size, output_height=size)
+            default_storage.save(path, ContentFile(png))
     _cleanup_old_variants(organization, paths)
     return {
         "favicon_32_url": default_storage.url(_generated_path(organization, 32, key)),

@@ -47,7 +47,7 @@
   {% endfor %}
   <section class="record-status-row wide" aria-label="Record status and archiving">
     <div class="field-row"><label for="{{ form.status.id_for_label }}">Status *</label>{{ form.status }}{{ form.status.errors }}{% if form.status.help_text %}<small>{{ form.status.help_text }}</small>{% endif %}</div>
-    <div class="field-row"><label class="archive-choice" for="{{ form.is_archived.id_for_label }}">{{ form.is_archived }}<span>Archive this record</span></label><small>{{ form.is_archived.help_text }}</small>{{ form.is_archived.errors }}</div>
+    <div class="field-row"><label class="checkbox-option" for="{{ form.is_archived.id_for_label }}">{{ form.is_archived }}<span>Archive this record</span></label><small class="field-help">{{ form.is_archived.help_text }}</small>{{ form.is_archived.errors }}</div>
   </section>
   {% if animal.status != 'Deceased' %}<section class="form-section wide private-editor-field" data-deceased-confirmation>
     <span class="privacy-label">Staff only</span><h2>Confirm deceased status</h2><p>Selecting Deceased requires a reason, explicit confirmation, and your current password. This status and its confirmation details cannot be reversed.</p>

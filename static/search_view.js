@@ -15,7 +15,8 @@
 
   function replacementFocus(active) {
     if (active?.closest('[data-search-sort]')) return '[data-search-sort] select';
-    if (active?.closest('[data-search-sort-link]')) return '[data-search-sort-link]';
+    const sortLink = active?.closest('[data-search-sort-link]');
+    if (sortLink) return `[data-search-sort-link="${sortLink.dataset.searchSortLink}"]`;
     const reviewNav = active?.closest('[data-review-tab]')?.closest('nav');
     if (reviewNav?.classList.contains('tabs')) return '.tabs [aria-current="page"]';
     if (reviewNav) return '.review-sections [aria-current="page"]';

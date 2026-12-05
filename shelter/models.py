@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator, MinValueValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from .animal_options import ENERGY_LEVELS, INTAKES, YES_NO_UNKNOWN
 from .validators import ten_digit_phone
@@ -520,12 +520,16 @@ class SubmissionPhoto(models.Model):
 
 
 class VolunteerHour(models.Model):
+    MAX_HOURS = Decimal("24")
+
     user = models.ForeignKey(
         User, related_name="hour_entries", on_delete=models.PROTECT
     )
     activity_date = models.DateField()
     hours = models.DecimalField(
-        max_digits=6, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+        max_digits=6,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(MAX_HOURS)],
     )
     activity_type = models.CharField(
         max_length=60,

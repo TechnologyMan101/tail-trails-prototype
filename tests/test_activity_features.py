@@ -294,10 +294,10 @@ class ActivityFeaturesTests(EditorTestCase):
         self.assertEqual(self.client.post(url, {"post": "yes"}).status_code, 403)
         self.assertTrue(Animal.objects.filter(pk=self.animal.pk).exists())
 
-    def test_nonpositive_activity_hours_rejected_on_add(self):
+    def test_out_of_range_activity_hours_rejected_on_add(self):
         first = self.activity("3")
         self.client.force_login(self.admin)
-        for value in ("-1", "-0.01", "0"):
+        for value in ("-1", "-0.01", "24.01", "25"):
             response = self.client.post(
                 reverse("volunteer_hours"),
                 {
@@ -333,16 +333,20 @@ class ActivityFeaturesTests(EditorTestCase):
         self.assertEqual(self.volunteer.manual_adjustment, Decimal("-3"))
         self.assertEqual(self.volunteer.total_hours, Decimal("2"))
 
-    def test_smallest_activity_hour_value_saves_exactly(self):
+    def test_activity_hour_boundaries_and_fraction_save_exactly(self):
         self.client.force_login(self.admin)
-        response = self.client.post(
-            reverse("volunteer_hours"),
-            {
-                "user_id": self.volunteer.pk,
-                "activity_date": date.today(),
-                "hours": "0.01",
-                "activity_type": "General Support",
-            },
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.volunteer.hour_entries.get().hours, Decimal("0.01"))
+        for value in ("0.0", "0.01", "24.0"):
+            with self.subTest(hours=value):
+                response = self.client.post(
+                    reverse("volunteer_hours"),
+                    {
+                        "user_id": self.volunteer.pk,
+                        "activity_date": date.today(),
+                        "hours": value,
+                        "activity_type": "General Support",
+                    },
+                )
+                self.assertRedirects(
+                    response, f"{reverse('volunteer_hours')}?user_id={self.volunteer.pk}"
+                )
+                self.assertTrue(self.volunteer.hour_entries.filter(hours=Decimal(value)).exists())

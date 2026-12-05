@@ -30,6 +30,7 @@ function setup({cached = true, hasImage = true} = {}) {
   form.nodes['[name="csrfmiddlewaretoken"]'] = csrf;
   const cropper = new Element(); cropper.dataset = {kind: 'logo', ratio: '1'};
   const stage = new Element(); stage.parentElement = {clientWidth: 600};
+  const overlay = new Element(); stage.nodes['[data-crop-loading]'] = overlay;
   const image = new Element();
   Object.assign(image, {src: hasImage ? '/branding-preview/logo' : '', complete: cached, naturalWidth: cached && hasImage ? 1000 : 0, naturalHeight: cached && hasImage ? 500 : 0});
   const selection = new Element(), cropInput = new Element(), fileInput = new Element(), pendingInput = new Element();
@@ -72,7 +73,7 @@ function setup({cached = true, hasImage = true} = {}) {
     fetch: async (...args) => { fetches.push(args); return {ok: true, json: async () => ({remaining_seconds: 1800, redirect_url: '/organization?draft=sample'})}; },
     URL: {createObjectURL: () => 'blob:preview', revokeObjectURL() {}},
   });
-  return {form, nodes, stage, image, selection, cropInput, fileInput, pendingInput, window, requests, fetches, captures, navigations};
+  return {form, nodes, stage, image, overlay, selection, cropInput, fileInput, pendingInput, window, requests, fetches, captures, navigations};
 }
 
 (async () => {
@@ -97,14 +98,21 @@ function setup({cached = true, hasImage = true} = {}) {
 
   const loading = setup({cached: false});
   assert.equal(loading.selection.hidden, true);
+  assert.equal(loading.overlay.hidden, false);
   Object.assign(loading.image, {naturalWidth: 1000, naturalHeight: 500});
   loading.image.dispatchEvent(event('load'));
   assert.equal(loading.selection.hidden, false);
+  assert.equal(loading.overlay.hidden, true);
   assert.equal(loading.fetches.length, 0);
   assert.equal(setup({hasImage: false}).selection.hidden, true);
+  assert.equal(setup({hasImage: false}).overlay.hidden, true);
+  const missing = setup({cached: false});
+  missing.image.dispatchEvent(event('error'));
+  assert.equal(missing.overlay.hidden, true);
 
   const preview = setup(); preview.fileInput.files = [{name: 'new-logo.png'}];
   preview.fileInput.dispatchEvent(event('change'));
+  assert.equal(preview.overlay.hidden, false);
   await settle();
   assert.equal(preview.requests.length, 1);
   preview.form.dispatchEvent(event('submit'));
@@ -118,6 +126,7 @@ function setup({cached = true, hasImage = true} = {}) {
   assert.equal(preview.requests.length, 1, 'Wait for preview image decoding and crop layout too');
   preview.image.onload();
   await settle();
+  assert.equal(preview.overlay.hidden, true);
   preview.form.dispatchEvent(event('submit'));
   assert.equal(preview.requests.length, 2);
   assert.equal(preview.requests[1].data.has('logo_upload'), false, 'Save must not upload the image a second time');
@@ -162,7 +171,9 @@ function setup({cached = true, hasImage = true} = {}) {
   // Change again while the preceding preview is decoding.
   changed.fileInput.files = [{name: 'third.png'}]; changed.fileInput.dispatchEvent(event('change')); await settle();
   changed.requests[2].complete(200, {pending_token: 'third', preview_url: '/preview/third'}); await settle();
+  assert.equal(changed.overlay.hidden, false, 'Superseded work must not hide the current spinner');
   changed.image.onload(); await settle();
+  assert.equal(changed.overlay.hidden, true);
   assert.equal(changed.pendingInput.value, 'third');
   changed.form.dispatchEvent(event('submit'));
   assert.equal(changed.requests.length, 4, 'Superseded preview decoding must not leave save blocked');

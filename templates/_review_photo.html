@@ -16,7 +16,7 @@
         <div class="review-photo-reason"><strong>Staff reason</strong><p>{{ photo.rejection_reason }}</p></div>
       {% endif %}
     {% endif %}
-    {% if status == 'Pending' and not preview_only %}<label class="archive-choice"><input type="checkbox" name="photo" value="{{ photo.pk }}">Select photo</label>{% endif %}
+    {% if status == 'Pending' and not preview_only %}<label class="checkbox-option"><input type="checkbox" name="photo" value="{{ photo.pk }}"><span>Select photo</span></label>{% endif %}
   </div>
   {% if photo.original_image %}
     <a class="original-download" href="{% url 'original_photo' 'submission' photo.pk %}" aria-label="Download original file for {{ photo.original_filename|default:'submitted photo' }}">{% include '_icon.html' with icon='download' only %} Download original</a>

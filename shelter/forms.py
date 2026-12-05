@@ -27,10 +27,11 @@ def unsigned_number_input(precision):
     )
 
 
-def unsigned_decimal_field(model, name, precision, minimum="0"):
+def unsigned_decimal_field(model, name, precision, **kwargs):
     return model._meta.get_field(name).formfield(
-        min_value=Decimal(minimum),
+        min_value=Decimal("0"),
         widget=unsigned_number_input(precision),
+        **kwargs,
     )
 
 
@@ -574,7 +575,13 @@ class SubmissionForm(forms.ModelForm):
 
 
 class VolunteerHourForm(forms.ModelForm):
-    hours = unsigned_decimal_field(VolunteerHour, "hours", 2, "0.01")
+    hours = unsigned_decimal_field(
+        VolunteerHour,
+        "hours",
+        2,
+        max_value=VolunteerHour.MAX_HOURS,
+        help_text=f"Enter 0 to {VolunteerHour.MAX_HOURS} hours.",
+    )
 
     class Meta:
         model = VolunteerHour

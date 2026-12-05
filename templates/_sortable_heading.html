@@ -1,0 +1,3 @@
+<th scope="col"{% if column.direction %} aria-sort="{{ column.direction }}"{% endif %}>
+  <a href="{{ sort_url }}"{% if in_place %} data-search-sort-link="{{ column.key }}"{% endif %}>{{ column.label }} {% include '_icon.html' with icon=column.direction|default:'sort' only %}</a>
+</th>

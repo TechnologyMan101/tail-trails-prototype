@@ -9,6 +9,21 @@ from .models import Animal
 from .forms import unsigned_number_input
 
 
+ANIMAL_SORT_ORDERS = {
+    "name_asc": (Lower("name").asc(), "id"),
+    "name_desc": (Lower("name").desc(), "id"),
+    "age_asc": ("age_days", "id"),
+    "age_desc": ("-age_days", "id"),
+    "id_asc": ("animal_id",),
+    "id_desc": ("-animal_id",),
+}
+
+
+def animal_sort(params):
+    sort = params.get("sort")
+    return sort if sort in ANIMAL_SORT_ORDERS else "name_asc"
+
+
 def staff_user(user):
     return user.is_authenticated and (
         user.is_superuser or user.role in {"Employee", "Administrator"}
@@ -149,12 +164,4 @@ def animal_results(params, user):
         qs = qs.filter(age_days__gte=float(data["age_min"]) * 365.25)
     if data.get("age_max") is not None:
         qs = qs.filter(age_days__lte=float(data["age_max"]) * 365.25)
-    order = {
-        "name_asc": (Lower("name").asc(), "id"),
-        "name_desc": (Lower("name").desc(), "id"),
-        "age_asc": ("age_days", "id"),
-        "age_desc": ("-age_days", "id"),
-        "id_asc": ("animal_id",),
-        "id_desc": ("-animal_id",),
-    }.get(params.get("sort"), (Lower("name").asc(), "id"))
-    return qs.order_by(*order), form
+    return qs.order_by(*ANIMAL_SORT_ORDERS[animal_sort(params)]), form

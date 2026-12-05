@@ -82,7 +82,7 @@ from .installation import (
     create_first_admin,
     complete_production_setup,
 )
-from .listing import animal_results, staff_user
+from .listing import animal_results, animal_sort, staff_user
 from .history import record_change, snapshot
 from .photo_batches import (
     cancel_photo_batch,
@@ -270,6 +270,9 @@ def sign_out(request):
 def animals(request):
     qs, form = animal_results(request.GET, request.user)
     page = Paginator(qs, 12).get_page(request.GET.get("page"))
+    sort = animal_sort(request.GET)
+    sort_key, sort_suffix = sort.split("_")
+    direction = "ascending" if sort_suffix == "asc" else "descending"
     return render(
         request,
         "animals.html",
@@ -281,7 +284,16 @@ def animals(request):
             "can_archive": staff_user(request.user),
             "include_archived": staff_user(request.user)
             and request.GET.get("include_archived") == "1",
-            "sort": request.GET.get("sort", "name_asc"),
+            "sort": sort,
+            "sort_columns": {
+                key: {
+                    "key": key,
+                    "label": label,
+                    "next_sort": f"{key}_desc" if sort == f"{key}_asc" else f"{key}_asc",
+                    "direction": direction if sort_key == key else None,
+                }
+                for key, label in (("name", "Name"), ("id", "Animal ID"), ("age", "Age"))
+            },
             "result_view": "rows" if request.GET.get("view") == "rows" else "cards",
         },
     )
@@ -1292,7 +1304,8 @@ def volunteer_hours(request):
         "hours": "hours_total",
         "last": "last_activity",
     }
-    key = orders.get(sort.lstrip("-"), "full_name")
+    sort = normalize_table_sort(sort, orders)
+    key = orders[sort.lstrip("-")]
     volunteers = volunteers.order_by(("-" if sort.startswith("-") else "") + key, "pk")
     page = Paginator(volunteers, 20).get_page(request.GET.get("page"))
     if selected_id is None and page.object_list:
@@ -1321,20 +1334,37 @@ def volunteer_hours(request):
             "volunteers": page.object_list,
             "page_obj": page,
             "sort": sort,
-            "columns": [
-                {"label": label, "next_sort": "-" + key if sort == key else key}
-                for key, label in [
+            "columns": sortable_columns(
+                sort,
+                [
                     ("name", "Volunteer"),
                     ("id", "Volunteer ID"),
                     ("hours", "Total Hours"),
                     ("last", "Last Activity"),
-                ]
-            ],
+                ],
+            ),
             "selected": selected,
             "entries": activity_page(request, selected) if selected else None,
             "form": form,
         },
     )
+
+
+def normalize_table_sort(sort, orders):
+    return sort if sort.lstrip("-") in orders and not sort.startswith("--") else "name"
+
+
+def sortable_columns(sort, columns):
+    active_key = sort.removeprefix("-")
+    direction = "descending" if sort.startswith("-") else "ascending"
+    return [
+        {
+            "label": label,
+            "next_sort": f"-{key}" if sort == key else key,
+            "direction": direction if active_key == key else None,
+        }
+        for key, label in columns
+    ]
 
 
 def filter_users(users, params):
@@ -1368,6 +1398,12 @@ def user_search_options(request):
     )
 
 
+def user_list_return_url(request):
+    list_url = reverse("users")
+    query = request.GET.urlencode()
+    return f"{list_url}?{query}#user-results" if query else f"{list_url}#user-results"
+
+
 @roles("Administrator")
 @require_http_methods(["GET", "HEAD", "POST"])
 @transaction.atomic
@@ -1377,9 +1413,7 @@ def user_editor(request, pk=None):
     form = UserManageForm(
         request.POST if request.method == "POST" else None, instance=instance
     )
-    list_url = reverse("users")
-    query = request.GET.urlencode()
-    return_url = f"{list_url}?{query}#user-results" if query else f"{list_url}#user-results"
+    return_url = user_list_return_url(request)
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
         user.username = user.email.lower()
@@ -1423,7 +1457,8 @@ def manage_users(request):
         "status": "is_active",
         "hours": "hours_total",
     }
-    key = orders.get(sort.lstrip("-"), "full_name")
+    sort = normalize_table_sort(sort, orders)
+    key = orders[sort.lstrip("-")]
     users = users.order_by(("-" if sort.startswith("-") else "") + key, "pk")
     page = Paginator(users, 20).get_page(request.GET.get("page"))
     return render(
@@ -1434,27 +1469,29 @@ def manage_users(request):
             "page_obj": page,
             "sort": sort,
             "roles": User.Role.values,
-            "columns": [
-                {"label": label, "next_sort": "-" + key if sort == key else key}
-                for key, label in [
+            "columns": sortable_columns(
+                sort,
+                [
                     ("name", "Name"),
                     ("email", "Email"),
                     ("role", "Role"),
                     ("status", "Status"),
                     ("hours", "Volunteer hours"),
-                ]
-            ],
+                ],
+            ),
         },
     )
 
 
 @roles("Administrator")
+@require_http_methods(["GET", "HEAD", "POST"])
 @transaction.atomic
 def user_status(request, pk):
     users = User.objects.select_for_update() if request.method == "POST" else User.objects
     target = get_object_or_404(users, pk=pk)
+    return_url = user_list_return_url(request)
     if request.method != "POST":
-        return render(request, "user_status.html", {"target": target})
+        return render(request, "user_status.html", {"target": target, "return_url": return_url})
     if target == request.user:
         messages.error(request, "You cannot deactivate your own account.")
     elif request.POST.get("confirm") != "on":
@@ -1463,7 +1500,7 @@ def user_status(request, pk):
         target.is_active = not target.is_active
         target.save(update_fields=["is_active"])
         messages.success(request, "Account status updated.")
-    return redirect("users")
+    return redirect(return_url)
 
 
 @roles("Administrator")

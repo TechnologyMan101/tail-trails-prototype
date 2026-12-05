@@ -34,7 +34,7 @@ class FreshInstallTests(SimpleTestCase):
             with sqlite3.connect(database) as db:
                 self.assertEqual(
                     db.execute(
-                        "SELECT name FROM django_migrations WHERE app='shelter'"
+                        "SELECT name FROM django_migrations WHERE app='shelter' ORDER BY id"
                     ).fetchall(),
                     [("0001_initial",)],
                 )
@@ -67,10 +67,8 @@ class FreshInstallTests(SimpleTestCase):
                     )
 
     def test_single_initial_schema(self):
-        files = sorted(
-            p.name for p in (settings.BASE_DIR / "shelter/migrations").glob("[0-9]*.py")
-        )
-        self.assertEqual(files, ["0001_initial.py"])
+        migrations = settings.BASE_DIR / "shelter" / "migrations"
+        self.assertEqual(sorted(path.name for path in migrations.glob("[0-9]*.py")), ["0001_initial.py"])
 
     def test_production_wizard_progress_survives_process_restarts(self):
         with tempfile.TemporaryDirectory() as tmp:

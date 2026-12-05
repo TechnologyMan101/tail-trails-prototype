@@ -31,9 +31,9 @@
         <h2 id="photo-group-{{ group.animal.pk }}">{{ group.animal.name }} <small>{{ group.animal.animal_id }} · {{ group.count }} photo{{ group.count|pluralize }}</small></h2>
         <a class="text-link" href="{% url 'animal_edit' group.animal.pk %}">Manage animal’s bank {% include '_icon.html' with icon='right' only %}</a>
       </header>
-      {% if status == 'Pending' and not group.preview_only %}<label class="archive-choice photo-group-select" hidden>
+      {% if status == 'Pending' and not group.preview_only %}<label class="checkbox-option photo-group-select" hidden>
         <input type="checkbox" data-select-photo-group>
-        Select all {{ group.animal.name }} photos on this page ({{ group.photos|length }})
+        <span>Select all {{ group.animal.name }} photos on this page ({{ group.photos|length }})</span>
       </label>{% endif %}
       <div class="submission-photo-grid">
         {% for photo in group.photos %}{% include '_review_photo.html' with preview_only=group.preview_only %}{% endfor %}

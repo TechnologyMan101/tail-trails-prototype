@@ -424,14 +424,69 @@ class TeamTestingTests(EditorTestCase):
         self.assertContains(self.client.get(reverse("users"), {"q": "List Person 01"}), "1 user")
         self.assertNotContains(page, "List Person 22")
 
+    def test_sortable_tables_mark_only_the_current_sort_direction(self):
+        self.client.force_login(self.admin)
+        for route, params, sorts in (
+            ("volunteer_hours", {}, ("hours", "-hours", "invalid")),
+            ("users", {}, ("email", "-email", "invalid")),
+            ("animals", {"view": "rows"}, ("name_asc", "name_desc", "invalid")),
+        ):
+            for sort, direction in zip(sorts, ("ascending", "descending", "ascending")):
+                with self.subTest(route=route, sort=sort):
+                    page = self.client.get(reverse(route), {**params, "sort": sort})
+                    self.assertContains(page, 'aria-sort=', count=1)
+                    self.assertContains(page, f'aria-sort="{direction}"')
+
+    def test_self_deactivation_notice_offers_return_button(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("user_status", args=[self.admin.pk]))
+        self.assertContains(page, "You cannot deactivate your own account.")
+        self.assertContains(
+            page,
+            f'<a class="button ghost" href="{reverse("users")}#user-results">Back to Manage Users</a>',
+            html=True,
+        )
+        self.assertNotContains(page, 'name="confirm"')
+
+    def test_animal_table_sort_headers_match_dropdown_and_row_order(self):
+        self.client.force_login(self.admin)
+        for key, label, ascending in (
+            ("name", "Name", [self.hidden, self.available]),
+            ("id", "Animal ID", [self.available, self.hidden]),
+            ("age", "Age", [self.hidden, self.available]),
+        ):
+            for suffix, direction, other, expected in (
+                ("asc", "ascending", "desc", ascending),
+                ("desc", "descending", "asc", ascending[::-1]),
+            ):
+                sort = f"{key}_{suffix}"
+                with self.subTest(sort=sort):
+                    page = self.client.get(
+                        reverse("animals"), {"view": "rows", "sort": sort, "page": 1}
+                    )
+                    self.assertContains(page, 'aria-sort=', count=1)
+                    self.assertContains(page, f'value="{sort}" selected')
+                    self.assertContains(page, 'data-search-sort-link=', count=3)
+                    self.assertRegex(
+                        page.content.decode(),
+                        rf'<th scope="col" aria-sort="{direction}">\s*'
+                        rf'<a href="\?view=rows&amp;sort={key}_{other}#animal-results" '
+                        rf'data-search-sort-link="{key}">{label}',
+                    )
+                    self.assertEqual(list(page.context["animals"]), expected)
+
     def test_deactivation_requires_explicit_confirmation(self):
         self.client.force_login(self.admin)
-        url = reverse("user_status", args=[self.volunteer.pk])
-        self.assertContains(self.client.get(url), 'name="confirm"')
+        query = "role=Volunteer&sort=-name&page=1"
+        url = reverse("user_status", args=[self.volunteer.pk]) + f"?{query}"
+        return_url = f"{reverse('users')}?{query}#user-results"
+        page = self.client.get(url)
+        self.assertContains(page, 'name="confirm"')
+        self.assertContains(page, f'href="{return_url.replace("&", "&amp;")}"', count=2)
         self.client.post(url)
         self.volunteer.refresh_from_db()
         self.assertTrue(self.volunteer.is_active)
-        self.client.post(url, {"confirm": "on"})
+        self.assertRedirects(self.client.post(url, {"confirm": "on"}), return_url)
         self.volunteer.refresh_from_db()
         self.assertFalse(self.volunteer.is_active)
 

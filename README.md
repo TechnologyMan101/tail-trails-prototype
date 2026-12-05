@@ -6,11 +6,13 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-User management uses dedicated add and edit pages. Staff review tabs and Animal Search layout switches preserve scroll without padding shorter pages. Signed-in navigation includes Home, while sign-in still opens Animal Search. Shared icons use SVGs, and volunteer account settings shows the adjustment and links to My activities. The photo crop discard warning appears below its button. There are no new database migrations.
+User management uses dedicated pages and preserves filters, sorting and pagination after edits and account status changes. The Animal Search table and its Sort by dropdown share the same Name, Animal ID and Age sorts. Volunteer Hours and Manage Users tables show the active sort direction. Each animal or organization crop preview shows its own loading indicator; the photo discard note wraps only when the available width requires it.
+
+New volunteer activity entries accept 0–24 hours, inclusive. Administrator Total Hours adjustments remain separate.
 
 ## Install with Docker Compose
 
-Extract the release into a new directory, then:
+**Fresh install only.** Extract the release into a new directory and use empty `postgres-data/`, `uploads/`, and `data/` folders. Do not point this build at a previous installation’s database or uploads. Keep any previous deployment and its backups separate. Then run:
 
 ```bash
 cd /path/to/tail-trails
@@ -37,9 +39,7 @@ All persistence uses bind-mounted folders next to `docker-compose.yml`; there ar
 
 On Linux, set `TAILTRAILS_UID` and `TAILTRAILS_GID` to match the local folder owner when it differs from `1000:1000`.
 
-## Upgrade an existing installation
-
-To upgrade an existing deployment, back up the database, uploads and `.env`. Stop the Compose services with `docker compose stop`, update the application files in the existing deployment directory, and keep its `.env`, `postgres-data/`, `uploads/` and `data/`. Run `docker compose up --build -d` and check `/healthz` for the new build number. Keep the existing PostgreSQL major version and deployment settings. Upgrade startup preserves the completed setup and applies any pending migrations automatically.
+## Stopping the services
 
 On a full `docker compose stop` or `docker compose down`, the cleanup worker stops first and runs one final sweep of expired animal, branding and transfer uploads while PostgreSQL is still running. Saved uploads and unexpired drafts are not purged. Uvicorn receives the stop signal directly after startup and has up to 60 seconds to drain requests. Compose allows up to 90 seconds per service, including PostgreSQL, before forcing termination. The final sweep requires an orderly stop; it cannot run after a forced kill or power loss. To inspect shutdown logs, use `docker compose stop` before removing containers.
 
@@ -104,7 +104,7 @@ Animal forms enforce these rules in both the browser and server:
 
 Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and Other. Spay/neuter choices are Spayed/Neutered, Not Spayed/Neutered, Nursing and Unknown. House trained offers Yes/No/Unknown or blank. Breed and coat pattern support multiple suggestion chips and custom values, with counts and an explicit no-match state. Color checkboxes are Black, White, Blue/Gray, Red/Orange, Tan, Cream, Brown and Silver. Coat length is Hairless/Short/Medium/Long or blank.
 
-Age uses whole Weeks, or Months/Years with one decimal place. The unit selector is grouped beside the age input; switching to Weeks immediately changes the browser rule and clears a fractional value with an explanation. Weight and height share one Measurements section with two sub-boxes, a single unit selector and live editing conversions. Breed, coat colors and coat pattern use full-width rows to avoid mismatched field heights. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; an activity must be at least 0.01 hours. The stored manual hour adjustment remains signed to support downward total corrections.
+Age uses whole Weeks, or Months/Years with one decimal place. The unit selector is grouped beside the age input; switching to Weeks immediately changes the browser rule and clears a fractional value with an explanation. Weight and height share one Measurements section with two sub-boxes, a single unit selector and live editing conversions. Breed, coat colors and coat pattern use full-width rows to avoid mismatched field heights. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; each activity accepts 0 to 24 hours, inclusive. The stored manual hour adjustment remains signed to support downward total corrections.
 
 ## Animal measurement units
 

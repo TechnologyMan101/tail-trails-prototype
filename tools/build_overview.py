@@ -379,7 +379,7 @@ code("""tail-trails/
 │   ├── branding_images.py   Branding previews, crops and variants
 │   ├── branding_uploads.py  Private single-upload staging and cleanup
 │   ├── diagnostics.py       Read-only system snapshots
-│   ├── migrations/          Initial Django database schema
+│   ├── migrations/          Single initial application schema
 │   └── management/commands/ Demo seed and pending cleanup
 ├── templates/               Server-rendered pages
 ├── static/                  CSS, JavaScript and fallback favicon
@@ -500,7 +500,7 @@ bullets([
     "Only metric measurements are stored. Blank means not provided; zero is a valid recorded value.",
 ])
 head("Validation and installation scope")
-para("Server forms and model validation reject fractional Weeks. Unsigned text controls reject negative typing/pastes and wheel increments. Age, measurements and entered Total Hours permit zero; nursing litter size must be at least 1 and an activity at least 0.01 hours. Interactive input conversion requires JavaScript.")
+para("Server forms and model validation reject fractional Weeks. Unsigned text controls reject negative typing/pastes and wheel increments. Age, measurements and entered Total Hours permit zero; nursing litter size must be at least 1 and each activity accepts 0 to 24 hours, inclusive. Interactive input conversion requires JavaScript.")
 para("On a fresh install, the initial schema creates the tables and permanent deceased-status triggers.", "note")
 
 page("5. Animal photos and branding")
@@ -524,7 +524,7 @@ table(
         ],
         [
             "Cropping",
-            "Upload must succeed first. Every uploaded photo gets a fixed-size image preview with an independent movable/resizable 3 x 3 crop rectangle. Ratio locks follow orientation. Mouse, touch, pen and keyboard are supported.",
+            "Each uploaded photo shows its own loading indicator, then a movable and resizable 3 x 3 crop rectangle. Ratio locks follow orientation. Mouse, touch, pen and keyboard are supported.",
         ],
         [
             "Pending lifetime",
@@ -676,8 +676,8 @@ docker compose up --build -d
 curl http://127.0.0.1:8000/healthz""")
 bullets(
     [
-        "Startup applies pending Django migrations, cleans up expired uploads and runs initialize_instance before starting Uvicorn. It does not automatically seed demo records.",
-        "Existing deployments can upgrade by preserving their database, uploads and .env. This release has no new migrations. See README.md for the steps.",
+        "On first startup Django creates the schema, cleans up expired uploads and runs initialize_instance before starting Uvicorn. It does not automatically seed demo records.",
+        "This build is fresh-install only. Extract into a new directory and start with an empty database and upload storage. Do not reuse a previous deployment’s data directories.",
         "The setup access code is printed in app startup logs while setup is incomplete. Ordinary restarts preserve the selected mode, progress, records and uploads.",
         "README.md documents deployment and configuration. GIT_WORKFLOW.md lists prerequisites by platform and task, with Linux/macOS shell and Windows PowerShell commands for repositories, ZIP imports, tags and deployment.",
     ]
