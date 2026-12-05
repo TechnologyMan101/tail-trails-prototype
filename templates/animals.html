@@ -14,15 +14,15 @@
   <input type="hidden" name="view" value="{{ result_view }}" data-search-view-input>
   <input type="hidden" name="sort" value="{{ sort }}" data-search-sort-input>
   <div class="search-filter-footer">
+    <div class="filter-actions">
+      <button class="button primary">Search</button>
+      <a class="button ghost" href="{% url 'animals' %}?view={{ result_view }}" data-search-clear>Clear</a>
+    </div>
     {% if filter_form.include_archived %}
       {% with field=filter_form.include_archived %}
         <label class="checkbox-option" for="{{ field.id_for_label }}">{{ field }}<span>{{ field.label }}</span></label>
       {% endwith %}
     {% endif %}
-    <div class="filter-actions">
-      <button class="button primary">Search</button>
-      <a class="button ghost" href="{% url 'animals' %}?view={{ result_view }}" data-search-clear>Clear</a>
-    </div>
   </div>
 </form>
 <p class="search-view-message" data-search-view-message role="status" hidden></p>

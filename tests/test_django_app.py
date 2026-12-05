@@ -237,6 +237,10 @@ class TailTrailsTests(EditorTestCase):
         default = self.client.get(reverse("animals"))
         self.assertNotIn(self.available.pk, [a.pk for a in default.context["animals"]])
         self.assertContains(default, 'class="search-filter-footer"')
+        self.assertRegex(
+            default.content.decode(),
+            r'data-search-clear>Clear</a>\s*</div>\s*<label class="checkbox-option" for="id_include_archived">',
+        )
         self.assertContains(default, '<label class="checkbox-option" for="id_include_archived"><input type="checkbox" name="include_archived" value="1" id="id_include_archived"><span>Include archived records</span></label>', html=True)
         included = self.client.get(
             reverse("animals") + "?include_archived=1&sort=name_desc"
