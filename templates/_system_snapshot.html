@@ -1,3 +1,4 @@
+{% load l10n %}
 <section class="detail-card system-card">
   <h2>Release and runtime</h2>
   <dl><dt>Build</dt><dd><code>{{ system.version }}</code></dd><dt>Python</dt><dd>{{ system.server.python }}</dd><dt>Django</dt><dd>{{ system.server.django }}</dd><dt>Time zone</dt><dd>{{ system.time_zone }}</dd></dl>
@@ -13,7 +14,7 @@
 <section class="detail-card system-card">
   <h2>Upload storage</h2>
   <dl><dt>Configured folder</dt><dd><code>{{ system.storage.configured_path }}</code></dd><dt>Measured filesystem</dt><dd><code>{{ system.storage.measured_path }}</code></dd><dt>Total</dt><dd>{{ system.storage.total }}</dd><dt>Used</dt><dd>{{ system.storage.used }}</dd><dt>Free</dt><dd><strong>{{ system.storage.free }}</strong></dd></dl>
-  <label class="usage-label">Disk used <span>{{ system.storage.percent }}%</span><progress max="100" value="{{ system.storage.percent }}">{{ system.storage.percent }}%</progress></label>
+  <label class="usage-label">Disk used <span>{{ system.storage.percent }}%</span><progress max="100" value="{{ system.storage.percent|unlocalize }}">{{ system.storage.percent }}%</progress></label>
 </section>
 
 <section class="detail-card system-card">
@@ -27,7 +28,7 @@
     <dl><dt>Operating system</dt><dd>{{ system.server.operating_system }}</dd><dt>CPU</dt><dd>{{ system.server.cpu_name }}</dd><dt>Logical CPUs</dt><dd>{{ system.server.cpu_count }}</dd><dt>Load averages (1 / 5 / 15 min)</dt><dd>{{ system.server.load_average }}</dd><dt>Kernel uptime</dt><dd>{{ system.server.uptime }}</dd></dl>
     <dl><dt>Process ID</dt><dd>{{ system.server.process_id }}</dd><dt>Process resident memory</dt><dd>{{ system.server.process_memory }}</dd><dt>Memory source</dt><dd>{{ system.server.memory.source }}</dd><dt>Memory used</dt><dd>{{ system.server.memory.used }} of {{ system.server.memory.total }}</dd><dt>Memory available</dt><dd>{{ system.server.memory.available }}</dd></dl>
   </div>
-  <label class="usage-label">Memory used <span>{{ system.server.memory.percent }}%</span><progress max="100" value="{{ system.server.memory.percent }}">{{ system.server.memory.percent }}%</progress></label>
-  <div class="swap-usage"><h3>Swap space</h3><dl><dt>Swap source</dt><dd>{{ system.server.swap.source }}</dd><dt>Total</dt><dd>{{ system.server.swap.total }}</dd><dt>Used</dt><dd>{{ system.server.swap.used }}</dd><dt>Available</dt><dd>{{ system.server.swap.available }}</dd></dl>{% if system.server.swap.enabled %}<label class="usage-label">Swap used <span>{{ system.server.swap.percent }}%</span><progress max="100" value="{{ system.server.swap.percent }}">{{ system.server.swap.percent }}%</progress></label>{% else %}<p class="system-note">Swap is disabled or unavailable.</p>{% endif %}</div>
+  <label class="usage-label">Memory used <span>{{ system.server.memory.percent }}%</span><progress max="100" value="{{ system.server.memory.percent|unlocalize }}">{{ system.server.memory.percent }}%</progress></label>
+  <div class="swap-usage"><h3>Swap space</h3><dl><dt>Swap source</dt><dd>{{ system.server.swap.source }}</dd><dt>Total</dt><dd>{{ system.server.swap.total }}</dd><dt>Used</dt><dd>{{ system.server.swap.used }}</dd><dt>Available</dt><dd>{{ system.server.swap.available }}</dd></dl>{% if system.server.swap.enabled %}<label class="usage-label">Swap used <span>{{ system.server.swap.percent }}%</span><progress max="100" value="{{ system.server.swap.percent|unlocalize }}">{{ system.server.swap.percent }}%</progress></label>{% else %}<p class="system-note">Swap is disabled or unavailable.</p>{% endif %}</div>
   <p class="system-note">CPU, memory, load, uptime, and filesystem values are container-visible snapshots. They may represent container limits or host-kernel values depending on the deployment environment.</p>
 </section>

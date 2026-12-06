@@ -86,7 +86,7 @@ input:disabled,select:disabled,textarea:disabled{background-color:#cdd4cf!import
 .original-download{color:var(--primary);background:#fff;text-align:center}
 .original-download:hover,.original-download:focus-visible{background:var(--brand-wash);text-decoration:underline}
 .original-unavailable{color:var(--muted);background:#f3f5f4;font-weight:600;text-align:center}
-.photo-upload-control{display:grid;gap:8px}.photo-limit-note,.file-selection-message{margin:0;color:var(--muted);font-size:13px}.file-selection-message{min-height:20px}.photo-upload-control input:disabled{cursor:not-allowed;background:#eef1ef;color:#74817c}.upload-progress{display:grid;gap:6px;margin-top:8px;padding:12px;border:1px solid var(--brand-border);border-radius:9px;background:var(--brand-wash)}.upload-progress progress{width:100%;height:14px;accent-color:var(--primary)}.upload-progress span{font-size:13px;color:var(--primary);font-weight:700}.field-error-list{display:grid;gap:6px;margin:8px 0 0;padding:10px 12px 10px 30px;border-radius:8px;background:#fff0ef;color:var(--danger)}.field-error-list li{padding-left:2px}
+.photo-upload-control{display:grid;gap:8px}.photo-limit-note,.file-selection-message{margin:0;color:var(--muted);font-size:13px}.file-selection-message{min-height:20px}.photo-upload-control input:disabled{cursor:not-allowed;background:#eef1ef;color:#74817c}.upload-progress{display:grid;gap:6px;margin-top:8px;padding:12px;border:1px solid var(--brand-border);border-radius:9px;background:var(--brand-wash)}.upload-progress span{font-size:13px;color:var(--primary);font-weight:700}.field-error-list{display:grid;gap:6px;margin:8px 0 0;padding:10px 12px 10px 30px;border-radius:8px;background:#fff0ef;color:var(--danger)}.field-error-list li{padding-left:2px}
 
 /* Volunteer submissions and staff photo review */
 .volunteer-submission-form{display:grid;gap:14px}.candidate-upload{display:grid;gap:8px;padding-top:16px;border-top:1px solid var(--line)}.candidate-upload h3,.candidate-upload p{margin:0}.candidate-upload>p{color:var(--muted);font-size:13px}.submission-card{overflow:hidden}.submission-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin:12px 0 18px}.submission-photo{margin:0;border:1px solid var(--brand-border);border-radius:10px;overflow:hidden;background:var(--photo-tile-surface)}.submission-photo figcaption{padding:9px 10px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.review-photo label{display:flex;align-items:flex-start;gap:8px;padding:10px;font-size:13px;font-weight:700;color:var(--ink)}.review-photo input{width:auto;margin-top:2px}.capacity-note{padding:12px 14px;border:1px solid var(--brand-border);border-radius:9px;background:var(--brand-wash);line-height:1.5}.muted-note,.review-meta{color:var(--muted);font-size:13px}
@@ -94,7 +94,7 @@ input:disabled,select:disabled,textarea:disabled{background-color:#cdd4cf!import
 @media(max-width:430px){.submission-photo-grid{grid-template-columns:1fr}}
 .demo-note code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:1em;color:inherit;background:#0002;border-radius:4px;padding:2px 5px}
 .favicon-preview{display:flex;align-items:center;gap:14px;margin:14px 0 20px;padding:14px;border-radius:10px;background:#fff;border:1px solid var(--line)}.favicon-preview img{width:64px;height:64px;border-radius:12px;object-fit:contain;background:var(--primary)}.favicon-preview div{display:grid;gap:3px}.favicon-preview small{color:var(--muted);line-height:1.4}
-.system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.system-card{min-width:0}.wide-system-card{grid-column:1/-1}.system-card code{overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.92em}.health-state{display:inline-flex;margin:0 0 15px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}.health-state.healthy{color:#176143;background:#e5f2ec}.health-state.unhealthy{color:var(--danger);background:#fff0ef}.system-error{padding:10px;border-radius:8px;color:var(--danger);background:#fff0ef;overflow-wrap:anywhere}.system-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}.usage-label{display:grid!important;grid-template-columns:1fr auto!important;gap:7px!important;margin-top:15px}.usage-label progress{grid-column:1/-1;width:100%;height:14px;accent-color:var(--primary)}.system-note{margin:14px 0 0;color:var(--muted);font-size:12px}.system-card dl{grid-template-columns:minmax(120px,165px) minmax(0,1fr)}
+.system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.system-card{min-width:0}.wide-system-card{grid-column:1/-1}.system-card code{overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.92em}.health-state{display:inline-flex;margin:0 0 15px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}.health-state.healthy{color:#176143;background:#e5f2ec}.health-state.unhealthy{color:var(--danger);background:#fff0ef}.system-error{padding:10px;border-radius:8px;color:var(--danger);background:#fff0ef;overflow-wrap:anywhere}.system-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}.usage-label{display:grid!important;grid-template-columns:1fr auto!important;gap:7px!important;margin-top:15px}.usage-label progress{grid-column:1/-1}.system-note{margin:14px 0 0;color:var(--muted);font-size:12px}.system-card dl{grid-template-columns:minmax(120px,165px) minmax(0,1fr)}
 @media(max-width:800px){.system-grid,.system-columns{grid-template-columns:1fr}.wide-system-card{grid-column:auto}}
 .system-refresh-control{display:grid;grid-template-columns:auto minmax(155px,auto);align-items:center;gap:5px 10px;min-width:230px}.system-refresh-control label{font-size:12px;font-weight:700;color:var(--muted)}.system-refresh-control select{grid-column:2;padding-block:8px}.system-refresh-status{grid-column:1/-1;text-align:right;color:var(--muted);font-size:12px}
 
@@ -357,6 +357,28 @@ form[data-edit-lease-url] [aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 .photo-preview-button>.photo-unavailable,.photo-manager-card>.photo-unavailable{background:var(--photo-tile-preview)}
 .photo-manager-card .original-unavailable,.submission-photo .original-unavailable{background:var(--photo-tile-muted)}
 input[type=checkbox],input[type=radio]{accent-color:var(--primary)}
+
+/* Keep the native value and label, but draw the same track and fill in each engine. */
+progress{
+  appearance:none;
+  -webkit-appearance:none;
+  display:block;
+  width:100%;
+  height:14px;
+  overflow:hidden;
+  border:0;
+  border-radius:999px;
+  background:color-mix(in srgb, var(--primary) 18%, transparent);
+}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:var(--primary);border-radius:inherit}
+progress::-moz-progress-bar{background:var(--primary);border-radius:inherit}
+@media(forced-colors:active){
+  progress{appearance:auto;-webkit-appearance:auto;overflow:revert;border-radius:revert;background:revert}
+  progress::-webkit-progress-bar{background:revert}
+  progress::-webkit-progress-value{background:revert;border-radius:revert}
+  progress::-moz-progress-bar{background:revert;border-radius:revert}
+}
 @supports (color: oklch(from #444 clamp(0.34, l, 0.47) c h)){
   :root{
     --banner-panel:oklch(from color-mix(in oklch, var(--primary) 72%, #171923) clamp(0.34, l, 0.47) c h);

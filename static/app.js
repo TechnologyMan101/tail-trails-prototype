@@ -460,6 +460,7 @@ const initializePhotoEditor = (photoEditor) => {
     formData.set('photo_duplicates_skipped', selected.skipped);
     if (!fileCount) formData.delete('upload_token');
     uploadStatus.hidden = false;
+    progress.value = 0;
     progress.hidden = !fileCount;
     uploadStatus.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 
@@ -472,7 +473,6 @@ const initializePhotoEditor = (photoEditor) => {
       try{
         const transfer=await window.TailUploads.uploadFiles(selected.files,{csrf,signal:controller.signal,allowConsumedToken:$('[name="upload_token"]',photoEditor)?.value,onProgress:({confirmed,total,retry,processing,remainingSeconds})=>{
           progress.value=total?Math.floor(100*confirmed/total):0;
-          uploadLabel.textContent=`Overall upload progress for ${fileCount} ${fileNoun}`;
           const minutes=remainingSeconds!==null?Math.ceil(remainingSeconds/60):null;
           message.textContent=processing?'All file bytes received. Checking images…':retry?`Connection interrupted. Retry ${retry} of 3; confirmed progress is kept.`:`Overall upload: ${progress.value}% confirmed across ${fileCount} ${fileNoun}.${minutes!==null?` Temporary upload expires in about ${minutes} minutes.`:''}`;
         }});

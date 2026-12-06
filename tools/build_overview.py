@@ -703,7 +703,7 @@ para(
     "An administrator-only read-only page reports build/Python/Django versions, timezone, database connectivity/latency/migration, upload path and disk space, upload chunk size, private and public photo limits, CPU name/logical count/load, uptime, process memory, RAM and swap. Memory/storage use IEC units such as GiB and TiB. Values are container-visible and may reflect cgroup limits or host-kernel values."
 )
 para(
-    "Authenticated Server-Sent Events update cards without full page refresh. The refresh menu offers 1, 2 or 5 seconds, defaulting to 5; it retains the interval in the URL, pauses in hidden tabs and reconnects after interruptions. A static snapshot remains available without JavaScript."
+    "Authenticated Server-Sent Events update cards without full page refresh. The refresh menu offers 1, 2 or 5 seconds, defaulting to 5. A static snapshot remains available without JavaScript. Usage and upload bars share a tinted track and a theme-colored fill that stays steady on hover."
 )
 head("Release checks and maintenance")
 head("Release verification")

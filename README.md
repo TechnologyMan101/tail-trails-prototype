@@ -6,6 +6,8 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+System information and photo upload bars use the same theme-colored fill and a lightly tinted track. They do not change on hover and retain native rendering in forced-colors mode.
+
 Public and signed-in Animal Search use the same subtitle. Homepage cards, the homepage branding preview, and public search cards omit redundant status badges; signed-in search keeps them. The sign-in welcome panel identifies staff and volunteer accounts without listing internal workflows.
 
 Signed-in volunteers and staff use the same Animal Search filters, including Status and **Include archived records**. That checkbox follows Clear until the filter panel is too narrow, then moves above Search and Clear. Volunteers can read archived profiles and their published photos, but cannot submit updates to archived records or access staff-only details. The result count and Cards/Table or List buttons don’t break across lines; the sort form moves to the next row when needed. Labeled icon buttons use consistent icon-to-text spacing.

@@ -14,6 +14,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
+from django.utils.translation import override
 from PIL import Image
 from shelter.branding import favicon_urls
 from shelter.diagnostics import format_bytes
@@ -1494,6 +1495,21 @@ class TailTrailsTests(EditorTestCase):
         page = self.client.get(reverse("system_information"))
         self.assertContains(page, "25 MiB")
         self.assertContains(page, "520 MiB")
+
+    def test_system_progress_values_use_html_decimal_format(self):
+        self.login(self.admin)
+        snapshot = {
+            "storage": {"percent": 12.5},
+            "server": {
+                "memory": {"percent": 37.5},
+                "swap": {"enabled": True, "percent": 50.5},
+            },
+        }
+        with override("de"), patch("shelter.views.system_snapshot", return_value=snapshot):
+            page = self.client.get(reverse("system_information"))
+        for percent in (12.5, 37.5, 50.5):
+            with self.subTest(percent=percent):
+                self.assertContains(page, f'<progress max="100" value="{percent}">')
 
     def test_system_information_uses_an_admin_only_sse_stream(self):
         self.login(self.admin)
