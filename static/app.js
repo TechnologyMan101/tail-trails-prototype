@@ -814,7 +814,8 @@ const createSelectionCropper = ({stage, image, selection, cropInput, ratio, maxW
       const width = shell.clientWidth;
       if (width === lastWidth) return;
       lastWidth = width;
-      if (ready && width) layout(true);
+      // A photo can finish loading while its card is hidden on another step.
+      if (width) layout(true);
     }).observe(shell);
   }
   return {layout, setRatio, setLoading};

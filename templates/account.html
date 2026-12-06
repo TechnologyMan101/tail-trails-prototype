@@ -1,21 +1,41 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="page-head"><div><span class="eyebrow">Your account</span><h1>Account settings</h1><p>Update your contact information or password.</p></div></div>
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Your account</span>
+    <div class="account-heading">
+      <h1>Account settings</h1>
+      <span class="account-role-badge">Role: {{ user.role }}</span>
+    </div>
+    <p>Update your contact information or password.</p>
+  </div>
+</div>
 <form class="account-grid" method="post">
   {% csrf_token %}
-  <section class="form-section"><h2>Personal information</h2>{{ form.as_p }}</section>
-  <section class="form-section">
-    <h2>Account role</h2>
-    <label>Assigned role<input value="{{ user.role }}" disabled></label>
-    {% if user.role == 'Volunteer' %}
-      <div class="hours-readout">
-        <strong>{{ user.total_hours|floatformat:2 }}</strong>
-        <span>Total volunteer hours</span>
-        <p>Manual adjustment: {{ user.manual_adjustment|floatformat:2 }} hours</p>
-        <a class="text-link" href="{% url 'my_activities' %}">My activities {% include '_icon.html' with icon='right' only %}</a>
-      </div>
-    {% endif %}
+  {% if form.non_field_errors %}<div class="flash error account-form-wide" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="form-section" aria-labelledby="account-personal-heading">
+    <h2 id="account-personal-heading">Personal information</h2>
+    {% include '_account_field.html' with field=form.full_name only %}
+    {% include '_account_field.html' with field=form.email only %}
+    {% include '_account_field.html' with field=form.phone only %}
   </section>
-  <div class="form-footer wide"><a class="button ghost" href="{% url 'animals' %}">Cancel</a><button class="button primary">Save changes</button></div>
+  <section class="form-section" aria-labelledby="account-password-heading">
+    <h2 id="account-password-heading">Change password</h2>
+    <p class="field-help">Leave these fields blank to keep your current password.</p>
+    {% include '_account_field.html' with field=form.current_password only %}
+    {% include '_account_field.html' with field=form.new_password only %}
+    {% include '_account_field.html' with field=form.confirm_password only %}
+  </section>
+  <div class="form-footer account-form-wide"><a class="button ghost" href="{% url 'animals' %}">Cancel</a><button class="button primary">Save changes</button></div>
 </form>
+{% if user.role == 'Volunteer' %}
+  <section class="form-section account-hours" aria-labelledby="account-hours-heading">
+    <h2 id="account-hours-heading">Volunteer hours</h2>
+    <div class="account-hours-summary">
+      <div><strong>{{ user.total_hours|floatformat:2 }} hours</strong><span>Total volunteer hours</span></div>
+      <p>Manual adjustment: {{ user.manual_adjustment|floatformat:2 }} hours</p>
+      <a class="text-link" href="{% url 'my_activities' %}">My activities {% include '_icon.html' with icon='right' only %}</a>
+    </div>
+  </section>
+{% endif %}
 {% endblock %}

@@ -752,13 +752,13 @@ class UserManageForm(forms.ModelForm):
 class AccountForm(forms.ModelForm):
     phone = PhoneField()
     current_password = forms.CharField(
-        widget=forms.PasswordInput, required=False, strip=False
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}), required=False, strip=False
     )
     new_password = forms.CharField(
-        widget=forms.PasswordInput, required=False, strip=False
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}), required=False, strip=False
     )
     confirm_password = forms.CharField(
-        widget=forms.PasswordInput, required=False, strip=False
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}), required=False, strip=False
     )
 
     def __init__(self, *args, **kwargs):

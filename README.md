@@ -6,6 +6,8 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+Account settings now uses a role badge, separate personal information and password sections, and a read-only hours summary for volunteers. Organization previews keep their selected layout and scale uniformly on resize. Crop stages stay within their containers when rotating, and staff-only profile tables visually separate the heading, labels, and values.
+
 System information shows the last update time with seconds. Editors release their lock before following same-tab links, including the header and sidebar.
 
 Page-heading buttons such as Add new user keep their labels on one line and move below the heading when needed. The header login button keeps its text color on hover. Live System information updates preserve scroll by updating the existing cards instead of replacing them.

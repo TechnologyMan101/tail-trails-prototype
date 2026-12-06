@@ -125,6 +125,17 @@ class ActivityFeaturesTests(EditorTestCase):
             self.client.get(reverse("account")), "Total volunteer hours"
         )
 
+    def test_account_heading_role_and_common_form_sections(self):
+        for user in (self.admin, self.employee, self.volunteer):
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                page = self.client.get(reverse("account"))
+                self.assertContains(page, f'<span class="account-role-badge">Role: {user.role}</span>', html=True)
+                self.assertContains(page, "Personal information")
+                self.assertContains(page, "Change password")
+                self.assertNotContains(page, "Assigned role")
+                self.assertContains(page, "Save changes", count=1)
+
     def test_volunteer_account_links_to_activities_and_shows_adjustment(self):
         self.volunteer.manual_adjustment = Decimal("-2.50")
         self.volunteer.save(update_fields=["manual_adjustment"])
@@ -132,6 +143,7 @@ class ActivityFeaturesTests(EditorTestCase):
         page = self.client.get(reverse("account"))
         self.assertContains(page, "Manual adjustment: -2.50 hours")
         self.assertContains(page, f'class="text-link" href="{reverse("my_activities")}"')
+        self.assertRegex(page.content.decode(), r'</form>\s*<section class="form-section account-hours"')
         self.client.force_login(self.employee)
         self.assertNotContains(self.client.get(reverse("account")), "Manual adjustment:")
 

@@ -69,6 +69,8 @@ Tail Trails is a Django 5.2 / Python 3.14 application with PostgreSQL, server-re
 - Reuse keyboard-accessible filter suggestions across the review queue, animal name and breed search, Volunteer hours, and Manage users. Match each search's visibility and filters. Account suggestions are administrator-only; Volunteer hours suggestions are staff-only and limited to volunteers.
 - In all staff photo review statuses, paginate groups by animal. Groups with more than three photos show a View all tile and open a paginated per-animal queue. Keep full filenames available in the photo viewer and maintain readable, aligned cards.
 - On narrow phones, keep the organization form within the viewport and use the expanded preview on demand. Default that preview to Mobile when opening Organization settings on a phone.
+- Keep one Account settings layout for all roles: a readable role badge beside the title, separate personal information and password sections, and one save row. Keep the volunteer-only total, adjustment, and My activities link in a read-only summary outside the form.
+- Keep preview layout widths fixed for each mode and scale the painted preview uniformly. Re-measure the frame and crop stages after rotation without changing the chosen preview mode or crop coordinates. Keep the staff profile table header and value rows visually distinct from the section heading.
 - The installed PWA uses the website’s sign-in flow and access rules. Serve installation over HTTPS, with localhost available for browser tests. Cache only the generic offline retry screen. Keep records, media, authentication, writes and uploads on the normal network path.
 
 ## First-run setup

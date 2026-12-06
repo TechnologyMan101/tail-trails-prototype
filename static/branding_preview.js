@@ -9,9 +9,16 @@
   const close = document.querySelector('[data-branding-preview-close]');
 
   const resize = () => {
+    const available = frame.clientWidth;
+    if (!available) return;
     const width = preview.dataset.previewMode === 'mobile' ? 390 : 1100;
     preview.style.width = `${width}px`;
-    if (frame.clientWidth) preview.style.zoom = Math.min(1, frame.clientWidth / width);
+    const scale = Math.min(1, available / width);
+    // Scale the painted preview, not its layout or container-query width.
+    const height = Math.ceil(preview.offsetHeight * scale);
+    preview.style.transform = `scale(${scale})`;
+    preview.style.left = `${Math.max(0, (available - width * scale) / 2)}px`;
+    frame.style.height = `${height}px`;
   };
 
   switcher.addEventListener('click', event => {
@@ -23,7 +30,22 @@
     });
     resize();
   });
-  new ResizeObserver(resize).observe(frame);
+  let scheduled;
+  const scheduleResize = () => {
+    if (scheduled !== undefined) return;
+    scheduled = requestAnimationFrame(() => {
+      scheduled = undefined;
+      resize();
+    });
+  };
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(scheduleResize);
+    observer.observe(frame);
+    observer.observe(preview);
+  }
+  preview.addEventListener('load', scheduleResize, true);
+  window.addEventListener('resize', scheduleResize);
+  window.visualViewport?.addEventListener('resize', scheduleResize);
   const defaultMode = window.matchMedia('(max-width:680px)').matches ? 'mobile' : 'desktop';
   switcher.querySelector(`[data-preview-mode="${defaultMode}"]`).click();
   resize();
