@@ -22,7 +22,7 @@
 {% endif %}
 <form class="stack-form animal-editor" method="post" action="{{ editor_url }}" enctype="multipart/form-data" data-photo-editor data-max-files="20" data-max-photo-bytes="{{ max_photo_bytes }}" {% if animal %}data-photo-duplicates-url="{% url 'photo_duplicates' animal.pk %}"{% endif %} {% include '_edit_lease_attrs.html' %}>
   {% csrf_token %}{% include '_edit_lease_token.html' %}<input type="hidden" name="upload_token" value="{{ request.POST.upload_token }}">{% include '_staged_upload.html' %}<input type="hidden" name="photo_duplicates_skipped" value="{{ photo_duplicates_skipped|default:0 }}">
-  {% if form.errors %}<div class="flash error wide" role="alert" tabindex="-1" data-animal-errors><strong>The profile was not saved. Please correct the following:</strong><ul>{% for field in form %}{% for error in field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if form.errors %}<div class="flash error wide" role="alert" tabindex="-1" data-animal-errors><strong>The profile was not saved. Please correct the following:</strong><ul>{% for field in form %}{% for error in field.errors %}<li{% if field.name == 'photos' %} data-photo-field-error-summary{% endif %}><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>{% endfor %}{% endfor %}{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
   {% for field in form %}
     {% if field.name == 'breed' %}
       {% include '_animal_field.html' with field=field wide=True %}
@@ -61,7 +61,7 @@
     <p>Store up to 20 photos in this animal’s private bank. Select up to five to show on the public profile and choose one of those as the cover. Uploads start unpublished.</p>
     <div class="photo-upload-control" data-photo-upload-control>
       {{ form.photos }}
-      {% if animal and animal.photos.count >= 20 %}<p class="photo-limit-note" role="status">Bank full: delete a photo and save before uploading another.</p>{% else %}<p class="photo-limit-note">{{ animal.photos.count|default:0 }} of 20 bank spaces currently used.</p>{% endif %}
+      {% if animal and animal.photos.count >= 20 %}<p class="photo-limit-note" role="status">The photo bank is full. Delete a photo and save before uploading another.</p>{% else %}<p class="photo-limit-note">This profile uses {{ animal.photos.count|default:0 }} of its 20 photo spaces.</p>{% endif %}
       <p class="file-selection-message" data-file-selection-message aria-live="polite">No new photos selected.</p>
       <div class="upload-progress" data-upload-status hidden>
         <label for="photo-upload-progress" data-upload-label>Overall upload progress</label>
@@ -69,7 +69,7 @@
         <span data-upload-message role="status" aria-live="polite"></span>
       </div>
     </div>
-    {% if form.photos.errors %}<ul class="field-error-list" role="alert">{% for error in form.photos.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+    {% include '_photo_field_errors.html' with field=form.photos only %}
 
 
     <p class="field-help" data-public-selection-count aria-live="polite">Select up to five public photos.</p>

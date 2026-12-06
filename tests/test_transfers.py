@@ -108,7 +108,7 @@ class TransferTests(EditorTestCase):
         )
         response = self.client.post(reverse("animal_new"), data)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "will not upload twice")
+        self.assertContains(response, "You won’t need to upload the same images again.")
         self.assertFalse(Animal.objects.filter(name="Chunked intake").exists())
         data["vaccination_status"] = "Unknown"
         with self.captureOnCommitCallbacks(execute=True):
@@ -232,6 +232,40 @@ class TransferTests(EditorTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             call_command("cleanup_photo_batches", verbosity=0)
         self.assertFalse(UploadTransfer.objects.filter(pk=other.pk).exists())
+
+    def test_upload_errors_explain_recovery_without_protocol_details(self):
+        self.client.force_login(self.employee)
+        malformed = self.client.post(reverse("upload_start"), "{", content_type="application/json")
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(
+            malformed.json()["error"],
+            "We couldn’t read the upload request. Select your files again and retry.",
+        )
+        state = self.start().json()
+        corrupt = self.send(state, digest="0" * 64)
+        self.assertEqual(corrupt.status_code, 409)
+        self.assertEqual(
+            corrupt.json()["error"],
+            "Part of the upload didn’t arrive intact. Try again with the same files.",
+        )
+        self.assertEqual(self.send(state).status_code, 200)
+
+    def test_unavailable_upload_shows_discard_recovery_in_both_editors(self):
+        token = uuid.uuid4()
+        for user, url, data in (
+            (self.employee, reverse("animal_new"), {"name": "Keep profile name"}),
+            (self.volunteer, reverse("submit_update", args=[self.available.pk]), {"notes": "Keep volunteer note"}),
+        ):
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                response = self.client.post(url, {**data, "upload_token": str(token)})
+                self.assertContains(response, "These temporary images can’t be used.")
+                self.assertContains(response, 'class="capacity-note wide staged-upload"')
+                self.assertContains(response, 'id="id_photos_error" role="alert" data-photo-field-errors')
+                self.assertContains(response, next(iter(data.values())))
+                discard = self.client.post(reverse("upload_discard", args=[token]))
+                self.assertEqual(discard.status_code, 410)
+                self.assertIn("expired or is unavailable", discard.json()["error"])
 
     def test_incomplete_and_invalid_decoded_files_cannot_be_saved(self):
         self.client.force_login(self.employee)

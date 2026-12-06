@@ -6,7 +6,9 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-System information and photo upload bars use the same theme-colored fill and a lightly tinted track. They do not change on hover and retain native rendering in forced-colors mode.
+System information and photo upload bars share a 12 px track with a subtle outline and a steady theme-colored fill. They retain native rendering in forced-colors mode. Photo-upload errors use the full editor width. Discarding a temporary upload clears its notice and photo errors without clearing other form entries.
+
+Native date inputs stay within their field boxes, and grouped and standalone checkboxes use consistent sizing and focus. Restricted information uses neutral backgrounds, dark text, and an accent edge. Public animal profiles omit the redundant Available badge. Feedback uses plain sentences for success, progress, empty results, and recovery.
 
 Public and signed-in Animal Search use the same subtitle. Homepage cards, the homepage branding preview, and public search cards omit redundant status badges; signed-in search keeps them. The sign-in welcome panel identifies staff and volunteer accounts without listing internal workflows.
 

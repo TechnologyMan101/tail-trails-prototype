@@ -836,7 +836,7 @@ class TailTrailsTests(EditorTestCase):
         self.assertNotIn("branding_upload_session", self.client.session)
         self.assertFalse(BrandingUploadSession.objects.exists())
         page = self.client.get(response.json()["redirect_url"])
-        self.assertContains(page, "Organization settings saved.")
+        self.assertContains(page, "Your organization settings were saved.")
         self.assertContains(page, "Saved branding")
         self.assertContains(page, "data-branding-session hidden")
         self.assertContains(page, 'data-crop-selection hidden tabindex="0"', count=3)
@@ -1050,7 +1050,7 @@ class TailTrailsTests(EditorTestCase):
         self.login(self.employee)
         page = self.client.get(reverse("animal_edit", args=[self.available.pk]))
         self.assertTrue(page.context["form"].fields["photos"].widget.attrs["disabled"])
-        self.assertContains(page, "Bank full")
+        self.assertContains(page, "The photo bank is full. Delete a photo and save before uploading another.")
 
     def test_selecting_two_photos_with_nineteen_existing_keeps_server_error(self):
         for n in range(17):

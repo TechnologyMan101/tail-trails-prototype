@@ -81,9 +81,9 @@ const response = (ids, {page=1, count=ids.length, has_previous=false, has_next=f
   race.requests[0].resolve(response([1])); await settle();
   assert.equal(race.options.children[1].children[0].textContent, 'Animal 2', 'Late responses cannot replace newer matches');
   race.query.value='none'; race.query.fire('input'); race.runTimers(); race.requests[2].resolve(response([])); await settle();
-  assert.match(race.message.textContent, /No matching animals/); assert.equal(race.options.children.length, 1);
+  assert.match(race.message.textContent, /No animals with submissions match your search/); assert.equal(race.options.children.length, 1);
   race.query.value='failure'; race.query.fire('input'); race.runTimers(); race.requests[3].reject(new Error('offline')); await settle();
-  assert.match(race.message.textContent, /Could not load suggestions/); assert.equal(race.query.value,'failure'); assert.equal(race.id.value,'');
+  assert.match(race.message.textContent, /couldn’t load suggestions/); assert.equal(race.query.value,'failure'); assert.equal(race.id.value,'');
 
   const outside = setup(); outside.query.fire('focus');
   await outside.document.fire('pointerdown', {target:new Element()}); assert.equal(outside.results.hidden, true);

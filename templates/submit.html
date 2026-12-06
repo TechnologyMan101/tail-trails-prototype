@@ -28,7 +28,7 @@
     {% endif %}{% endfor %}
     <section class="candidate-upload">
       <h3>Candidate photos</h3>
-      <p>You may submit up to 20 candidate photos. Staff review photos separately from your written suggestions. Approved photos enter the animal’s private bank; staff choose which appear publicly. Submissions do not reserve bank space.</p>
+      <p>You may submit up to 20 candidate photos. Staff review photos separately from your written suggestions. Approved photos go into the animal’s private photo bank. Staff choose which photos appear on the public profile. Submissions do not reserve bank space.</p>
       <div class="photo-upload-control" data-photo-upload-control>
         <label for="{{ form.photos.id_for_label }}">Photos</label>{{ form.photos }}<small>{{ form.photos.help_text }}</small>
         <p class="file-selection-message" data-file-selection-message aria-live="polite">No new photos selected.</p>
@@ -38,7 +38,7 @@
           <span data-upload-message role="status" aria-live="polite"></span>
         </div>
       </div>
-      {% if form.photos.errors %}<ul class="field-error-list" role="alert">{% for error in form.photos.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+      {% include '_photo_field_errors.html' with field=form.photos only %}
     </section>
     <div class="form-footer"><a class="button ghost" href="{% url 'animal_profile' animal.pk %}">Cancel</a><button class="button primary" type="submit">Submit for review</button></div>
   </form>

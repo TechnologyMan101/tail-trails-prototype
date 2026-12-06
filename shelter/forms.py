@@ -130,17 +130,17 @@ class AnimalForm(forms.ModelForm):
         required=False,
         label="Coat colors",
         choices=[(s, s) for s in COLORS],
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checkbox-grid"}),
     )
     temperament = forms.MultipleChoiceField(
         required=False,
         choices=[(v, v) for v in TEMPERAMENTS],
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checkbox-grid"}),
     )
     good_with = forms.MultipleChoiceField(
         required=False,
         choices=[(v, v) for v in GOOD_WITH],
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checkbox-grid"}),
     )
     fleas_status = forms.ChoiceField(
         label="Fleas",
@@ -275,10 +275,10 @@ class AnimalForm(forms.ModelForm):
             ]
         self.fields[
             "weight"
-        ].help_text = "Kilograms; up to three decimal places (0.001 kg = 1 g)."
+        ].help_text = "Enter kilograms with up to three decimal places (0.001 kg = 1 g)."
         self.fields[
             "height"
-        ].help_text = "Centimeters; one decimal place (0.1 cm = 1 mm)."
+        ].help_text = "Enter centimeters with one decimal place (0.1 cm = 1 mm)."
         value = lambda name: (
             self.data.get(name, "")
             if self.is_bound
@@ -517,12 +517,12 @@ class SubmissionForm(forms.ModelForm):
     temperament = forms.MultipleChoiceField(
         required=False,
         choices=[(v, v) for v in TEMPERAMENTS],
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checkbox-grid"}),
     )
     good_with = forms.MultipleChoiceField(
         required=False,
         choices=[(v, v) for v in GOOD_WITH],
-        widget=forms.CheckboxSelectMultiple(attrs={"class": "coat-color-options"}),
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checkbox-grid"}),
     )
     photos = MultipleFileField(
         required=False,
@@ -593,7 +593,7 @@ class OrganizationForm(forms.ModelForm):
     logo_upload = forms.FileField(
         required=False,
         label="Logo",
-        help_text=f"JPG, PNG, or static SVG (SVG up to 512 KiB), up to {settings.BRANDING_MAX_SIZE_MB} MiB. Select a square crop; transparency is preserved.",
+        help_text=f"JPG, PNG, or static SVG (SVG up to 512 KiB), up to {settings.BRANDING_MAX_SIZE_MB} MiB. Select a square crop. Transparent areas will stay transparent.",
         widget=forms.FileInput(attrs={"accept": BRANDING_ACCEPT["logo"]}),
     )
     banner_upload = forms.FileField(
@@ -709,7 +709,7 @@ class UserManageForm(forms.ModelForm):
         decimal_places=2,
         required=False,
         widget=unsigned_number_input(2),
-        help_text="Replaces the displayed total. Recorded activities are preserved; the difference is stored as a manual adjustment.",
+        help_text="Replaces the displayed total. Recorded activities stay unchanged. The difference is saved as a manual adjustment.",
     )
 
     def __init__(self, *args, **kwargs):

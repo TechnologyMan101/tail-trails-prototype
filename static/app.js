@@ -345,12 +345,10 @@ const initializePhotoEditor = (photoEditor) => {
   updatePublished();
 
   const photoInput = $('[name="photos"]', photoEditor);
-  $('[data-discard-transfer]',photoEditor)?.addEventListener('click',async()=>{
-    const token=$('[name="upload_token"]',photoEditor), status=$('[data-discard-transfer-status]',photoEditor);
-    try{await window.TailUploads.jsonRequest(`/uploads/${token.value}/discard`,{method:'POST',csrf:$('[name="csrfmiddlewaretoken"]',photoEditor)?.value});token.value='';if(photoInput)photoInput.value='';if(skippedInput)skippedInput.value='0';updateSelectionMessage();status.textContent='Only the temporary images were discarded. Your form fields are kept.';}
-    catch(error){status.textContent=error.message;}
-  });
-
+  const uploadToken = $('[name="upload_token"]', photoEditor);
+  const stagedBox = $('[data-staged-upload]', photoEditor);
+  const discardButton = $('[data-discard-transfer]', photoEditor);
+  const discardStatus = $('[data-discard-transfer-status]', photoEditor);
   const selectionMessage = $('[data-file-selection-message]', photoEditor);
 
   const formatBytes = (bytes) => {
@@ -359,15 +357,17 @@ const initializePhotoEditor = (photoEditor) => {
   };
   let selectionController;
   let photoSelection;
+  let discardingPhotos = false;
+  let submittingPhotos = false;
   const csrf = $('[name="csrfmiddlewaretoken"]', photoEditor)?.value;
   const skippedInput = $('[name="photo_duplicates_skipped"]', photoEditor);
   const updateSelectionMessage = () => {
     selectionController?.abort();
     selectionController = new AbortController();
     const {signal} = selectionController;
+    photoSelection = null;
     if (!photoInput || !selectionMessage || photoInput.disabled || !window.crypto?.subtle) return;
     const files = [...photoInput.files];
-    photoSelection = null;
     if (!files.length) {
       selectionMessage.textContent = 'No new photos selected.';
       return;
@@ -403,10 +403,53 @@ const initializePhotoEditor = (photoEditor) => {
         : `Unfinished upload found (${formatBytes(match.confirmed)} of ${formatBytes(match.total)} uploaded). Save to resume.`);
     });
   };
-  photoInput?.addEventListener('change', () => {
-    const token = $('[name="upload_token"]', photoEditor);
-    if (token) token.value = '';
+  const clearStagedUpload = () => {
+    if (uploadToken) uploadToken.value = '';
     if (skippedInput) skippedInput.value = '0';
+    if (stagedBox) stagedBox.hidden = true;
+    const fieldErrors = $('[data-photo-field-errors]', photoEditor);
+    if (fieldErrors && photoInput) {
+      photoInput.removeAttribute('aria-invalid');
+      const descriptions = (photoInput.getAttribute('aria-describedby') || '').split(/\s+/)
+        .filter(id => id && id !== fieldErrors.id);
+      if (descriptions.length) photoInput.setAttribute('aria-describedby', descriptions.join(' '));
+      else photoInput.removeAttribute('aria-describedby');
+    }
+    fieldErrors?.remove();
+    $$('[data-photo-field-error-summary]', photoEditor).forEach(item => item.remove());
+    const summary = $('[data-animal-errors]', photoEditor);
+    if (summary && !$('li', summary)) summary.hidden = true;
+  };
+  discardButton?.addEventListener('click', async () => {
+    if (discardingPhotos || submittingPhotos) return;
+    discardingPhotos = true;
+    discardButton.disabled = true;
+    discardStatus.hidden = true;
+    const inputWasDisabled = photoInput?.disabled;
+    if (photoInput) photoInput.disabled = true;
+    try {
+      if (uploadToken?.value) {
+        await window.TailUploads.jsonRequest(`/uploads/${encodeURIComponent(uploadToken.value)}/discard`, {method:'POST', csrf});
+      }
+    } catch (error) {
+      if (![404, 410].includes(error.status)) {
+        discardStatus.textContent = error.status === 409 ? error.message : 'Could not discard the temporary photos. Please try again.';
+        discardStatus.hidden = false;
+        return;
+      }
+    } finally {
+      discardingPhotos = false;
+      discardButton.disabled = false;
+      if (photoInput) photoInput.disabled = inputWasDisabled;
+    }
+    clearStagedUpload();
+    if (photoInput) photoInput.value = '';
+    updateSelectionMessage();
+    if (selectionMessage) selectionMessage.textContent = 'No new photos selected.';
+    photoInput?.focus();
+  });
+  photoInput?.addEventListener('change', () => {
+    clearStagedUpload();
     updateSelectionMessage();
   });
   coverChoices.forEach((choice) => choice.addEventListener('change', () => {
@@ -426,9 +469,8 @@ const initializePhotoEditor = (photoEditor) => {
     const published = $(`[name="publish_photo"][value="${choice.value}"]`, photoEditor); if (published) published.checked = false; updatePublished();
   }));
 
-  let submittingPhotos = false;
   photoEditor.addEventListener('submit', async (event) => {
-    if (submittingPhotos) {
+    if (submittingPhotos || discardingPhotos) {
       event.preventDefault();
       return;
     }
@@ -474,12 +516,25 @@ const initializePhotoEditor = (photoEditor) => {
         const transfer=await window.TailUploads.uploadFiles(selected.files,{csrf,signal:controller.signal,allowConsumedToken:$('[name="upload_token"]',photoEditor)?.value,onProgress:({confirmed,total,retry,processing,remainingSeconds})=>{
           progress.value=total?Math.floor(100*confirmed/total):0;
           const minutes=remainingSeconds!==null?Math.ceil(remainingSeconds/60):null;
-          message.textContent=processing?'All file bytes received. Checking images…':retry?`Connection interrupted. Retry ${retry} of 3; confirmed progress is kept.`:`Overall upload: ${progress.value}% confirmed across ${fileCount} ${fileNoun}.${minutes!==null?` Temporary upload expires in about ${minutes} minutes.`:''}`;
+          if (processing) {
+            message.textContent = 'The photos have uploaded. We’re checking them before saving.';
+          } else if (retry) {
+            message.textContent = `The connection was interrupted. We’re retrying the upload (attempt ${retry} of 3) without restarting it.`;
+          } else {
+            const expiry = minutes === null ? '' : ` The temporary upload expires in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+            message.textContent = `Overall upload: ${progress.value}% confirmed across ${fileCount} ${fileNoun}.${expiry}`;
+          }
         }});
         formData.set('upload_token',transfer.token);
         const token=$('[name="upload_token"]',photoEditor);if(token) token.value=transfer.token;
       }catch(error){
-        message.textContent=error.name==='AbortError'?'Upload paused. Select Save to resume from the last confirmed progress.':[400,409,413].includes(error.status)?`${error.message} Select the files again to start a corrected upload.`:`${error.message} Confirmed bytes are kept until expiry; retry with the same files to resume.`;
+        if (error.name === 'AbortError') {
+          message.textContent = 'The upload is paused. Submit the form again to continue where you left off.';
+        } else if (error.status && error.status < 500) {
+          message.textContent = error.message;
+        } else {
+          message.textContent = `${error.message} Try again with the same photos to resume before the temporary upload expires.`;
+        }
         unlock();pause.remove();return;
       }
       pause.remove();
@@ -494,29 +549,49 @@ const initializePhotoEditor = (photoEditor) => {
     request.open(photoEditor.method || 'POST', photoEditor.action || window.location.href);
     request.setRequestHeader('X-Photo-Form', '1');
     request.addEventListener('load', () => {
+      const responseUrl = new URL(request.responseURL || window.location.href);
+      if (responseUrl.pathname.endsWith('/login')) {
+        message.textContent = 'Your sign-in session has ended. Sign in again in another tab, then return here. Your entries are still here.';
+        unlock();
+        return;
+      }
+      const isJson = request.getResponseHeader('Content-Type')?.includes('application/json');
+      let payload;
+      if (isJson) {
+        try { payload = JSON.parse(request.responseText); } catch (_) { /* Use the error below. */ }
+      }
       if (request.status === 409 && photoEditor.dataset.editLeaseUrl &&
-          request.getResponseHeader('Content-Type')?.includes('application/json') &&
-          JSON.parse(request.responseText).edit_lock_lost) {
+          payload?.edit_lock_lost) {
         photoEditor.dispatchEvent(new Event('edit-lease-lost'));
         unlock();
         return;
       }
       if (request.status < 200 || request.status >= 400) {
-        message.textContent = `Upload failed with status ${request.status}. Please try again.`;
+        message.textContent = request.status === 403
+          ? 'You no longer have permission to save this form. Check that you’re signed in to the right account before trying again.'
+          : 'We couldn’t save the form. Your entries are still here. Please try again.';
         unlock();
         return;
       }
-      if (request.getResponseHeader('Content-Type')?.includes('application/json')) {
-        const {redirect_url: destination} = JSON.parse(request.responseText);
-        window.location.assign(destination);
+      if (isJson) {
+        if (typeof payload?.redirect_url === 'string' && payload.redirect_url) {
+          window.location.assign(payload.redirect_url);
+        } else {
+          message.textContent = 'We couldn’t confirm that your changes were saved. Your entries are still here. Please try again.';
+          unlock();
+        }
         return;
       }
-      const responseUrl = new URL(request.responseURL || window.location.href);
       if (responseUrl.pathname !== window.location.pathname) {
         window.location.assign(responseUrl.href);
         return;
       }
       const parsed = new DOMParser().parseFromString(request.responseText, 'text/html');
+      if (!parsed.querySelector('[data-photo-editor]')) {
+        message.textContent = 'We couldn’t reopen the editor after saving. Your entries are still here. Please try again.';
+        unlock();
+        return;
+      }
       document.title = parsed.title;
       $$('dialog[open]').forEach(dialog => dialog.close());
       document.body.replaceWith(parsed.body);
@@ -1082,6 +1157,7 @@ if (photoCropForm) {
   let previewFailed = false;
   let expired = false;
   let saving = false;
+  let canceling = false;
   const syncSaveAvailability = () => {
     const waiting = previewsRemaining > 0 && !previewFailed && !expired;
     const unavailable = !croppers.length || waiting || previewFailed || expired;
@@ -1091,7 +1167,7 @@ if (photoCropForm) {
 
   syncSaveAvailability();
   photoCropForm.addEventListener('submit', (event) => {
-    if (saving || finalizeButtons.every(button => button.disabled)) {
+    if (saving || canceling || finalizeButtons.every(button => button.disabled)) {
       event.preventDefault();
       return;
     }
@@ -1104,11 +1180,17 @@ if (photoCropForm) {
     saveMessage.textContent = 'Saving photo crops…';
   });
   cancelForm.addEventListener('submit', (event) => {
-    if (saving) event.preventDefault();
+    if (saving || canceling) {
+      event.preventDefault();
+      return;
+    }
+    canceling = true;
+    cancelButton.disabled = true;
   });
   window.addEventListener('pageshow', (event) => {
-    if (!event.persisted || !saving) return;
+    if (!event.persisted || (!saving && !canceling)) return;
     saving = false;
+    canceling = false;
     cropEditing.inert = false;
     cancelButton.disabled = false;
     finalizeButtons.forEach(button => button.removeAttribute('aria-disabled'));
@@ -1213,7 +1295,7 @@ if (systemRefreshForm) {
       }
     });
     source.addEventListener('error', () => {
-      if (status) status.textContent = 'Live connection interrupted; retrying…';
+      if (status) status.textContent = 'Live updates were interrupted. We’re trying to reconnect.';
     });
   };
 
@@ -1330,14 +1412,14 @@ const initializeSearchPickers = (root = document) => $$('[data-search-picker]', 
       data.results.forEach(renderOption);
       count.textContent = data.count ? `${data.start}–${data.end} of ${data.count}` : '0 matches';
       if (selected) {
-        message.textContent = data.count ? 'Choose an animal, or choose All animals to clear the selection.' : 'No matching animals with submissions. Try another name or ID.';
+        message.textContent = data.count ? 'Choose an animal, or choose All animals to clear the selection.' : 'No animals with submissions match your search. Try another name or ID.';
       } else {
-        message.textContent = data.count ? '' : 'No matching suggestions.';
+        message.textContent = data.count ? '' : 'No suggestions match your search. Try a different name or search term.';
       }
       previous.disabled = !data.has_previous; next.disabled = !data.has_next;
     } catch (error) {
       if (current === revision && error.name !== 'AbortError') {
-        count.textContent = ''; message.textContent = 'Could not load suggestions. You can still search with the text entered.';
+        count.textContent = ''; message.textContent = 'We couldn’t load suggestions. You can still search with what you typed.';
       }
     } finally { if (current === revision) input.removeAttribute('aria-busy'); }
   };

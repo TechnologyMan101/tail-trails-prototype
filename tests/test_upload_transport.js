@@ -74,7 +74,7 @@ const file=(name,value)=>Object.assign(new Blob([value]),{name,lastModified:100}
   htmlError=502;
   assert.equal((await secondBrowserTab.TailUploads.uploadFiles(newlySelected)).id,prior.id);
   failChunks=5;const retryFiles=[file('retry.png','123456789')];
-  await assert.rejects(window.TailUploads.uploadFiles(retryFiles,{csrf:'csrf'}),/Connection interrupted/);
+  await assert.rejects(window.TailUploads.uploadFiles(retryFiles,{csrf:'csrf'}),/The connection was interrupted\./);
   const count=transfers.size;await window.TailUploads.uploadFiles(retryFiles,{csrf:'csrf'});assert.equal(transfers.size,count,'A later retry resumes the same session');
   const expireFiles=[file('expire.png','data')];const expired=await window.TailUploads.uploadFiles(expireFiles,{csrf:'csrf'});transfers.delete(expired.id);
   const fresh=await window.TailUploads.uploadFiles(expireFiles,{csrf:'csrf'});assert.notEqual(fresh.id,expired.id);

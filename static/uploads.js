@@ -27,12 +27,12 @@
       catch (_) {
         if (status === 403) return fail('Reload this form, then reselect the same files to retry.', 403);
         if (status === 413) return fail('The server rejected the upload request as too large.', 413);
-        return fail(`The upload server returned an unexpected response (HTTP ${status}).`, status);
+        return fail('We couldn’t confirm the upload. Please try again.', status);
       }
       if (status >= 200 && status < 300) resolve(data);
-      else fail(data.error || `Upload request failed (HTTP ${status}).`, status);
+      else fail(data.error || 'We couldn’t complete the upload. Please try again.', status);
     };
-    xhr.onerror = () => { cleanup(); fail('Connection interrupted.'); };
+    xhr.onerror = () => { cleanup(); fail('The connection was interrupted.'); };
     xhr.ontimeout = () => { cleanup(); fail('The upload request timed out.'); };
     xhr.onabort = () => { cleanup(); reject(paused()); };
     xhr.send(body);

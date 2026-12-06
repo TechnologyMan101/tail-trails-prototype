@@ -93,12 +93,12 @@ def start(request):
     try:
         raw = request.read(65537)
         if len(raw) > 65536:
-            return error("Upload manifest is too large.", 413)
+            return error("There’s too much information for one upload. Select fewer files and try again.", 413)
         data = json.loads(raw)
         token = UUID(str(data.get("id", "")))
         purpose = data.get("purpose")
         if purpose not in {"photos", "logo", "banner", "favicon"}:
-            raise ValidationError("Invalid upload purpose.")
+            raise ValidationError("We couldn’t identify what these images are for. Reopen the form and try again.")
         if purpose != "photos" and not (
             request.user.role == User.Role.ADMIN or request.user.is_superuser
         ):
@@ -155,7 +155,7 @@ def start(request):
                     or existing.purpose != purpose
                     or existing.manifest != normalized
                 ):
-                    return error("Upload reference does not match these files.", 409)
+                    return error("The temporary upload doesn’t match the selected files. Select the files again to start a new upload.", 409)
                 if existing.expires_at > timezone.now():
                     return JsonResponse(transfer_status(existing))
                 discard_locked(existing)
@@ -181,8 +181,10 @@ def start(request):
                     content=f"private-originals/transfers/{transfer.pk.hex}/{uuid4().hex}.part",
                 )
             return JsonResponse(transfer_status(transfer), status=201)
-    except (ValueError, TypeError, AttributeError, ValidationError) as exc:
+    except ValidationError as exc:
         return error(exc)
+    except (ValueError, TypeError, AttributeError):
+        return error("We couldn’t read the upload request. Select your files again and retry.")
 
 
 @roles("Administrator", "Employee", "Volunteer")
@@ -204,22 +206,24 @@ def chunk(request, transfer_id, file_id):
     try:
         transfer = get_locked(request.user, transfer_id)
         if transfer.state == "consumed":
-            return error("This upload is no longer accepting chunks.", 409)
+            return error("This upload has already been saved. Select the files again if you want to start a new upload.", 409)
         part = transfer.files.select_for_update().filter(pk=file_id).first()
         if part is None:
-            return error("Upload file not found.", 404)
+            return error("This temporary file is no longer available. Select your files again and retry.", 404)
         limit = settings.UPLOAD_CHUNK_SIZE_MB * 1024 * 1024
         data = request.read(limit + 1)
         if not data or len(data) > limit:
-            return error("Invalid chunk size.", 413)
+            return error("We couldn’t receive part of the upload. Select the files again and retry.", 413)
         offset = int(request.headers.get("Upload-Offset", "-1"))
         append_chunk(part, offset, data, request.headers.get("Upload-Checksum", ""))
         return JsonResponse({"offset": part.received})
-    except (ValidationError, ValueError) as exc:
+    except ValidationError as exc:
         return error(exc, 409)
+    except ValueError:
+        return error("We couldn’t verify where to resume the upload. Try again with the same files.", 409)
     except OSError:
         return error(
-            "Temporary storage is unavailable. Retry after checking free disk space.",
+            "We couldn’t store the upload right now. Try again later or contact an administrator if the problem continues.",
             507,
         )
 

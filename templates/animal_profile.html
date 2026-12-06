@@ -41,7 +41,7 @@
   </div>
 
   <div class="profile-summary">
-    <span class="status-badge static">{{ animal.status }}</span>
+    {% if user.is_authenticated %}<span class="status-badge static">{{ animal.status }}</span>{% endif %}
     <h1>{{ animal.name }}</h1>
     <p class="profile-subtitle">{{ animal.breed }} · {{ animal.species }}</p>
     <div class="quick-facts">

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block content %}
-<div class="page-head"><div><span class="eyebrow">Administration</span><h1>Manage users</h1><p>Account roles control visibility; recorded volunteer hours and adjustments are preserved.</p></div><a class="button primary" href="{% url 'user_new' %}{% querystring %}">{% include '_icon.html' with icon='plus' only %} Add new user</a></div>
+<div class="page-head"><div><span class="eyebrow">Administration</span><h1>Manage users</h1><p>Account roles determine what each person can see and do. Changing a role keeps the person’s recorded volunteer hours and adjustments.</p></div><a class="button primary" href="{% url 'user_new' %}{% querystring %}">{% include '_icon.html' with icon='plus' only %} Add new user</a></div>
 <form class="filter-panel user-search" method="get" action="{% url 'users' %}#user-results"><div class="search-picker" data-search-picker data-search-url="{% url 'user_search_options' %}" data-filter-fields="role status">
   <label for="user-search-query">Name or email</label>
   <input id="user-search-query" type="search" name="q" value="{{ request.GET.q }}" autocomplete="off" data-search-picker-query>

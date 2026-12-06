@@ -187,6 +187,16 @@ class AnimalEmptyStateTests(EditorTestCase):
                     self.assertNotContains(rows, "Status / location")
         self.assertNotContains(self.client.get(reverse("organization")), 'class="status-badge"')
 
+    def test_animal_profile_status_is_only_shown_to_signed_in_users(self):
+        url = reverse("animal_profile", args=[self.available.pk])
+        self.assertNotContains(self.client.get(url), 'class="status-badge static"')
+        for user in (self.volunteer, self.employee, self.admin):
+            with self.subTest(user=user):
+                self.use_role(user)
+                self.assertContains(
+                    self.client.get(url), '<span class="status-badge static">Available</span>', html=True
+                )
+
     def test_login_subtitle_and_missing_display_name(self):
         login = reverse("login")
         page = self.client.get(login)

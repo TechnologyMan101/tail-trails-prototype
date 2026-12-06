@@ -105,6 +105,21 @@ class CropCancellationAndReuploadTests(EditorTestCase):
         expired_url = reverse("photo_batch_preview", args=[batch.pk, expired_photo.pk])
         self.assertEqual(self.client.get(expired_url).status_code, 404)
 
+    def test_expired_crops_are_not_offered_for_resuming_in_either_editor(self):
+        for user, workflow, route in (
+            (self.employee, "staff", "animal_edit"),
+            (self.volunteer, "volunteer", "submit_update"),
+        ):
+            with self.subTest(workflow=workflow):
+                batch = self.batch(user, workflow)
+                self.client.force_login(user)
+                editor = reverse(route, args=[self.available.pk])
+                crop = reverse("photo_batch_crop", args=[batch.pk])
+                self.assertContains(self.client.get(editor), f'href="{crop}"')
+                batch.expires_at = timezone.now() - timedelta(seconds=1)
+                batch.save(update_fields=["expires_at"])
+                self.assertNotContains(self.client.get(editor), f'href="{crop}"')
+
     def test_branding_preview_handles_missing_original(self):
         org = self.save_brand(self.stage_brand())
         url = reverse("branding_preview", args=["logo"])

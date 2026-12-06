@@ -552,7 +552,7 @@ def animal_edit(request, pk=None, suggestion_id=None):
                         suggestion.reviewed_at = timezone.now()
                         suggestion.save(update_fields=["status", "reviewed_by", "reviewed_at"])
                 if suggestion:
-                    messages.success(request, "Suggestion accepted and archived.")
+                    messages.success(request, "The suggestion was accepted and moved out of the review queue.")
                 if duplicates:
                     messages.info(request, duplicate_photo_message(duplicates))
                 destination = reverse("photo_batch_crop", args=[batch.pk]) if batch else reverse("animal_profile", args=[obj.pk])
@@ -565,7 +565,7 @@ def animal_edit(request, pk=None, suggestion_id=None):
                         f"{obj.name}’s profile is saved. Crop the uploaded photos next. Canceling discards only these uploads, not the saved profile.",
                     )
                     return photo_form_redirect(request, destination)
-                messages.success(request, f"Animal profile {obj.animal_id} saved.")
+                messages.success(request, f"Animal profile {obj.animal_id} was saved.")
                 return photo_form_redirect(request, destination)
             except ValidationError as exc:
                 if suggestion and getattr(exc, "code", None) == "suggestion_reviewed":
@@ -591,6 +591,7 @@ def animal_edit(request, pk=None, suggestion_id=None):
             animal=animal,
             workflow=PhotoUploadBatch.Workflow.STAFF,
             status=PhotoUploadBatch.Status.PENDING,
+            expires_at__gt=timezone.now(),
         ).first()
         if animal
         else None
@@ -617,6 +618,7 @@ def animal_edit(request, pk=None, suggestion_id=None):
             if animal
             else set(),
             "resumable_batch": resumable,
+            "transfer_unavailable": transfer_error is not None,
         },
         status=409 if lock_lost else 200,
     )
@@ -662,7 +664,7 @@ def submit_update(request, pk):
                     )
                     destination = reverse("photo_batch_crop", args=[batch.pk])
                     consume_transfer(transfer, request, {"redirect_url": destination})
-                    messages.success(request, "Upload complete. Crop each photo before submitting your update.")
+                    messages.success(request, "Your photos have uploaded. Crop each one before submitting your update.")
                     return photo_form_redirect(request, destination)
                 if not any(data.values()):
                     destination = reverse("submit_update", args=[animal.pk])
@@ -694,6 +696,7 @@ def submit_update(request, pk):
         animal=animal,
         workflow=PhotoUploadBatch.Workflow.VOLUNTEER,
         status=PhotoUploadBatch.Status.PENDING,
+        expires_at__gt=timezone.now(),
     ).first()
     return render(
         request,
@@ -702,6 +705,7 @@ def submit_update(request, pk):
             "animal": animal,
             "form": form,
             "resumable_batch": resumable,
+            "transfer_unavailable": transfer_error is not None,
             "photo_duplicates_skipped": skipped,
             "max_photo_bytes": settings.MAX_PHOTO_SIZE_MB * 1024 * 1024,
         },
@@ -733,7 +737,7 @@ def photo_batch_crop(request, batch_id):
     crop_payload = {}
     if request.method == "POST":
         if timezone.now() >= batch.expires_at:
-            messages.error(request, "This photo crop session has expired.")
+            messages.error(request, "The time to crop these photos has expired. Cancel this session and select the photos again.")
         else:
             try:
                 crop_payload = parse_crop_payload(request.POST, batch.photos.all())
@@ -764,7 +768,7 @@ def photo_batch_crop(request, batch_id):
                     request,
                     " ".join(exc.messages)
                     if isinstance(exc, ValidationError)
-                    else "Image processing could not finish. Your uploaded originals are kept; retry or discard this batch.",
+                    else "We couldn’t finish processing the photos. Your uploads are still available. Try saving the crops again or discard the uploads.",
                 )
     crop_cards = []
     for photo in batch.photos.all():
@@ -1082,7 +1086,7 @@ def reject_submission(request, pk):
         submission.save(
             update_fields=["status", "rejection_reason", "reviewed_by", "reviewed_at"]
         )
-    messages.success(request, "Suggestion rejected.")
+    messages.success(request, "The suggestion was rejected.")
     return redirect(reverse("submissions") + "?kind=suggestions&status=Rejected")
 
 
@@ -1329,7 +1333,7 @@ def volunteer_hours(request):
         form = VolunteerHourForm(request.POST, instance=VolunteerHour(user=selected))
         if form.is_valid():
             form.save()
-            messages.success(request, "Volunteer hours saved.")
+            messages.success(request, "The volunteer activity was saved.")
             query = request.GET.copy()
             query["user_id"] = selected.pk
             query.pop("activity_page", None)
@@ -1438,7 +1442,7 @@ def user_editor(request, pk=None):
                 form.cleaned_data["total_volunteer_hours"] - recorded
             )
             user.save(update_fields=["manual_adjustment"])
-        messages.success(request, "User account saved.")
+        messages.success(request, "The user account was saved.")
         return redirect(return_url)
     return render(
         request,
@@ -1508,7 +1512,7 @@ def user_status(request, pk):
     else:
         target.is_active = not target.is_active
         target.save(update_fields=["is_active"])
-        messages.success(request, "Account status updated.")
+        messages.success(request, "The account status was updated.")
     return redirect(return_url)
 
 
@@ -1595,7 +1599,7 @@ def organization(request):
         lease.delete()
         favicon_urls(org, force=True)
         destination = reverse("organization")
-        messages.success(request, "Organization settings saved.")
+        messages.success(request, "Your organization settings were saved.")
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return JsonResponse({"redirect_url": destination})
         return redirect(destination)
@@ -1763,7 +1767,7 @@ def account(request):
         if form.cleaned_data.get("new_password"):
             user.set_password(form.cleaned_data["new_password"])
         user.save()
-        messages.success(request, "Account settings saved.")
+        messages.success(request, "Your account settings were saved.")
         if form.cleaned_data.get("new_password"):
             login(request, user)
         return redirect("account")

@@ -57,10 +57,10 @@ class UploadLimitsMiddleware:
         try:
             length = int(request.META.get("CONTENT_LENGTH") or 0)
         except ValueError:
-            return HttpResponse("Invalid request size.", status=400)
+            return HttpResponse("We couldn’t read the size of this request. Please try again.", status=400)
         if length > settings.MAX_REQUEST_SIZE_MB * 1024 * 1024:
             return HttpResponse(
-                "This upload exceeds the request limit. Select fewer or smaller photos and try again.",
+                "The selected files are too large to upload together. Select fewer or smaller photos and try again.",
                 status=413,
             )
         request.upload_handlers.insert(0, AggregateUploadLimit(request))

@@ -141,7 +141,7 @@ def consume(transfer, request, response):
 
 def append_chunk(part, offset, data, digest):
     if hashlib.sha256(data).hexdigest() != digest:
-        raise ValidationError("Chunk checksum did not match. Retry this chunk.")
+        raise ValidationError("Part of the upload didn’t arrive intact. Try again with the same files.")
     path = Path(part.content.path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if part.received and (not path.exists() or path.stat().st_size < part.received):
@@ -150,17 +150,17 @@ def append_chunk(part, offset, data, digest):
         )
     if offset < part.received:
         if offset + len(data) > part.received:
-            raise ValidationError("Chunk offset conflicts with confirmed progress.")
+            raise ValidationError("The upload has changed since this attempt started. Try again with the same files.")
         with path.open("rb") as stream:
             stream.seek(offset)
             if stream.read(len(data)) != data:
                 raise ValidationError(
-                    "A retried chunk differs from the confirmed bytes."
+                    "The file doesn’t match the part that was already uploaded. Select the original file or start a new upload."
                 )
         return
     if offset != part.received or offset + len(data) > part.size:
         raise ValidationError(
-            "Chunk offset is out of range. Refresh upload status and retry."
+            "We couldn’t verify where to resume the upload. Try again with the same files."
         )
     with path.open("r+b" if path.exists() else "w+b") as stream:
         # A filesystem write can precede a rolled-back database update.

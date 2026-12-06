@@ -20,7 +20,7 @@
         image.onload=()=>{if(ticket!==generation)return;missing.hidden=true;image.hidden=false;};
         image.onerror=()=>{if(ticket===generation)unavailable('Image no longer available');};
         image.alt=data.caption;image.src=data.src;
-      }catch(error){if(error.name!=='AbortError'&&ticket===generation){controls();unavailable('Photo could not be loaded. Close and try again; you may need to sign in.');}}
+      }catch(error){if(error.name!=='AbortError'&&ticket===generation){controls();unavailable('We couldn’t load the photo. Close the viewer and try again. If your session expired, sign in first.');}}
     };
     const step=direction=>{if(total>1)load({index:index<0?(direction>0?0:total-1):(index+direction+total)%total});};
     previous.addEventListener('click',()=>step(-1));next.addEventListener('click',()=>step(1));
