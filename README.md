@@ -6,6 +6,8 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+Page-heading buttons such as Add new user keep their labels on one line and move below the heading when needed. The header login button keeps its text color on hover. Live System information updates preserve scroll by updating the existing cards instead of replacing them.
+
 System information cards and their inner columns stack based on the space available after the sidebar. The last readable snapshot stays visible during interrupted live updates. Buttons and button-styled links use explicit text colors so WebKit does not substitute system blue on neutral controls.
 
 The Weight and Height subboxes use the same neutral surface as restricted editor panels. Only restricted fields have an accent edge and Staff only label. The measurement layout responds to the usable editor width, including when a suggestion reference panel is open.

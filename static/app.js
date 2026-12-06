@@ -1274,6 +1274,43 @@ if (systemRefreshForm) {
   const snapshot = $('[data-system-snapshot]');
   let source;
 
+  // Keep matching cards and values in the DOM so refreshes do not detach the viewport anchor.
+  const patchSnapshotChildren = (current, next) => {
+    const previous = [...current.childNodes];
+    [...next.childNodes].forEach((child, index) => {
+      const existing = previous[index];
+      if (!existing) current.append(child.cloneNode(true));
+      else if (existing.nodeType !== child.nodeType || existing.nodeName !== child.nodeName) {
+        existing.replaceWith(child.cloneNode(true));
+      } else if (existing.nodeType === 1) {
+        for (const {name} of [...existing.attributes]) {
+          if (!child.hasAttribute(name)) existing.removeAttribute(name);
+        }
+        for (const {name, value} of child.attributes) {
+          if (existing.getAttribute(name) !== value) existing.setAttribute(name, value);
+        }
+        patchSnapshotChildren(existing, child);
+      } else if (existing.nodeValue !== child.nodeValue) {
+        existing.nodeValue = child.nodeValue;
+      }
+    });
+    previous.slice(next.childNodes.length).forEach(child => child.remove());
+  };
+
+  const updateSnapshot = (html, message) => {
+    if (!snapshot) return true;
+    const incoming = document.createElement('template');
+    incoming.innerHTML = html;
+    if (!incoming.content.children.length) return false;
+    const top = window.scrollY;
+    patchSnapshotChildren(snapshot, incoming.content);
+    if (status) status.textContent = message;
+    const scroller = document.scrollingElement;
+    const target = Math.min(top, Math.max(0, scroller.scrollHeight - scroller.clientHeight));
+    if (window.scrollY !== target) window.scrollTo({top: target, behavior: 'instant'});
+    return true;
+  };
+
   const closeSystemStream = () => {
     source?.close();
     source = null;
@@ -1296,14 +1333,11 @@ if (systemRefreshForm) {
       if (source !== stream) return;
       let payload;
       try { payload = JSON.parse(event.data); } catch (_) { /* Keep the last good snapshot. */ }
-      if (typeof payload?.html !== 'string' || !payload.html.trim()) {
+      const time = new Intl.DateTimeFormat([], {hour: 'numeric', minute: '2-digit'}).format(new Date());
+      const message = `Live every ${seconds} second${seconds === 1 ? '' : 's'} · updated ${time}`;
+      if (typeof payload?.html !== 'string' || !updateSnapshot(payload.html, message)) {
         if (status) status.textContent = 'We couldn’t read the latest update. The last available snapshot is still shown.';
         return;
-      }
-      if (snapshot) snapshot.innerHTML = payload.html;
-      if (status) {
-        const time = new Intl.DateTimeFormat([], {hour: 'numeric', minute: '2-digit', second: '2-digit'}).format(new Date());
-        status.textContent = `Live every ${seconds} second${seconds === 1 ? '' : 's'} · updated ${time}`;
       }
     });
     stream.addEventListener('error', () => {

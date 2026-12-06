@@ -21,7 +21,20 @@ window.location = {href: 'http://localhost/system'};
 window.history = {replaceState() {}};
 const select = new Target(); select.value = '5';
 const status = {hidden: true, textContent: ''};
-const snapshot = {innerHTML: '<p>Initial snapshot</p>'};
+const text = value => ({nodeType: 3, nodeName: '#text', nodeValue: value});
+const paragraph = value => ({nodeType: 1, nodeName: 'P', attributes: [], childNodes: [text(value)]});
+const original = paragraph('Initial snapshot');
+const snapshot = {childNodes: [original], get innerHTML() { return `<p>${this.childNodes[0].childNodes[0].nodeValue}</p>`; }};
+document.createElement = () => ({
+  set innerHTML(html) {
+    const match = /^<p>([^<]+)<\/p>$/.exec(html);
+    const children = match ? [paragraph(match[1])] : [];
+    this.content = {children, childNodes: children};
+  },
+});
+document.scrollingElement = {scrollHeight: 1000, clientHeight: 500};
+window.scrollY = 245;
+window.scrollTo = ({top}) => { window.scrollY = top; };
 const elements = {
   '[data-system-refresh-form]': {dataset: {systemStreamUrl: '/system/stream'}},
   '[data-system-refresh]': select,
@@ -42,6 +55,11 @@ streams[0].emit('snapshot', JSON.stringify({html: '<p>Stale</p>'}));
 assert.equal(snapshot.innerHTML, '<p>Initial snapshot</p>');
 streams[1].emit('snapshot', JSON.stringify({html: '<p>Updated</p>'}));
 assert.equal(snapshot.innerHTML, '<p>Updated</p>');
+assert.equal(snapshot.childNodes[0], original, 'Refresh must preserve the existing viewport anchor');
+assert.equal(window.scrollY, 245);
+document.scrollingElement.scrollHeight = 710;
+streams[1].emit('snapshot', JSON.stringify({html: '<p>Updated</p>'}));
+assert.equal(window.scrollY, 210, 'Clamp scroll only when the page becomes shorter');
 streams[1].close(); streams[1].emit('error');
 assert.match(status.textContent, /Reload the page/);
 assert.equal(snapshot.innerHTML, '<p>Updated</p>');
