@@ -19,8 +19,10 @@
     let acquireRetry;
     let conflicts = 0;
     let working = false;
+    let claim;
     let submitting = false;
     let leaving = false;
+    let releaseRequest;
 
     const gates = [...form.querySelectorAll('[data-edit-lease-gate]')];
     if (!gates.length) gates.push(form);
@@ -70,9 +72,10 @@
       }
       try {
         token ||= crypto.randomUUID();
-        const {response, result} = await send(resuming ? 'renew' : 'acquire');
+        claim = send(resuming ? 'renew' : 'acquire');
+        const {response, result} = await claim;
         if (leaving) {
-          if (response.ok) send('release', true).catch(() => {});
+          if (response.ok) sendRelease();
           return;
         }
         if (!response.ok) {
@@ -99,18 +102,31 @@
         else if (active) show('The editing lock could not be renewed. Reconnecting…');
         else show('Could not reach the editor. Try again.');
       } finally {
+        claim = null;
         working = false;
       }
     }
 
-    const release = (unloading = false) => {
-      if (leaving) return Promise.resolve();
+    const sendRelease = () => {
+      releaseRequest ||= send('release', true).catch(() => {});
+      return releaseRequest;
+    };
+
+    const release = async (unloading = false) => {
+      if (leaving) return;
       clearInterval(timer);
       clearTimeout(acquireRetry);
       leaving = true;
-      if (!token) return Promise.resolve();
-      if (unloading && navigator.sendBeacon?.(url, requestBody('release'))) return;
-      return send('release', true).catch(() => {});
+      if (!token) return;
+      // A click can happen before the server has finished granting the lease.
+      // Wait for that request when we can. On pagehide, queue the release immediately.
+      if (!unloading && claim) await claim.catch(() => {});
+      if (unloading) {
+        try {
+          if (navigator.sendBeacon?.(url, requestBody('release'))) return;
+        } catch (_) { /* Fall back to a keepalive request. */ }
+      }
+      return sendRelease();
     };
 
     retry.addEventListener('click', () => {
@@ -118,8 +134,8 @@
       else { conflicts = 0; connect(); }
     });
     form.addEventListener('submit', event => {
-      if (!active || opened() >= expiry) {
-        if (active) lose();
+      if (leaving || !active || opened() >= expiry) {
+        if (!leaving && active) lose();
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
@@ -130,18 +146,29 @@
       }
     }, true);
     form.addEventListener('edit-lease-lost', () => lose());
-    form.querySelectorAll('[data-edit-lease-navigation]').forEach(link => {
-      link.addEventListener('click', async event => {
-        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        await Promise.race([release(), new Promise(resolve => setTimeout(resolve, 1000))]);
-        window.location.assign(link.href);
-      });
-    });
-
     const hide = () => { if (!submitting) release(true); };
-    // Branding submits asynchronously, so its reload never needs to carry the old lock.
-    if (branding) window.addEventListener('beforeunload', hide);
+    const navigate = async (event) => {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
+          event.shiftKey || event.altKey || submitting || !token) return;
+      const link = event.target.closest?.('a[href]');
+      if (!link || !link.href || link.hasAttribute('download')) return;
+      const target = link.target || document.querySelector('base[target]')?.target;
+      if (target && target.toLowerCase() !== '_self') return;
+      const destination = new URL(link.href);
+      const here = window.location;
+      if (destination.origin !== here.origin || !['http:', 'https:'].includes(destination.protocol)) return;
+      const samePage = destination.pathname === here.pathname && destination.search === here.search;
+      if (samePage && (destination.hash || here.hash || link.getAttribute('href').startsWith('#'))) return;
+      event.preventDefault();
+      if (leaving) return;
+      let timeout;
+      try {
+        await Promise.race([release(), new Promise(resolve => { timeout = setTimeout(resolve, 1000); })]);
+      } finally {
+        clearTimeout(timeout);
+        window.location.assign(destination.href);
+      }
+    };
     if (permanentLoss) lose();
     else connect(Boolean(token));
     return {
@@ -150,11 +177,11 @@
         clearInterval(timer);
         clearTimeout(acquireRetry);
         leaving = true;
-        if (branding) window.removeEventListener('beforeunload', hide);
       },
       renew: () => { if (active) connect(true); },
       hide,
-      restored: () => { leaving = false; lose(); },
+      navigate,
+      restored: () => { leaving = false; submitting = false; lose(); },
     };
   }
 
@@ -169,6 +196,7 @@
   }
 
   window.TailEditLease = {initialize};
+  document.addEventListener('click', event => editor?.navigate(event));
   window.addEventListener('pagehide', () => editor?.hide());
   window.addEventListener('pageshow', event => { if (event.persisted) editor?.restored(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) editor?.renew(); });

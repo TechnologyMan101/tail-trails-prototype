@@ -16,7 +16,7 @@
       <p class="muted-note">{{ suggestion.user.full_name }} · {{ suggestion.created_at }}</p>
       {% include '_suggestion_values.html' with suggestions=suggestion.written_suggestions only %}
       {% if suggestion.status == 'Pending' %}<p class="field-help">Make any changes you want in the profile fields. Saving archives this suggestion.</p>
-      {% else %}<p class="field-help">This suggestion has already been reviewed. <a class="text-link" data-edit-lease-navigation href="{% url 'animal_edit' animal.pk %}">Edit the profile separately</a>.</p>{% endif %}
+      {% else %}<p class="field-help">This suggestion has already been reviewed. <a class="text-link" href="{% url 'animal_edit' animal.pk %}">Edit the profile separately</a>.</p>{% endif %}
     </details>
   </aside>
 {% endif %}
@@ -97,7 +97,7 @@
     {% endif %}
   </section>
 
-  <div class="form-footer wide"><a class="button ghost" data-edit-lease-navigation href="{% if suggestion %}{% url 'submissions' %}?kind=suggestions{% elif animal %}{% url 'animal_profile' animal.pk %}{% else %}{% url 'animals' %}{% endif %}">Cancel</a><button class="button primary" type="submit"{% if suggestion and suggestion.status != 'Pending' %} disabled{% endif %}>{% if suggestion %}Save profile and accept suggestion{% else %}Save animal profile{% endif %}</button></div>
+  <div class="form-footer wide"><a class="button ghost" href="{% if suggestion %}{% url 'submissions' %}?kind=suggestions{% elif animal %}{% url 'animal_profile' animal.pk %}{% else %}{% url 'animals' %}{% endif %}">Cancel</a><button class="button primary" type="submit"{% if suggestion and suggestion.status != 'Pending' %} disabled{% endif %}>{% if suggestion %}Save profile and accept suggestion{% else %}Save animal profile{% endif %}</button></div>
 </form>
 {% if suggestion %}</div>{% endif %}
 {% endblock %}

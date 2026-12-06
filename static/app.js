@@ -1333,7 +1333,7 @@ if (systemRefreshForm) {
       if (source !== stream) return;
       let payload;
       try { payload = JSON.parse(event.data); } catch (_) { /* Keep the last good snapshot. */ }
-      const time = new Intl.DateTimeFormat([], {hour: 'numeric', minute: '2-digit'}).format(new Date());
+      const time = new Intl.DateTimeFormat([], {hour: 'numeric', minute: '2-digit', second: '2-digit'}).format(new Date());
       const message = `Live every ${seconds} second${seconds === 1 ? '' : 's'} · updated ${time}`;
       if (typeof payload?.html !== 'string' || !updateSnapshot(payload.html, message)) {
         if (status) status.textContent = 'We couldn’t read the latest update. The last available snapshot is still shown.';

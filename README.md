@@ -6,6 +6,8 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+System information shows the last update time with seconds. Editors release their lock before following same-tab links, including the header and sidebar.
+
 Page-heading buttons such as Add new user keep their labels on one line and move below the heading when needed. The header login button keeps its text color on hover. Live System information updates preserve scroll by updating the existing cards instead of replacing them.
 
 System information cards and their inner columns stack based on the space available after the sidebar. The last readable snapshot stays visible during interrupted live updates. Buttons and button-styled links use explicit text colors so WebKit does not substitute system blue on neutral controls.
@@ -143,7 +145,7 @@ Animal records cannot be permanently deleted through Tail Trails or Django admin
 
 Opening an existing animal editor or Organization settings claims an editing lock for that tab. A second tab cannot edit the same record, even under the same account. It can retry after the first tab finishes. If the record changed, reload to open the saved version. Different animal editors and Organization settings have independent locks.
 
-The browser renews the lock every 30 seconds. It expires after two minutes without renewal. Successful saves and Cancel release it; closing a tab attempts to release it. Validation errors keep the lock. A tab that loses its lock can copy unsaved text before reloading, but cannot save it. Archive, restoration and deceased confirmation require the animal’s lock. The Django admin shows protected records read-only.
+The browser renews the lock every 30 seconds. It expires after two minutes without renewal. Successful saves and same-tab navigation release it. Opening links in a new tab or downloading an original keeps it. Closing a tab attempts to release it. Validation errors keep the lock. A tab that loses its lock can copy unsaved text before reloading, but cannot save it. Archive, restoration and deceased confirmation require the animal’s lock. The Django admin shows protected records read-only.
 
 Profile browsing, volunteer submissions and review queues are unaffected. Staff photo cropping starts after the profile save releases its lock. Crop commits and photo approvals still validate the private photo bank within their own transactions. After saving organization settings, the page automatically requests a new editing lock.
 

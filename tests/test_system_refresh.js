@@ -55,6 +55,7 @@ streams[0].emit('snapshot', JSON.stringify({html: '<p>Stale</p>'}));
 assert.equal(snapshot.innerHTML, '<p>Initial snapshot</p>');
 streams[1].emit('snapshot', JSON.stringify({html: '<p>Updated</p>'}));
 assert.equal(snapshot.innerHTML, '<p>Updated</p>');
+assert.match(status.textContent, /updated \d{1,2}:\d{2}:\d{2}/);
 assert.equal(snapshot.childNodes[0], original, 'Refresh must preserve the existing viewport anchor');
 assert.equal(window.scrollY, 245);
 document.scrollingElement.scrollHeight = 710;
