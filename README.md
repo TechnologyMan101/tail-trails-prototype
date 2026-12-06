@@ -6,6 +6,8 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+System information cards and their inner columns stack based on the space available after the sidebar. The last readable snapshot stays visible during interrupted live updates. Buttons and button-styled links use explicit text colors so WebKit does not substitute system blue on neutral controls.
+
 The Weight and Height subboxes use the same neutral surface as restricted editor panels. Only restricted fields have an accent edge and Staff only label. The measurement layout responds to the usable editor width, including when a suggestion reference panel is open.
 
 System information and photo upload bars share a 12 px track with a subtle outline and a steady theme-colored fill. They retain native rendering in forced-colors mode. Photo-upload errors use the full editor width. Discarding a temporary upload clears its notice and photo errors without clearing other form entries.

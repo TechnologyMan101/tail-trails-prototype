@@ -1281,21 +1281,36 @@ if (systemRefreshForm) {
   const startSystemStream = () => {
     closeSystemStream();
     if (document.hidden) return;
+    if (status) status.hidden = false;
+    if (typeof EventSource !== 'function') {
+      if (status) status.textContent = 'Live updates are unavailable in this browser. Reload the page to see a new snapshot.';
+      return;
+    }
     const seconds = Number(select?.value || 5);
     const streamUrl = new URL(systemRefreshForm.dataset.systemStreamUrl, window.location.href);
     streamUrl.searchParams.set('refresh', String(seconds));
     if (status) status.textContent = 'Connecting for live updates…';
-    source = new EventSource(streamUrl);
-    source.addEventListener('snapshot', (event) => {
-      const payload = JSON.parse(event.data);
-      if (snapshot && payload.html) snapshot.innerHTML = payload.html;
+    const stream = new EventSource(streamUrl);
+    source = stream;
+    stream.addEventListener('snapshot', (event) => {
+      if (source !== stream) return;
+      let payload;
+      try { payload = JSON.parse(event.data); } catch (_) { /* Keep the last good snapshot. */ }
+      if (typeof payload?.html !== 'string' || !payload.html.trim()) {
+        if (status) status.textContent = 'We couldn’t read the latest update. The last available snapshot is still shown.';
+        return;
+      }
+      if (snapshot) snapshot.innerHTML = payload.html;
       if (status) {
         const time = new Intl.DateTimeFormat([], {hour: 'numeric', minute: '2-digit', second: '2-digit'}).format(new Date());
         status.textContent = `Live every ${seconds} second${seconds === 1 ? '' : 's'} · updated ${time}`;
       }
     });
-    source.addEventListener('error', () => {
-      if (status) status.textContent = 'Live updates were interrupted. We’re trying to reconnect.';
+    stream.addEventListener('error', () => {
+      if (source !== stream || !status) return;
+      status.textContent = stream.readyState === EventSource.CLOSED
+        ? 'Live updates stopped. Reload the page to reconnect.'
+        : 'Live updates were interrupted. We’re trying to reconnect.';
     });
   };
 

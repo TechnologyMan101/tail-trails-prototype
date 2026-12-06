@@ -80,7 +80,13 @@ input:disabled,select:disabled,textarea:disabled{background-color:#cdd4cf!import
 .animal-photo{height:auto!important;aspect-ratio:4/3;overflow:hidden}.animal-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .lightbox-open,.lightbox-open body{overflow:hidden!important}
 .original-download,.original-unavailable{display:flex;align-items:center;justify-content:center;min-height:42px;padding:9px 10px;border-top:1px solid var(--line);font-size:13px;font-weight:700}
+/* WebKit can otherwise use the system link color for native button labels. */
+button{color:inherit}
+.button{color:var(--ink)}
 .button,.original-download,.photo-dialog-control{gap:8px}
+button.button{-webkit-appearance:none;appearance:none}
+input[type=file]::-webkit-file-upload-button{color:var(--ink)}
+input[type=file]::file-selector-button{color:var(--ink)}
 .original-download{color:var(--primary);background:#fff;text-align:center}
 .original-download:hover,.original-download:focus-visible{background:var(--brand-wash);text-decoration:underline}
 .original-unavailable{color:var(--muted);background:#f3f5f4;font-weight:600;text-align:center}
@@ -92,8 +98,8 @@ input:disabled,select:disabled,textarea:disabled{background-color:#cdd4cf!import
 @media(max-width:430px){.submission-photo-grid{grid-template-columns:1fr}}
 .demo-note code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:1em;color:inherit;background:#0002;border-radius:4px;padding:2px 5px}
 .favicon-preview{display:flex;align-items:center;gap:14px;margin:14px 0 20px;padding:14px;border-radius:10px;background:#fff;border:1px solid var(--line)}.favicon-preview img{width:64px;height:64px;border-radius:12px;object-fit:contain;background:var(--primary)}.favicon-preview div{display:grid;gap:3px}.favicon-preview small{color:var(--muted);line-height:1.4}
-.system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.system-card{min-width:0}.wide-system-card{grid-column:1/-1}.system-card code{overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.92em}.health-state{display:inline-flex;margin:0 0 15px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}.health-state.healthy{color:#176143;background:#e5f2ec}.health-state.unhealthy{color:var(--danger);background:#fff0ef}.system-error{padding:10px;border-radius:8px;color:var(--danger);background:#fff0ef;overflow-wrap:anywhere}.system-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}.usage-label{display:grid!important;grid-template-columns:1fr auto!important;gap:7px!important;margin-top:15px}.usage-label progress{grid-column:1/-1}.system-note{margin:14px 0 0;color:var(--muted);font-size:12px}.system-card dl{grid-template-columns:minmax(120px,165px) minmax(0,1fr)}
-@media(max-width:800px){.system-grid,.system-columns{grid-template-columns:1fr}.wide-system-card{grid-column:auto}}
+.system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.system-card{min-width:0;container:system-card / inline-size}.wide-system-card{grid-column:1/-1}.system-card code{overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.92em}.health-state{display:inline-flex;margin:0 0 15px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}.health-state.healthy{color:#176143;background:#e5f2ec}.health-state.unhealthy{color:var(--danger);background:#fff0ef}.system-error{padding:10px;border-radius:8px;color:var(--danger);background:#fff0ef;overflow-wrap:anywhere}.system-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}.usage-label{display:grid!important;grid-template-columns:1fr auto!important;gap:7px!important;margin-top:15px}.usage-label progress{grid-column:1/-1}.system-note{margin:14px 0 0;color:var(--muted);font-size:12px}.system-card dl{grid-template-columns:minmax(0,10rem) minmax(0,1fr)}
+
 .system-refresh-control{display:grid;grid-template-columns:auto minmax(155px,auto);align-items:center;gap:5px 10px;min-width:230px}.system-refresh-control label{font-size:12px;font-weight:700;color:var(--muted)}.system-refresh-control select{grid-column:2;padding-block:8px}.system-refresh-status{grid-column:1/-1;text-align:right;color:var(--muted);font-size:12px}
 
 /* Shared fixed-image crop selector for animal and organization images. */
@@ -222,8 +228,16 @@ input:disabled,select:disabled,textarea:disabled{background-color:#cdd4cf!import
 .animal-editor :is(input,select,textarea){max-width:100%;min-width:0}
 .animal-editor .measurements-editor-heading{flex-wrap:wrap}
 .batch-crop-card,.batch-crop-card>header>div{min-width:0}
-.system-grid,.system-columns{overflow-wrap:anywhere}
-@container page-content (width < 520px){
+.system-card{overflow-wrap:anywhere}
+/* Account for the sidebar and card padding independently. */
+@container page-content (width < 56rem){
+  .system-grid{grid-template-columns:minmax(0,1fr)}
+}
+@container system-card (width < 50rem){
+  .system-columns{grid-template-columns:minmax(0,1fr);gap:16px}
+  .system-columns dl{margin:0}
+}
+@container system-card (width < 23rem){
   .system-card dl{grid-template-columns:minmax(0,1fr);gap:4px}
   .system-card dl>dd:not(:last-child){margin-bottom:10px}
 }
