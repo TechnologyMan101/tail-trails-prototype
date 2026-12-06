@@ -26,6 +26,16 @@ class AnimalEmptyStateTests(EditorTestCase):
         self.client.force_login(self.volunteer)
         self.assertNotContains(self.client.get(url), "Back to home")
 
+    def test_animal_search_subtitle_matches_for_every_role(self):
+        for user in (None, self.volunteer, self.employee, self.admin):
+            with self.subTest(user=user):
+                self.use_role(user)
+                page = self.client.get(reverse("animals"))
+                self.assertContains(
+                    page, "<p>Search, filter, and review animal profiles.</p>", html=True
+                )
+                self.assertNotContains(page, "Only available, non-archived animals are shown")
+
     def test_empty_home_for_every_role(self):
         Animal.objects.all().delete()
         for user in (None, self.volunteer, self.employee, self.admin):
@@ -158,6 +168,39 @@ class AnimalEmptyStateTests(EditorTestCase):
                     self.assertTemplateUsed(page, "_animal_photo_placeholder.html")
                     self.assertContains(page, 'aria-label="No photo available"', count=1)
                     self.available.photos.all().update(is_published=True)
+
+    def test_status_badges_appear_only_on_signed_in_search_cards(self):
+        for user in (None, self.volunteer, self.employee, self.admin):
+            with self.subTest(user=user):
+                self.use_role(user)
+                home = self.client.get(reverse("home"))
+                self.assertNotContains(home, 'class="status-badge"')
+                destination = reverse("animals") + ("?status=Available" if user else "")
+                self.assertContains(home, f'href="{destination}">Browse available animals')
+                self.assertNotContains(self.client.get(destination), self.hidden.name)
+                cards = self.client.get(reverse("animals"), {"view": "cards"})
+                if user:
+                    self.assertContains(cards, '<b class="status-badge">Not Available</b>', html=True)
+                else:
+                    self.assertNotContains(cards, 'class="status-badge"')
+                    rows = self.client.get(reverse("animals"), {"view": "rows"})
+                    self.assertNotContains(rows, "Status / location")
+        self.assertNotContains(self.client.get(reverse("organization")), 'class="status-badge"')
+
+    def test_login_subtitle_and_missing_display_name(self):
+        login = reverse("login")
+        page = self.client.get(login)
+        self.assertRegex(
+            page.content.decode(),
+            r'Care starts with<br> good information\.</h1>\s*'
+            r'<p>Sign into your staff or volunteer account\.</p>',
+        )
+        type(self.volunteer).objects.filter(pk=self.volunteer.pk).update(full_name="")
+        page = self.client.post(
+            login, {"email": self.volunteer.email, "password": "Trail123!"}, follow=True
+        )
+        self.assertRedirects(page, reverse("animals"))
+        self.assertContains(page, "Welcome back!")
 
     def test_clear_search_keeps_layout_and_profile_reuses_paw_placeholder(self):
         search = reverse("animals")

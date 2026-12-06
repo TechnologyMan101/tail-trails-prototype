@@ -1,6 +1,15 @@
 {% extends 'base.html' %}{% load static %}{% block title %}Animal search · {{ org.name }}{% endblock %}{% block content %}
 {% if public %}<a class="back-link" href="{% url 'home' %}">{% include '_icon.html' with icon='left' only %} Back to home</a>{% endif %}
-<div class="page-head"><div><span class="eyebrow">{% if public %}Adopt{% else %}Animal records{% endif %}</span><h1>{% if public %}Meet our animals{% else %}Animal search{% endif %}</h1><p>{% if public %}Only available, non-archived animals are shown.{% else %}Search, filter, and review animal profiles.{% endif %}</p></div>{% if can_edit_animals %}<a class="button primary" href="{% url 'animal_new' %}">{% include '_icon.html' with icon='plus' only %} Add animal</a>{% endif %}</div>
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{% if public %}Adopt{% else %}Animal records{% endif %}</span>
+    <h1>{% if public %}Meet our animals{% else %}Animal search{% endif %}</h1>
+    <p>Search, filter, and review animal profiles.</p>
+  </div>
+  {% if can_edit_animals %}
+    <a class="button primary" href="{% url 'animal_new' %}">{% include '_icon.html' with icon='plus' only %} Add animal</a>
+  {% endif %}
+</div>
 <form id="animal-filters" class="filter-panel expanded-filters results-scroll-target" method="get" action="{% url 'animals' %}#animal-filters">{{ filter_form.non_field_errors }}{% for field in filter_form %}
   {% if field.name == 'q' or field.name == 'breed' %}
     <div class="search-field search-picker" data-search-picker data-search-url="{% url 'animal_search_options' %}?field={{ field.name }}" data-filter-fields="species breed sex age_min age_max size color spay_status held_at status include_archived">
@@ -91,7 +100,9 @@
   </div>
 {% else %}
   <div class="animal-grid">
-    {% for animal in animals %}{% include '_animal_card.html' %}{% endfor %}
+    {% for animal in animals %}
+      {% include '_animal_card.html' with show_status=request.user.is_authenticated %}
+    {% endfor %}
   </div>
 {% endif %}
 {% include '_pagination.html' with page_anchor='animal-results' %}

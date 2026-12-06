@@ -3,7 +3,7 @@
     {% with photo=animal.primary_photo %}
       {% if photo %}<img src="{{ photo.url }}" alt="{{ animal.name }}">{% else %}{% include '_animal_photo_placeholder.html' %}{% endif %}
     {% endwith %}
-    <b class="status-badge">{{ animal.status }}</b>
+    {% if show_status %}<b class="status-badge">{{ animal.status }}</b>{% endif %}
   </a>
   <div class="animal-card-body">
     <div class="card-title"><h3>{{ animal.name }}</h3>{% include '_sex_icon.html' %}</div>

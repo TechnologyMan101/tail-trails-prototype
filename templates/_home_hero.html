@@ -10,7 +10,11 @@
     </div>
     <div class="hero-action">
       <p>Meet animals currently available for adoption and discover who might be the perfect fit for your family.</p>
-      {% if preview %}<span class="button warm">Browse available animals {% include '_icon.html' with icon='right' only %}</span>{% else %}<a class="button warm" href="{% url 'animals' %}">Browse available animals {% include '_icon.html' with icon='right' only %}</a>{% endif %}
+      {% if preview %}
+        <span class="button warm">Browse available animals {% include '_icon.html' with icon='right' only %}</span>
+      {% else %}
+        <a class="button warm" href="{% url 'animals' %}{% if user.is_authenticated %}?status=Available{% endif %}">Browse available animals {% include '_icon.html' with icon='right' only %}</a>
+      {% endif %}
     </div>
   </div>
 </section>

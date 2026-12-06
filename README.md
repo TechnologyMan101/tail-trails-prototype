@@ -6,6 +6,8 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+Public and signed-in Animal Search use the same subtitle. Homepage cards, the homepage branding preview, and public search cards omit redundant status badges; signed-in search keeps them. The sign-in welcome panel identifies staff and volunteer accounts without listing internal workflows.
+
 Signed-in volunteers and staff use the same Animal Search filters, including Status and **Include archived records**. That checkbox follows Clear until the filter panel is too narrow, then moves above Search and Clear. Volunteers can read archived profiles and their published photos, but cannot submit updates to archived records or access staff-only details. The result count and Cards/Table or List buttons don’t break across lines; the sort form moves to the next row when needed. Labeled icon buttons use consistent icon-to-text spacing.
 
 User management uses dedicated pages and preserves filters, sorting and pagination after edits and account status changes. The Animal Search table and its Sort by dropdown share the same Name, Animal ID and Age sorts. Volunteer Hours and Manage Users tables show the active sort direction. Each animal or organization crop preview shows its own loading indicator; the photo discard note wraps only when the available width requires it.

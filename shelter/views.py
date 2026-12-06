@@ -243,7 +243,9 @@ def sign_in(request):
         )
         if user and user.is_active:
             login(request, user)
-            messages.success(request, f"Welcome back, {user.full_name.split()[0]}!")
+            names = user.full_name.split()
+            greeting = f"Welcome back, {names[0]}!" if names else "Welcome back!"
+            messages.success(request, greeting)
             destination = request.GET.get("next", "")
             return redirect(
                 destination
