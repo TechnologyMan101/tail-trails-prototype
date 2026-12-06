@@ -196,9 +196,9 @@ def media_file(request, path):
     if not path.startswith("branding/"):
         visible = AnimalPhoto.objects.filter(image=path)
         if not staff_user(request.user):
-            visible = visible.filter(animal__is_archived=False, is_published=True)
+            visible = visible.filter(is_published=True)
             if not request.user.is_authenticated:
-                visible = visible.filter(animal__status="Available")
+                visible = visible.filter(animal__status="Available", animal__is_archived=False)
         contributed = SubmissionPhoto.objects.filter(image=path)
         if not staff_user(request.user):
             contributed = (
@@ -271,6 +271,11 @@ def animals(request):
     qs, form = animal_results(request.GET, request.user)
     page = Paginator(qs, 12).get_page(request.GET.get("page"))
     sort = animal_sort(request.GET)
+    sort_filters = [
+        (name, request.GET[name])
+        for name in (*form.fields, "view")
+        if name in request.GET
+    ]
     sort_key, sort_suffix = sort.split("_")
     direction = "ascending" if sort_suffix == "asc" else "descending"
     return render(
@@ -281,8 +286,9 @@ def animals(request):
             "page_obj": page,
             "filter_form": form,
             "public": not request.user.is_authenticated,
-            "can_archive": staff_user(request.user),
+            "can_edit_animals": staff_user(request.user),
             "sort": sort,
+            "sort_filters": sort_filters,
             "sort_columns": {
                 key: {
                     "key": key,
@@ -327,9 +333,7 @@ def animal_search_options(request):
 
 def animal_profile(request, pk):
     animal = get_object_or_404(Animal, pk=pk)
-    if animal.is_archived and not staff_user(request.user):
-        raise Http404
-    if not request.user.is_authenticated and animal.status != "Available":
+    if not request.user.is_authenticated and (animal.is_archived or animal.status != "Available"):
         raise Http404
     qs, _ = animal_results(request.GET, request.user)
     ids = list(qs.values_list("pk", flat=True))

@@ -5,7 +5,7 @@
     <a class="button ghost compact" href="{% url 'animals' %}?view={{ result_view }}">Clear filters</a>
   {% elif empty_context == 'search' and not public %}
     <h2>No animals listed</h2>
-    <p>There are no animal profiles to display right now.{% if can_archive %} Archived records are hidden unless you select Include archived records.{% endif %}</p>
+    <p>There are no animal profiles to display right now.{% if not public %} Archived records are hidden unless you select Include archived records.{% endif %}</p>
   {% else %}
     <h2>No animals available</h2>
     <p>{% if empty_context == 'branding' %}Animals available for adoption will appear here once they are listed.{% else %}There are no animals available for adoption right now. Please check back soon.{% endif %}</p>

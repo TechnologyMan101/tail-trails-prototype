@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-The staff-only **Include archived records** checkbox follows Clear until the filter panel is too narrow, then moves above Search and Clear. The result count and Cards/Table or List buttons don’t break across lines; the sort form moves to the next row when needed. Labeled icon buttons use consistent icon-to-text spacing.
+Signed-in volunteers and staff use the same Animal Search filters, including Status and **Include archived records**. That checkbox follows Clear until the filter panel is too narrow, then moves above Search and Clear. Volunteers can read archived profiles and their published photos, but cannot submit updates to archived records or access staff-only details. The result count and Cards/Table or List buttons don’t break across lines; the sort form moves to the next row when needed. Labeled icon buttons use consistent icon-to-text spacing.
 
 User management uses dedicated pages and preserves filters, sorting and pagination after edits and account status changes. The Animal Search table and its Sort by dropdown share the same Name, Animal ID and Age sorts. Volunteer Hours and Manage Users tables show the active sort direction. Each animal or organization crop preview shows its own loading indicator; the photo discard note wraps only when the available width requires it.
 
@@ -123,7 +123,7 @@ Age uses whole Weeks, or Months/Years with one decimal place. The unit selector 
 
 Employees and Administrators select **Deceased** in the normal status dropdown. Saving requires a reason, an acknowledgement checkbox and the signed-in user's current password. The reason, actor and time are retained on the animal. Model checks and PostgreSQL/SQLite triggers prevent reversing that confirmation, while other details remain editable. Django's backend does not offer a bypass for confirming or reversing this status.
 
-**Archive this record** is reversible and separate from status. Archived animals disappear from normal searches, homepage features and public pages. Staff can tick **Include archived records**, open the record and restore it. Volunteers cannot start contributions to archived records; their existing submission outcomes remain accessible.
+**Archive this record** is reversible and separate from status. Archived animals disappear from normal searches, homepage features and public pages. Signed-in users can tick **Include archived records** and open the profile. Only staff can restore it. Volunteers cannot start contributions to archived records; their existing submission outcomes remain accessible.
 
 Animal records cannot be permanently deleted through Tail Trails or Django admin. Use **Archive this record** to remove an animal from normal listings without deleting its record.
 
@@ -169,7 +169,7 @@ Kennel, Foster Contact and Litter Information each appear in their own titled fi
 
 ## Search, history and account controls
 
-Animal search supports age range in years, size, coat color, spay/neuter status and the existing name/breed/species/sex filters. Signed-in users can filter holding location. Staff can filter status and include archived records. The name and breed fields offer suggestions from profiles the current visitor can see. Administrators get name and email suggestions in Manage users. Cards and compact rows share filters, sorting and pagination. Profile Back/Previous/Next actions preserve the same query and result position. Empty home sections, card/row results and branding previews display a full-width no-animals message. Filtered searches with no matches offer Clear filters while preserving the selected layout. Branding uses real eligible animals or an empty state, with no fictional sample animal.
+Animal search supports age range in years, size, coat color, spay/neuter status and the existing name/breed/species/sex filters. Signed-in users can filter holding location and status, include archived records, and use Cards or Table. Public visitors use Cards or List. The name and breed fields offer suggestions from profiles the current visitor can see. Suggestion panels can widen within the filter form, and narrow layouts move the full match-count badge below the title. Administrators get name and email suggestions in Manage users. Cards and compact rows share filters, sorting and pagination. Profile Back/Previous/Next actions preserve the same query and result position. Empty home sections, card/row results and branding previews display a full-width no-animals message. Filtered searches with no matches offer Clear filters while preserving the selected layout. Branding uses real eligible animals or an empty state, with no fictional sample animal.
 
 Employees and Administrators can open View Animal History for a read-only timeline of profile and gallery changes, including approved contributions. Deceased confirmation details are restricted to staff. History shows ten expandable entries per page, with clear Field / Previous value / Saved value columns. A history that fits on one page shows the entry count without navigation buttons. Deleting a bank image or rejecting a candidate removes its bytes even when contribution metadata remains.
 

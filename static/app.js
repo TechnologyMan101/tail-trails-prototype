@@ -1246,6 +1246,7 @@ const initializeSearchPickers = (root = document) => $$('[data-search-picker]', 
   const message = $('[data-search-picker-message]', picker);
   const previous = $('[data-search-picker-previous]', picker);
   const next = $('[data-search-picker-next]', picker);
+  const form = input.form;
   let controller = null, timer = null, revision = 0, page = 1, active = -1, buttons = [];
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
@@ -1265,7 +1266,25 @@ const initializeSearchPickers = (root = document) => $$('[data-search-picker]', 
     cancel(); popup.hidden = true; input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-busy'); setActive(-1);
   };
-  const open = () => { popup.hidden = false; input.setAttribute('aria-expanded', 'true'); };
+  const positionPopup = () => {
+    if (popup.hidden || !form) return;
+    const field = picker.getBoundingClientRect();
+    const left = form.getBoundingClientRect().left + form.clientLeft;
+    const available = form.clientWidth;
+    const width = Math.min(Math.max(320, field.width), available);
+    const start = Math.max(left, Math.min(field.left, left + available - width));
+    popup.style.setProperty('--picker-width', `${width}px`);
+    popup.style.setProperty('--picker-offset', `${start - field.left}px`);
+  };
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(positionPopup) : null;
+  observer?.observe(picker);
+  if (form) observer?.observe(form);
+  window.addEventListener('resize', positionPopup);
+  const open = () => {
+    popup.hidden = false;
+    positionPopup();
+    input.setAttribute('aria-expanded', 'true');
+  };
   const choose = (animal) => {
     if (selected) selected.value = animal?.id || '';
     input.value = animal?.value ?? animal?.label ?? '';
@@ -1344,6 +1363,8 @@ const initializeSearchPickers = (root = document) => $$('[data-search-picker]', 
   document.addEventListener('focusin', closeOutside);
   searchPickerCleanup.set(picker, () => {
     cancel();
+    observer?.disconnect();
+    window.removeEventListener('resize', positionPopup);
     document.removeEventListener('pointerdown', closeOutside);
     document.removeEventListener('focusin', closeOutside);
   });

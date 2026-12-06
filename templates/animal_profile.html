@@ -51,7 +51,7 @@
       <div><span>ID</span><strong>{{ animal.animal_id }}</strong></div>
     </div>
     <p class="about">{{ animal.public_description|default:'A public description has not been added yet.' }}</p>
-    {% if user.role == 'Employee' or user.role == 'Administrator' %}<a class="button primary" href="{% url 'animal_edit' animal.pk %}">Edit animal</a>{% elif user.role == 'Volunteer' %}<a class="button primary" href="{% url 'submit_update' animal.pk %}">Submit an update</a>{% endif %}
+    {% if staff_view %}<a class="button primary" href="{% url 'animal_edit' animal.pk %}">Edit animal</a>{% elif user.role == 'Volunteer' and not animal.is_archived %}<a class="button primary" href="{% url 'submit_update' animal.pk %}">Submit an update</a>{% endif %}
   </div>
 </section>
 

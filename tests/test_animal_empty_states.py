@@ -80,23 +80,23 @@ class AnimalEmptyStateTests(EditorTestCase):
         self.assertContains(page, "Correct the highlighted filters and search again.")
         self.assertTrue(page.context["filter_form"].errors)
 
-    def test_only_staff_can_filter_animal_search_by_status(self):
+    def test_only_signed_in_users_can_filter_animal_search_by_status(self):
         for user in (None, self.volunteer, self.employee, self.admin):
             self.use_role(user)
-            is_staff = user in (self.employee, self.admin)
+            signed_in = user is not None
             params = {"status": "Not Available"}
             with self.subTest(user=user):
                 page = self.client.get(reverse("animals"), params)
-                self.assertEqual("status" in page.context["filter_form"].fields, is_staff)
+                self.assertEqual("status" in page.context["filter_form"].fields, signed_in)
                 appeared = list(page.context["animals"])
-                self.assertEqual(self.available in appeared, not is_staff)
+                self.assertEqual(self.available in appeared, not signed_in)
                 self.assertEqual(self.hidden in appeared, user is not None)
                 suggestions = self.client.get(
                     reverse("animal_search_options"), {**params, "field": "q"}
                 ).json()["results"]
                 self.assertEqual(
                     self.available.name in [item["name"] for item in suggestions],
-                    not is_staff,
+                    not signed_in,
                 )
 
     def test_empty_branding_preview_has_no_fictional_animal_card(self):

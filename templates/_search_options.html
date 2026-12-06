@@ -1,5 +1,8 @@
 <div class="search-picker-results" data-search-picker-results hidden>
-      <div class="suggestion-heading"><span>{{ heading }}</span><span class="suggestion-count" aria-live="polite" data-search-picker-count></span></div>
+      <div class="suggestion-heading">
+        <span class="search-picker-title">{{ heading }}</span>
+        <span class="suggestion-count" aria-live="polite" data-search-picker-count></span>
+      </div>
       <div class="search-picker-options" id="{{ picker_id }}-options" role="listbox" aria-label="{{ heading }}" data-search-picker-options></div>
       <p class="field-help" data-search-picker-message role="status" aria-live="polite"></p>
       <div class="search-picker-pages"><button type="button" class="button ghost compact" data-search-picker-previous>Previous</button><button type="button" class="button ghost compact" data-search-picker-next>Next</button></div>

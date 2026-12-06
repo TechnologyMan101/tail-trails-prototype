@@ -211,10 +211,17 @@ class TailTrailsTests(EditorTestCase):
         self.available.refresh_from_db()
         self.assertEqual(self.available.status, "Deceased")
 
-    def test_archived_records_are_hidden_except_staff_opt_in(self):
-        Animal.objects.filter(pk=self.available.pk).update(is_archived=True)
+    def test_archived_records_are_hidden_except_signed_in_opt_in(self):
+        Animal.objects.filter(pk=self.available.pk).update(is_archived=True, general_notes="Private archived note")
+        published = AnimalPhoto(animal=self.available, is_published=True)
+        unpublished = AnimalPhoto(animal=self.available, is_published=False)
+        store_cropped_photo(published, make_png((160, 120), "purple"), "published.png")
+        store_cropped_photo(unpublished, make_png((160, 120), "green"), "private.png")
+        published_url = reverse("media_file", args=[published.image.name])
+        unpublished_url = reverse("media_file", args=[unpublished.image.name])
         profile = reverse("animal_profile", args=[self.available.pk])
         self.assertEqual(self.client.get(profile).status_code, 404)
+        self.assertEqual(self.client.get(published_url).status_code, 404)
         self.assertNotContains(self.client.get(reverse("home")), "Milo")
         self.assertEqual(
             len(
@@ -225,8 +232,21 @@ class TailTrailsTests(EditorTestCase):
             0,
         )
         self.login(self.volunteer)
-        self.assertEqual(self.client.get(profile).status_code, 404)
-        self.assertNotContains(self.client.get(reverse("animals"), {"include_archived": "1"}), 'name="include_archived"')
+        archive = self.client.get(profile)
+        self.assertContains(archive, "Archived record")
+        self.assertNotContains(archive, "Private archived note")
+        self.assertNotContains(archive, "Submit an update")
+        self.assertEqual(self.client.get(published_url).status_code, 200)
+        self.assertEqual(self.client.get(unpublished_url).status_code, 404)
+        self.assertEqual(self.client.get(reverse("original_photo", args=["animal", published.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("animal_edit", args=[self.available.pk])).status_code, 403)
+        search = reverse("animals")
+        self.assertNotIn(self.available, self.client.get(search).context["animals"])
+        page = self.client.get(search, {"include_archived": "1", "status": "Available", "view": "rows"})
+        self.assertContains(page, 'name="include_archived"')
+        self.assertContains(page, '<select name="status"')
+        self.assertContains(page, "Archived</small>")
+        self.assertEqual(list(page.context["animals"]), [self.available])
         self.assertEqual(
             self.client.get(
                 reverse("submit_update", args=[self.available.pk])

@@ -25,13 +25,20 @@ function setup() {
   const selectors = Object.fromEntries(names.map(n => [`[data-search-picker-${n}]`, nodes[n]]));
   const requests = [], timers = new Map(); let timerId = 0;
   const document = new Element(); document.createElement = () => new Element();
+  const window = new Element(); window.location = {href:'http://localhost/submissions'};
+  const bounds = {left:20, width:580};
+  const field = {left:450, width:150};
+  nodes.query.form = {clientLeft:0, get clientWidth() { return bounds.width; }, getBoundingClientRect: () => bounds};
+  picker.getBoundingClientRect = () => field;
+  const styles = new Map();
+  nodes.results.style = {setProperty: (key, value) => styles.set(key, value)};
   vm.runInNewContext(source, {
     $: selector => selectors[selector], $$: () => [picker], document,
-    window:{location:{href:'http://localhost/submissions'}}, URL, AbortController,
+    window, URL, AbortController,
     setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id),
     fetch: (url, options) => new Promise((resolve, reject) => { requests.push({url, signal:options.signal, resolve: data => resolve({ok:true, json:async () => data}), reject}); }),
   });
-  return {picker, ...nodes, document, requests, runTimers: () => { const work = [...timers.values()]; timers.clear(); work.forEach(fn => fn()); }};
+  return {picker, ...nodes, document, window, bounds, field, styles, requests, runTimers: () => { const work = [...timers.values()]; timers.clear(); work.forEach(fn => fn()); }};
 }
 const animal = id => ({id:String(id), name:`Animal ${id}`, animal_id:`TT-${id}`, label:`Animal ${id} · TT-${id}`});
 const response = (ids, {page=1, count=ids.length, has_previous=false, has_next=false} = {}) => ({results:ids.map(animal), page,count,has_previous,has_next,start:ids.length?(page-1)*20+1:0,end:ids.length?(page-1)*20+ids.length:0});
@@ -39,6 +46,12 @@ const response = (ids, {page=1, count=ids.length, has_previous=false, has_next=f
   const ui = setup();
   assert.equal(ui.query.attributes.role, 'combobox'); assert.equal(ui.query.attributes['aria-controls'], ui.options.id);
   ui.query.fire('focus'); assert.equal(ui.requests.length, 1);
+  assert.equal(ui.styles.get('--picker-width'), '320px');
+  assert.equal(ui.styles.get('--picker-offset'), '-170px');
+  ui.bounds.width = 240; ui.field.left = 40; ui.field.width = 200;
+  await ui.window.fire('resize');
+  assert.equal(ui.styles.get('--picker-width'), '240px');
+  assert.equal(ui.styles.get('--picker-offset'), '-20px');
   ui.requests[0].resolve(response([1,2])); await settle();
   assert.equal(ui.results.hidden, false); assert.equal(ui.options.children.length, 3);
   await ui.query.fire('keydown', {key:'ArrowDown'}); await ui.query.fire('keydown', {key:'ArrowDown'});

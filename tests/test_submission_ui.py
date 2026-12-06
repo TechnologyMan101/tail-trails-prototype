@@ -203,6 +203,10 @@ class SubmissionUITests(TestCase):
             self.client.get(url, {"q": self.hidden.name, "include_archived": "1"}).json()["count"],
             1,
         )
+        self.client.force_login(self.volunteer)
+        params = {"q": self.hidden.name, "status": self.hidden.status, "include_archived": "1"}
+        self.assertEqual(self.client.get(url, params).json()["count"], 1)
+        self.assertEqual(self.client.get(url, {**params, "status": "Available"}).json()["count"], 0)
 
     def test_account_lookup_is_admin_only_and_respects_role_and_status(self):
         url = reverse("user_search_options")

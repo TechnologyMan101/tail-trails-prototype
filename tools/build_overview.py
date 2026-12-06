@@ -465,7 +465,7 @@ table(
 )
 head("Browsing and staff history")
 para(
-    "Search filters include age, size, coat color, spay/neuter status, name, breed, species and sex. Signed-in users can filter holding location; status filtering is staff-only. Sorting and layout switches keep scroll and focus, and later filtering keeps the sort. Pagination lands at its own section. Long ages wrap on narrow screens, and staff-only sections have matching insets. Read-only history shows ten entries per page and a count on a single page. Inline errors are separate from help text. Deceased confirmation details stay staff-only."
+    "Search filters include age, size, coat color, spay/neuter status, name, breed, species and sex. Signed-in volunteers and staff can filter by holding location and status and opt in to archived records. Sorting and layout switches keep scroll and focus, and later filtering keeps the sort. Pagination lands at its own section. Long ages wrap on narrow screens, and staff-only sections have matching insets. Read-only history shows ten entries per page and a count on a single page. Inline errors are separate from help text. Deceased confirmation details stay staff-only."
 )
 head("Editing locks")
 para("Animal profiles and organization settings each allow one editing tab. PostgreSQL serializes claims and writes. Tabs renew every 30 seconds; locks expire after two minutes. Saves and Cancel release the lock. Stale tabs keep text for copying but cannot save. The animal ID stays beside the editor heading when space allows. Back links have consistent spacing.")
@@ -473,7 +473,7 @@ head("Permanent status and archive")
 bullets(
     [
         "Selecting Deceased reveals a required reason, acknowledgement and current-password field. Actor, time and reason stay on the animal. Model checks and database triggers prevent reversing the confirmation.",
-        "Archive is separate and reversible. It hides records from normal search and public pages; staff can include archived records and restore them.",
+        "Archive is separate and reversible. It hides records from normal search and public pages; signed-in users can include archived records, but only staff can restore them.",
         "Permanent animal-record deletion is not available in Tail Trails or Django admin.",
     ]
 )
