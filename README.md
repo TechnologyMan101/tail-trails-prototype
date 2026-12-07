@@ -6,6 +6,10 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
+Shaded editor headings, including Litter information, use the standard text color.
+
+The homepage and Organization preview share a daily featured-animal rotation. Cards and search rows load their published cover photos together. Account status confirmations set the requested status, so submitting again leaves that status in place.
+
 Account settings places the volunteer hours summary above the form, spaces the role badge beside the title, and keeps Show and Hide password buttons the same size. Animal cards omit empty tags, and malformed photo selections are rejected before saving. Staff can accept a suggestion even when duplicate uploads are skipped. Organization previews keep their selected layout and scale uniformly on resize. Crop stages stay within their containers when rotating, and staff-only profile tables visually separate the heading, labels, and values.
 
 System information shows the last update time with seconds. Editors release their lock before following same-tab links, including the header and sidebar.
@@ -210,6 +214,10 @@ Selecting an image, removing a saved image or moving/resizing a crop starts the 
 Browser-icon fallback is dedicated favicon, then logo, then a color-matched heart. Generated filenames change with branding content. The homepage displays the full saved banner crop with a light accent tint. The bottom edge fades into a text panel that uses the same readable theme color as the sign-in banner. Desktop and Mobile in Organization settings preview the same component and show pending banner crop changes before saving.
 
 ## Environment and reverse proxy
+
+Set `TIME_ZONE=America/Los_Angeles` in the deployment’s `.env` for Pacific time. Compose passes the setting to the app and cleanup services and defaults to the same zone when the setting is omitted. Choosing a different zone changes the display of timestamps and the featured rotation cutoff. Stored instants and date-only values are preserved.
+
+Featured animals advance by three positions each local day, counting calendar days from January 1, 1970. The roster contains available, unarchived animals in case-insensitive name order, with database ID breaking ties. It wraps at the end and shows all eligible animals in order if there are three or fewer.
 
 See `.env.example` for the complete supported configuration. Important controls include:
 

@@ -487,13 +487,25 @@ class TeamTestingTests(EditorTestCase):
         return_url = f"{reverse('users')}?{query}#user-results"
         page = self.client.get(url)
         self.assertContains(page, 'name="confirm"')
+        self.assertContains(page, 'name="action" value="deactivate"')
         self.assertContains(page, f'href="{return_url.replace("&", "&amp;")}"', count=2)
         self.client.post(url)
         self.volunteer.refresh_from_db()
         self.assertTrue(self.volunteer.is_active)
-        self.assertRedirects(self.client.post(url, {"confirm": "on"}), return_url)
+        self.client.post(url, {"confirm": "on"})
         self.volunteer.refresh_from_db()
-        self.assertFalse(self.volunteer.is_active)
+        self.assertTrue(self.volunteer.is_active)
+        for _ in range(2):
+            response = self.client.post(url, {"confirm": "on", "action": "deactivate"})
+            self.assertRedirects(response, return_url)
+            self.volunteer.refresh_from_db()
+            self.assertFalse(self.volunteer.is_active)
+        self.assertContains(self.client.get(url), 'name="action" value="activate"')
+        for _ in range(2):
+            response = self.client.post(url, {"confirm": "on", "action": "activate"})
+            self.assertRedirects(response, return_url)
+            self.volunteer.refresh_from_db()
+            self.assertTrue(self.volunteer.is_active)
 
     def test_new_account_password_confirmation_phone_and_composition(self):
         data = {

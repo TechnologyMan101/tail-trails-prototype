@@ -9,6 +9,7 @@ services:
     restart: unless-stopped
     environment:
       SECRET_KEY: ${SECRET_KEY:-change-this-before-production}
+      TIME_ZONE: ${TIME_ZONE:-America/Los_Angeles}
       DEFAULT_MEASUREMENT_UNITS: ${DEFAULT_MEASUREMENT_UNITS:-imperial}
       UPLOAD_FOLDER: /app/uploads
       TRUSTED_HOSTS: ${TRUSTED_HOSTS:-localhost,127.0.0.1}
@@ -58,6 +59,7 @@ services:
     restart: unless-stopped
     command: ["python", "manage.py", "run_photo_batch_cleanup"]
     environment:
+      TIME_ZONE: ${TIME_ZONE:-America/Los_Angeles}
       DEFAULT_MEASUREMENT_UNITS: ${DEFAULT_MEASUREMENT_UNITS:-imperial}
       UPLOAD_FOLDER: /app/uploads
       POSTGRES_HOST: db

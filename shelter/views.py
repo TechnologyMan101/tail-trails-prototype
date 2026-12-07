@@ -1,10 +1,12 @@
 import asyncio
 import hmac
 import json
-from uuid import UUID, uuid4
+from datetime import date
 from decimal import Decimal
 from functools import wraps
 from pathlib import Path
+from uuid import UUID, uuid4
+
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib import messages
@@ -82,7 +84,7 @@ from .installation import (
     create_first_admin,
     complete_production_setup,
 )
-from .listing import animal_results, animal_sort, staff_user
+from .listing import animal_results, animal_sort, staff_user, with_card_covers
 from .history import record_change, snapshot
 from .photo_batches import (
     cancel_photo_batch,
@@ -111,9 +113,17 @@ def roles(*allowed):
 
 
 def _featured_animals():
-    return Animal.objects.filter(
-        status="Available", is_archived=False
-    ).prefetch_related("photos")[:3]
+    eligible = Animal.objects.filter(status="Available", is_archived=False)
+    ids = list(eligible.order_by(Lower("name"), "pk").values_list("pk", flat=True))
+    limit = 3
+    if len(ids) > limit:
+        today = timezone.localdate(timezone=timezone.get_default_timezone())
+        days_since_epoch = (today - date(1970, 1, 1)).days
+        start = (days_since_epoch * limit) % len(ids)
+        end = start + limit
+        ids = ids[start:end] + ids[: max(0, end - len(ids))]
+    animals_by_id = with_card_covers(eligible).in_bulk(ids)
+    return [animals_by_id[pk] for pk in ids if pk in animals_by_id]
 
 
 def home(request):
@@ -271,7 +281,7 @@ def sign_out(request):
 
 def animals(request):
     qs, form = animal_results(request.GET, request.user)
-    page = Paginator(qs, 12).get_page(request.GET.get("page"))
+    page = Paginator(with_card_covers(qs), 12).get_page(request.GET.get("page"))
     sort = animal_sort(request.GET)
     sort_filters = [
         (name, request.GET[name])
@@ -635,9 +645,7 @@ def animal_edit(request, pk=None, suggestion_id=None):
 @roles("Volunteer")
 @transaction.atomic
 def submit_update(request, pk):
-    animal = get_object_or_404(
-        Animal.objects.prefetch_related("photos"), pk=pk, is_archived=False
-    )
+    animal = get_object_or_404(Animal, pk=pk, is_archived=False)
     transfer = None
     transfer_error = None
     skipped = preflight_duplicate_count(request) if request.method == "POST" else 0
@@ -1513,14 +1521,20 @@ def user_status(request, pk):
     return_url = user_list_return_url(request)
     if request.method != "POST":
         return render(request, "user_status.html", {"target": target, "return_url": return_url})
+    action = request.POST.get("action")
     if target == request.user:
         messages.error(request, "You cannot deactivate your own account.")
-    elif request.POST.get("confirm") != "on":
+    elif request.POST.get("confirm") != "on" or action not in {"activate", "deactivate"}:
         messages.error(request, "Confirm the account status change before continuing.")
     else:
-        target.is_active = not target.is_active
-        target.save(update_fields=["is_active"])
-        messages.success(request, "The account status was updated.")
+        desired_status = action == "activate"
+        if target.is_active != desired_status:
+            target.is_active = desired_status
+            target.save(update_fields=["is_active"])
+        messages.success(
+            request,
+            "The account is active." if desired_status else "The account is inactive.",
+        )
     return redirect(return_url)
 
 

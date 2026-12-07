@@ -422,7 +422,6 @@ class TransferTests(EditorTestCase):
 
     def test_resumes_partial_upload_after_real_logout_and_sign_in_with_fresh_csrf(self):
         from django.conf import settings
-        from django.test import Client
 
         self.client = EditorClient(enforce_csrf_checks=True)
         login = reverse("login")

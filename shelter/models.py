@@ -316,7 +316,9 @@ class Animal(models.Model):
 
     @property
     def primary_photo(self):
-        return self.photos.filter(is_published=True).order_by("position", "id").first()
+        if hasattr(self, "card_covers"):
+            return next(iter(self.card_covers), None)
+        return self.published_photos.first()
 
     @property
     def card_tags(self):

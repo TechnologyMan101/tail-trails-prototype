@@ -2,10 +2,10 @@
 
 from decimal import Decimal
 from django import forms
-from django.db.models import Case, When, F, FloatField, CharField, Value
+from django.db.models import Case, When, F, FloatField, CharField, Prefetch, Value
 from django.db.models.functions import Lower
 from .animal_options import COLORS
-from .models import Animal
+from .models import Animal, AnimalPhoto
 from .forms import unsigned_number_input
 
 
@@ -115,9 +115,19 @@ class AnimalSearchForm(forms.Form):
         return data
 
 
+def with_card_covers(animals):
+    return animals.prefetch_related(
+        Prefetch(
+            "photos",
+            queryset=AnimalPhoto.objects.filter(is_published=True).order_by("position", "pk")[:1],
+            to_attr="card_covers",
+        )
+    )
+
+
 def animal_results(params, user):
     form = AnimalSearchForm(params, user)
-    qs = Animal.objects.prefetch_related("photos")
+    qs = Animal.objects.all()
     if not user.is_authenticated:
         qs = qs.filter(status="Available")
     qs = qs.annotate(

@@ -2,7 +2,7 @@ FROM python:3.14.10-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends libcairo2 \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcairo2 tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 ARG APP_UID=1000

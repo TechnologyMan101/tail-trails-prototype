@@ -24,7 +24,7 @@ Tail Trails uses Django models and an initial database schema that includes perm
 3. Put authoritative validation/permissions on the server. Browser controls improve usability but do not replace server checks.
 4. Review proposed schema changes together. This fresh-install-only build uses one initial application schema. Preserve the permanent-status triggers.
 5. Test fresh installation and ordinary restarts for schema or startup changes. Keep permanent deceased-status protection covered at model and database levels.
-6. Update README/PDF narrative when behavior changes. Bump `VERSION` for a release, then tag the reviewed commit.
+6. Update the README and PDF generator when behavior changes. Set `VERSION` according to the release request, then tag the reviewed commit when publishing from Git.
 
 Install the locked dependencies and run:
 

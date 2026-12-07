@@ -450,7 +450,7 @@ table(
         ],
         [
             "Spay/neuter",
-            "Spayed/Neutered, Not Spayed/Neutered, Nursing, Unknown. Nursing opens a separate Litter Information table: litter size is required; estimated DOB and weaning date are optional.",
+            "Spayed/Neutered, Not Spayed/Neutered, Nursing, Unknown. Nursing opens a Litter Information table with a neutral heading. Litter size is required, and the estimated dates are optional.",
         ],
         [
             "Coat / breed",
@@ -465,10 +465,10 @@ table(
 )
 head("Browsing and staff history")
 para(
-    "Search filters include age, size, coat color, spay/neuter status, name, breed, species and sex. Signed-in volunteers and staff can filter by holding location and status and opt in to archived records. Sorting and layout switches keep scroll and focus, and later filtering keeps the sort. Pagination lands at its own section. Long ages wrap on narrow screens, and staff-only sections have matching insets. Read-only history shows ten entries per page and a count on a single page. Inline errors are separate from help text. Deceased confirmation details stay staff-only."
+    "The homepage and Organization preview share a featured roster of available, unarchived animals. With more than three, the three featured cards advances by three positions at local midnight, wrapping in case-insensitive name and ID order. Rotation counts local dates from January 1, 1970. Search keeps its sort through filtering, and layout changes preserve scroll and focus. Read-only staff history shows ten entries per page. Deceased confirmation details stay staff-only."
 )
 head("Editing locks")
-para("Animal profiles and organization settings each allow one editing tab. PostgreSQL serializes claims and writes. Tabs renew every 30 seconds; locks expire after two minutes. Saves and same-tab navigation release the lock. New tabs and downloads keep the original editor’s lock. Stale tabs keep text for copying but cannot save. The animal ID stays beside the editor heading when space allows. Back links have consistent spacing.")
+para("Animal profiles and Organization settings allow one editing tab per record. PostgreSQL serializes claims and writes. Tabs renew every 30 seconds and locks expire after two minutes. Saves and same-tab navigation release the lock. Stale tabs keep text for copying.")
 head("Permanent status and archive")
 bullets(
     [
@@ -604,7 +604,7 @@ table(
         ["Service", "Responsibility", "Persistence / exposure"],
         [
             "app",
-            "Django/Uvicorn, database initialization, seed and health endpoint",
+            "Django/Uvicorn, database initialization, setup and health endpoint",
             "./uploads bind mount; loopback-only host port",
         ],
         [
@@ -637,6 +637,7 @@ head("Key environment controls")
 table(
     [
         ["Variables", "Purpose"],
+        ["TIME_ZONE", "Local display and homepage rotation. Defaults to America/Los_Angeles. Stored timestamps remain timezone-aware."],
         [
             "PHOTO_WEB_WIDTH / HEIGHT / QUALITY",
             "Animal web-image dimensions and JPG quality",

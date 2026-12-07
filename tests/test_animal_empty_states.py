@@ -1,13 +1,17 @@
 """Animal empty states and card rendering across home, search and branding."""
 
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
-from .editor_client import EditorTestCase
-
+from django.db import connection
+from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from shelter.models import Animal
+
+from shelter.models import Animal, AnimalPhoto
+
 from . import test_django_app as fixtures
-
-
+from .editor_client import EditorTestCase
 
 class AnimalEmptyStateTests(EditorTestCase):
     @classmethod
@@ -19,6 +23,77 @@ class AnimalEmptyStateTests(EditorTestCase):
             self.client.force_login(user)
         else:
             self.client.logout()
+
+    def add_featured_test_animals(self):
+        Animal.objects.bulk_create(
+            Animal(
+                animal_id=f"TT-ROTATE-{i}",
+                name=name,
+                status="Available",
+                is_archived=name == "Archived test",
+                age=2,
+                intake_date=date(2026, 1, 1),
+                placed_date=date(2026, 1, 1),
+            )
+            for i, name in enumerate(("aster", "Basil", "Daisy", "Zinnia", "Archived test"))
+        )
+
+    def test_featured_animals_wrap_in_name_order_from_the_epoch(self):
+        self.add_featured_test_animals()
+        roster = ["aster", "Basil", "Daisy", "Milo", "Zinnia"]
+        for day, start in enumerate((0, 3, 1, 4, 2, 0)):
+            with self.subTest(day=day), patch(
+                "shelter.views.timezone.localdate", return_value=date(1970, 1, 1) + timedelta(days=day)
+            ):
+                page = self.client.get(reverse("home"))
+                expected = [roster[(start + offset) % len(roster)] for offset in range(3)]
+                self.assertEqual([animal.name for animal in page.context["animals"]], expected)
+
+        Animal.objects.filter(name__in=("Basil", "Zinnia")).delete()
+        for day in (0, 1):
+            with self.subTest(small_roster_day=day), patch(
+                "shelter.views.timezone.localdate", return_value=date(1970, 1, 1) + timedelta(days=day)
+            ):
+                page = self.client.get(reverse("home"))
+                self.assertEqual([animal.name for animal in page.context["animals"]], ["aster", "Daisy", "Milo"])
+
+    @override_settings(TIME_ZONE="America/Los_Angeles")
+    def test_featured_rotation_uses_local_midnight_and_matches_branding_preview(self):
+        self.add_featured_test_animals()
+        self.client.force_login(self.admin)
+        roster = ["aster", "Basil", "Daisy", "Milo", "Zinnia"]
+        for instant, local_day in (
+            (datetime(2026, 3, 9, 6, 59, tzinfo=UTC), date(2026, 3, 8)),
+            (datetime(2026, 3, 9, 7, 0, tzinfo=UTC), date(2026, 3, 9)),
+        ):
+            with self.subTest(instant=instant), patch("django.utils.timezone.now", return_value=instant):
+                start = ((local_day - date(1970, 1, 1)).days * 3) % len(roster)
+                expected = [roster[(start + offset) % len(roster)] for offset in range(3)]
+                for route, context_key in (("home", "animals"), ("organization", "preview_animals")):
+                    page = self.client.get(reverse(route))
+                    self.assertEqual([animal.name for animal in page.context[context_key]], expected)
+
+    def test_home_search_and_branding_use_one_query_for_published_covers(self):
+        self.add_featured_test_animals()
+        first = Animal.objects.get(name="aster")
+        AnimalPhoto.objects.bulk_create(
+            [
+                AnimalPhoto(animal=first, external_url="/private.jpg", position=0),
+                AnimalPhoto(animal=first, external_url="/shown.jpg", position=1, is_published=True),
+                AnimalPhoto(animal=first, external_url="/second.jpg", position=2, is_published=True),
+            ]
+        )
+        with patch("shelter.views.timezone.localdate", return_value=date(1970, 1, 1)):
+            for route, query in (("home", {}), ("animals", {"view": "rows"}), ("organization", {})):
+                with self.subTest(route=route):
+                    self.use_role(self.admin if route == "organization" else None)
+                    with CaptureQueriesContext(connection) as queries:
+                        page = self.client.get(reverse(route), query)
+                    photo_queries = [q for q in queries if '"shelter_animalphoto"' in q["sql"]]
+                    self.assertEqual(len(photo_queries), 1)
+                    self.assertContains(page, 'src="/shown.jpg"')
+                    self.assertNotContains(page, 'src="/private.jpg"')
+                    self.assertNotContains(page, 'src="/second.jpg"')
 
     def test_only_public_search_shows_back_to_home(self):
         url = reverse("animals")

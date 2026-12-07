@@ -11,6 +11,7 @@
 {% else %}
   <form class="panel confirmation-panel" method="post">
     {% csrf_token %}
+    <input type="hidden" name="action" value="{% if target.is_active %}deactivate{% else %}activate{% endif %}">
     <h1>{% if target.is_active %}Deactivate{% else %}Reactivate{% endif %} account</h1>
     <p>{{ target.full_name }} · {{ target.email }}</p>
     <p>{% if target.is_active %}This user will no longer be able to sign in. Their records and volunteer hours will be preserved.{% else %}This user will be able to sign in again.{% endif %}</p>
