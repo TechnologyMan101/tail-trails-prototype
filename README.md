@@ -4,6 +4,8 @@ Tail Trails is a role-based animal profile platform for shelters and rescues, bu
 
 Database tables and permanent deceased-status safeguards are created by the initial Django schema in `shelter/migrations/0001_initial.py`.
 
+Build `2026.12.07.2` updates the Django pin to 5.2.20 with the release hashes published by PyPI. The application source and database schema match `2026.12.07.1`. The package download was blocked during release verification, so the application suite was not rerun against Django 5.2.20.
+
 ## Install with Docker Compose
 
 **Fresh install only.** Extract the release into a new directory and use empty `postgres-data/`, `uploads/`, and `data/` folders. Do not point this build at a previous installation’s database or uploads. Keep any previous deployment and its backups separate. Then run:

@@ -714,7 +714,7 @@ if args.verified_tests is not None:
     )
 else:
     para(
-        "Run the Django suite and optional JavaScript input checks before publishing a release. Do not infer test completion from generating this document."
+        "No Django test results are recorded for this build and its locked dependencies."
     )
 para(
     "JavaScript interaction checks exercise crop readiness, silent layout, timer activation, save navigation, upload progress and retries, plus unsigned typing/paste and precision handling. Run desktop and narrow mobile browser checks for interface changes. Deployment smoke tests and Windows workflow execution remain separate verification steps.",
