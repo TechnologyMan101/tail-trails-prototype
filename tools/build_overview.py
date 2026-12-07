@@ -590,7 +590,7 @@ para(
 )
 head("Account controls")
 para(
-    "User management has dedicated editors and a searchable, sortable list with role and status filters. Activation requires confirmation. Volunteers see total hours, the adjustment and My activities above the Account settings form. Show and Hide buttons share the same dimensions."
+    "User management has dedicated editors and a searchable, sortable list with role and status filters. Status changes require confirmation and retries keep the chosen status. Administrators cannot deactivate themselves. Volunteers see total hours, the adjustment and My activities above the Account settings form. Show and Hide buttons share the same dimensions."
 )
 head("Role changes preserve volunteer records")
 para(
@@ -722,14 +722,8 @@ para(
 )
 code("""# Automated checks (Python environment + locked dependencies)
 DB_ENGINE=sqlite python manage.py test
-node tests/test_upload_transport.js
-node tests/test_photo_viewer.js
-node tests/test_public_gallery.js
-node tests/test_common_controls.js
-node tests/test_measurement_controls.js
-node tests/test_submission_picker.js
-node tests/test_branding_ui.js
-node tests/test_unsigned_inputs.js  # Optional; requires Node.js
+for script in static/*.js; do node --check "$script" || exit 1; done
+for script in tests/*.js; do node "$script" || exit 1; done
 
 # Maintenance
 # Remove expired pending uploads immediately

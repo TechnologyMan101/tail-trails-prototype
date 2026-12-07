@@ -280,6 +280,12 @@ class SetupTests(TestCase):
         self.client.post(reverse("logout"))
         self.client.post(reverse("login"), {"email": admin.email, "password": password})
         self.assertEqual(int(self.client.session["_auth_user_id"]), admin.pk)
+        other_session = Client()
+        other_session.force_login(admin)
+        session = self.client.session
+        session["session_state"] = "keep"
+        session.save()
+        session_key = session.session_key
         new_password = "  Ocean!947Blue  "
         changed = self.client.post(
             reverse("account"),
@@ -295,3 +301,7 @@ class SetupTests(TestCase):
         self.assertEqual(changed.status_code, 302)
         admin.refresh_from_db()
         self.assertTrue(admin.check_password(new_password))
+        self.assertEqual(self.client.get(reverse("account")).status_code, 200)
+        self.assertNotEqual(self.client.session.session_key, session_key)
+        self.assertEqual(self.client.session["session_state"], "keep")
+        self.assertEqual(other_session.get(reverse("account")).status_code, 302)

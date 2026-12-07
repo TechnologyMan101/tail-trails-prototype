@@ -95,7 +95,12 @@ def photo_viewer(request):
         except (ValueError, TypeError):
             return JsonResponse({"error": "Invalid photo position."}, status=400)
         index = index % total if total else 0
-        photo = photos[index] if total else None
+        photo = next(iter(photos[index : index + 1]), None) if total else None
+        if total and photo is None:
+            return JsonResponse(
+                {"error": "Image no longer available.", "total": photos.count()},
+                status=404,
+            )
     return JsonResponse(
         {
             "id": photo.pk if photo else None,

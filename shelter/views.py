@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
@@ -1442,6 +1442,9 @@ def user_editor(request, pk=None):
     form = UserManageForm(
         request.POST if request.method == "POST" else None, instance=instance
     )
+    if instance == request.user:
+        form.fields["is_active"].disabled = True
+        form.fields["is_active"].help_text = "You cannot deactivate your own account."
     return_url = user_list_return_url(request)
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
@@ -1781,16 +1784,27 @@ async def system_information_stream(request):
 
 
 @login_required
+@transaction.atomic
 def account(request):
-    form = AccountForm(request.POST or None, instance=request.user)
+    account_user = request.user
+    if request.method == "POST":
+        account_user = get_object_or_404(
+            User.objects.select_for_update(), pk=request.user.pk, is_active=True
+        )
+    form = AccountForm(
+        request.POST if request.method == "POST" else None, instance=account_user
+    )
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
         user.username = user.email.lower()
-        if form.cleaned_data.get("new_password"):
-            user.set_password(form.cleaned_data["new_password"])
-        user.save()
+        fields = ["full_name", "email", "phone", "username"]
+        new_password = form.cleaned_data["new_password"]
+        if new_password:
+            user.set_password(new_password)
+            fields.append("password")
+        user.save(update_fields=fields)
         messages.success(request, "Your account settings were saved.")
-        if form.cleaned_data.get("new_password"):
-            login(request, user)
+        if new_password:
+            update_session_auth_hash(request, user)
         return redirect("account")
     return render(request, "account.html", {"form": form})

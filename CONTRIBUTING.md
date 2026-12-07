@@ -31,18 +31,10 @@ Install the locked dependencies and run:
 ```bash
 DB_ENGINE=sqlite python manage.py test
 DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
-node --check static/app.js
-node tests/test_branding_ui.js
-node tests/test_photo_viewer.js
-node tests/test_public_gallery.js
-node tests/test_common_controls.js
-node tests/test_submission_picker.js
-node tests/test_measurement_controls.js
-node tests/test_upload_transport.js
-node tests/test_unsigned_inputs.js
-node tests/test_search_view.js
+for script in static/*.js; do node --check "$script" || exit 1; done
+for script in tests/*.js; do node "$script" || exit 1; done
 ```
 
-SQLite is useful for isolated tests; smoke-test the Compose/PostgreSQL deployment when available. Do not commit `.env`, actual uploads/database folders, collected static files or Python environments. Avoid unrelated formatting/refactoring in feature patches, and remove unused code rather than keeping an alternative implementation beside the active workflow.
+Run the full Django suite on isolated SQLite and PostgreSQL for code releases. Smoke-test Docker Compose when available. Do not commit `.env`, actual uploads/database folders, collected static files or Python environments. Avoid unrelated formatting/refactoring in feature patches, and remove unused code rather than keeping an alternative implementation beside the active workflow.
 
 Demo records are fictional. Initial seeding validates current field values and skips databases that already contain accounts or animals, so testing a restart does not recreate deliberately deleted records.

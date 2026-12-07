@@ -3,6 +3,7 @@
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 import io
 import tempfile
 from PIL import Image
@@ -452,6 +453,53 @@ class TeamTestingTests(EditorTestCase):
             html=True,
         )
         self.assertNotContains(page, 'name="confirm"')
+
+    def test_administrator_cannot_deactivate_own_account_from_user_editor(self):
+        self.client.force_login(self.admin)
+        url = reverse("user_edit", args=[self.admin.pk])
+        page = self.client.get(url)
+        self.assertTrue(page.context["form"].fields["is_active"].disabled)
+        self.assertContains(page, "You cannot deactivate your own account.")
+        response = self.client.post(
+            url,
+            {
+                "full_name": "Updated Administrator",
+                "email": self.admin.email,
+                "phone": self.admin.phone,
+                "role": self.admin.role,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+        self.assertEqual(self.admin.full_name, "Updated Administrator")
+
+    def test_account_edit_does_not_overwrite_admin_fields(self):
+        self.client.force_login(self.volunteer)
+        original_validation = AccountForm.is_valid
+
+        def update_admin_fields(form):
+            valid = original_validation(form)
+            User.objects.filter(pk=self.volunteer.pk).update(
+                is_active=False, role=User.Role.EMPLOYEE, manual_adjustment=12
+            )
+            return valid
+
+        with patch.object(AccountForm, "is_valid", update_admin_fields):
+            response = self.client.post(
+                reverse("account"),
+                {
+                    "full_name": "Updated Volunteer",
+                    "email": self.volunteer.email,
+                    "phone": self.volunteer.phone,
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        self.volunteer.refresh_from_db()
+        self.assertEqual(self.volunteer.full_name, "Updated Volunteer")
+        self.assertEqual(self.volunteer.role, User.Role.EMPLOYEE)
+        self.assertEqual(self.volunteer.manual_adjustment, 12)
+        self.assertFalse(self.volunteer.is_active)
 
     def test_animal_table_sort_headers_match_dropdown_and_row_order(self):
         self.client.force_login(self.admin)

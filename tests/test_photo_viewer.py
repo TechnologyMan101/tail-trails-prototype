@@ -1,3 +1,6 @@
+from unittest.mock import patch
+
+from django.db.models import QuerySet
 from django.test import TestCase
 from django.urls import reverse
 from shelter.models import Submission, SubmissionPhoto, AnimalPhoto
@@ -168,3 +171,23 @@ class PhotoViewerTests(TestCase):
             self.api(kind="review", animal="invalid", index=0).json()["total"], 0
         )
         self.assertEqual(self.api(kind="review", index="bad").status_code, 400)
+
+    def test_viewer_reports_new_total_if_bank_photo_disappears_during_read(self):
+        self.client.force_login(self.employee)
+        last = self.available.photos.order_by("position", "pk").last()
+        original_count = QuerySet.count
+        removed = False
+
+        def count_then_remove(queryset):
+            nonlocal removed
+            count = original_count(queryset)
+            if queryset.model is AnimalPhoto and not removed:
+                removed = True
+                last.delete()
+            return count
+
+        with patch.object(QuerySet, "count", count_then_remove):
+            response = self.api(kind="bank", object=self.available.pk, index=-1)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["total"], 1)
+        self.assertEqual(self.api(kind="bank", object=self.available.pk, index=0).status_code, 200)

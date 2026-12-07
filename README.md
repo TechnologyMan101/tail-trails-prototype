@@ -4,34 +4,6 @@ Tail Trails is a role-based animal profile platform for shelters and rescues, bu
 
 Database tables and permanent deceased-status safeguards are created by the initial Django schema in `shelter/migrations/0001_initial.py`.
 
-## Release scope
-
-Shaded editor headings, including Litter information, use the standard text color.
-
-The homepage and Organization preview share a daily featured-animal rotation. Cards and search rows load their published cover photos together. Account status confirmations set the requested status, so submitting again leaves that status in place.
-
-Account settings places the volunteer hours summary above the form, spaces the role badge beside the title, and keeps Show and Hide password buttons the same size. Animal cards omit empty tags, and malformed photo selections are rejected before saving. Staff can accept a suggestion even when duplicate uploads are skipped. Organization previews keep their selected layout and scale uniformly on resize. Crop stages stay within their containers when rotating, and staff-only profile tables visually separate the heading, labels, and values.
-
-System information shows the last update time with seconds. Editors release their lock before following same-tab links, including the header and sidebar.
-
-Page-heading buttons such as Add new user keep their labels on one line and move below the heading when needed. The header login button keeps its text color on hover. Live System information updates preserve scroll by updating the existing cards instead of replacing them.
-
-System information cards and their inner columns stack based on the space available after the sidebar. The last readable snapshot stays visible during interrupted live updates. Buttons and button-styled links use explicit text colors so WebKit does not substitute system blue on neutral controls.
-
-The Weight and Height subboxes use the same neutral surface as restricted editor panels. Only restricted fields have an accent edge and Staff only label. The measurement layout responds to the usable editor width, including when a suggestion reference panel is open.
-
-System information and photo upload bars share a 12 px track with a subtle outline and a steady theme-colored fill. They retain native rendering in forced-colors mode. Photo-upload errors use the full editor width. Discarding a temporary upload clears its notice and photo errors without clearing other form entries.
-
-Native date inputs stay within their field boxes, and grouped and standalone checkboxes use consistent sizing and focus. Restricted information uses neutral backgrounds, dark text, and an accent edge. Public animal profiles omit the redundant Available badge. Feedback uses plain sentences for success, progress, empty results, and recovery.
-
-Public and signed-in Animal Search use the same subtitle. Homepage cards, the homepage branding preview, and public search cards omit redundant status badges; signed-in search keeps them. The sign-in welcome panel identifies staff and volunteer accounts without listing internal workflows.
-
-Signed-in volunteers and staff use the same Animal Search filters, including Status and **Include archived records**. That checkbox follows Clear until the filter panel is too narrow, then moves above Search and Clear. Volunteers can read archived profiles and their published photos, but cannot submit updates to archived records or access staff-only details. The result count and Cards/Table or List buttons don’t break across lines; the sort form moves to the next row when needed. Labeled icon buttons use consistent icon-to-text spacing.
-
-User management uses dedicated pages and preserves filters, sorting and pagination after edits and account status changes. The Animal Search table and its Sort by dropdown share the same Name, Animal ID and Age sorts. Volunteer Hours and Manage Users tables show the active sort direction. Each animal or organization crop preview shows its own loading indicator; the photo discard note wraps only when the available width requires it.
-
-New volunteer activity entries accept 0–24 hours, inclusive. The limit appears as field help beneath Hours. Saving an activity keeps the selected volunteer and list filters and returns to the volunteer’s record. Administrator Total Hours adjustments remain separate. Original-image download links use the same icon spacing in branding, the animal editor and photo review.
-
 ## Install with Docker Compose
 
 **Fresh install only.** Extract the release into a new directory and use empty `postgres-data/`, `uploads/`, and `data/` folders. Do not point this build at a previous installation’s database or uploads. Keep any previous deployment and its backups separate. Then run:
@@ -128,6 +100,8 @@ Intake types are Stray, Owner Surrender, Animal Control, Transfer, Seizure and O
 
 Age uses whole Weeks, or Months/Years with one decimal place. The unit selector is grouped beside the age input; switching to Weeks immediately changes the browser rule and clears a fractional value with an explanation. Weight and height share one Measurements section with two sub-boxes, a single unit selector and live editing conversions. Breed, coat colors and coat pattern use full-width rows to avoid mismatched field heights. Unsigned text controls reject negative typing/pastes without scroll-wheel increments; server validation also rejects negative submissions. Age, measurements and entered Total Hours permit zero. Nursing litter size must be at least 1; each activity accepts 0 to 24 hours, inclusive. The stored manual hour adjustment remains signed to support downward total corrections.
 
+The animal editor marks private fields with an accent panel and a Staff only label, matching profile visibility for microchip ID, previous-owner details, stray intake location, kennel/foster details, general notes and deceased confirmation details.
+
 ## Animal measurement units
 
 `DEFAULT_MEASUREMENT_UNITS=imperial` sets the server default; `metric` is also accepted. The application and Compose default to imperial. Browser unit preferences override the default and apply to editing and viewing, including public/volunteer profiles. One Measurements selector controls both editing sub-boxes. Profile units update displayed values and preference in place, without an Apply button or page navigation. Scroll position, URL/search context and animal-browsing links are preserved.
@@ -165,6 +139,8 @@ Successful uploads open a crop session with a visible timeout, configurable via 
 
 Expired animal and branding uploads are cleaned at startup, opportunistically, and by the cleanup service every PHOTO_BATCH_CLEANUP_INTERVAL_MINUTES (60 default). Only published images are available in public profiles, cards, branding previews and direct public media requests. Private contributed previews are limited to their submitter and staff; originals are staff-only.
 
+The inline profile photo counter and gallery arrows share the same dark theme tint. The published profile viewer shows a photo count and supports horizontal swipes and arrow keys. Uploaded-photo thumbnails in contribution details, staff photo review and the animal editor open an accessible shared viewer. Previous/Next, arrow keys and touch swipes browse the full authorized group across thumbnail pages, with a current/total index. Photo review groups are paginated by animal in all statuses. Groups with more than three photos show a View all tile linking to the animal’s paginated queue for that status. Filenames have up to two lines on the card and appear in full in the viewer. Short rejection reasons are visible in the tile, and longer notes can be expanded in place. Removed contribution photos retain their place with an Image no longer available placeholder; missing image requests receive the same treatment. If a photo disappears while browsing, the viewer lets you continue through any remaining photos. The viewer requests one processed image at a time. Original downloads remain staff-only.
+
 ## Resumable image transfers
 
 Animal and branding uploads use owner-bound, private transfer sessions. Temporary transfer filenames fit the initial PostgreSQL schema. Each request sends a chunk of at most `UPLOAD_CHUNK_SIZE_MB` (4 MiB by default, allowed 1–8). SHA-256 checksums and confirmed offsets make duplicate/retried chunks safe. The browser recovers the confirmed offset after a lost response, retries transient failures up to three times with backoff, and shows confirmed progress across the entire batch. Final image validation happens after all chunks arrive; normal photo/branding format and size rules still apply.
@@ -194,6 +170,8 @@ Animal search supports age range in years, size, coat color, spay/neuter status 
 Employees and Administrators can open View Animal History for a read-only timeline of profile and gallery changes, including approved contributions. Deceased confirmation details are restricted to staff. History shows ten expandable entries per page, with clear Field / Previous value / Saved value columns. A history that fits on one page shows the entry count without navigation buttons. Deleting a bank image or rejecting a candidate removes its bytes even when contribution metadata remains.
 
 Volunteer hours supports name/ID search with keyboard-accessible suggestions, sortable columns, stable V- prefixed IDs and last activity dates. Activity types are General Support, Dog Walking, Kennel Cleaning and Event Support. User management supports name/email search, role/status filters and sortable columns. User lists, volunteer lists and activity logs show their matching entry counts and paginate at 20 entries per page. Activation changes require confirmation. Phone fields in setup, account settings, user management and foster contact are limited to 10 digits and format them as (555) 123-4567 while you type or paste. Password changes require a matching confirmation and at least a letter, a number and a symbol, in addition to Django's password checks. Password fields offer visibility toggles. Logout returns to sign-in.
+
+Account status confirmations set the requested state, so retries leave it in place. Administrators can edit their own user profile but cannot deactivate themselves. Personal Account settings save only personal details and an optional password change. A password change keeps the current browser signed in and invalidates other signed-in sessions.
 
 ## Organization branding
 
@@ -240,7 +218,7 @@ A same-host proxy uses the loopback port. A containerized proxy should share the
 
 The read-only page reports build/runtime versions, timezone, database health/latency/schema, upload folder capacity, image settings, CPU model/count/load, uptime, process memory, RAM and swap. Capacity uses IEC units such as GiB and TiB. Values are container-visible and may reflect host-kernel or cgroup limits.
 
-Authenticated Server-Sent Events replace snapshot cards without a full reload. The refresh menu offers 1/2/5 seconds, default 5, retained in the URL. It pauses in hidden tabs, reconnects after interruption and has a static fallback without JavaScript. Secrets and uploaded contents are excluded.
+Authenticated Server-Sent Events update the existing cards without a page reload or scroll jump. The last updated time includes seconds. The refresh menu offers 1/2/5 seconds, default 5, retained in the URL. It pauses in hidden tabs, reconnects after interruption and has a static fallback without JavaScript. Secrets and uploaded contents are excluded.
 
 ## Development and collaboration
 
@@ -262,12 +240,11 @@ Checks:
 ```bash
 DB_ENGINE=sqlite python manage.py test
 DB_ENGINE=sqlite python manage.py makemigrations --check --dry-run
-node tests/test_branding_ui.js
-node tests/test_common_controls.js
-node tests/test_submission_picker.js
-node tests/test_measurement_controls.js
-node tests/test_unsigned_inputs.js  # Optional; requires Node.js
+for script in static/*.js; do node --check "$script" || exit 1; done
+for script in tests/*.js; do node "$script" || exit 1; done
 ```
+
+Run the same Django suite on isolated PostgreSQL before packaging a code release. Use the production Python version when available.
 
 `requirements.in` defines compatible dependency series; `requirements.lock` pins exact versions/hashes. Refresh compatible patches deliberately, review and rerun tests before a release. The Docker Python base is also pinned for reproducibility. `tools/build_overview.py` optionally builds the overview using ReportLab, which is not an application dependency:
 
@@ -279,7 +256,3 @@ python tools/build_overview.py --output /path/to/Tail_Trails_Architecture_Overvi
 Review its narrative for each release and pass `--verified-tests N` only after actually running that release's tests.
 
 For real shelter deployment, add automated PostgreSQL/upload backups, malware scanning, rate limiting, monitoring, account recovery and shared object storage if multiple application hosts are introduced.
-
-The animal editor marks private fields with an accent panel and a Staff only label, matching profile visibility for microchip ID, previous-owner details, stray intake location, kennel/foster details, general notes and deceased confirmation details.
-
-The inline profile photo counter and gallery arrows share the same dark theme tint. The published profile viewer shows a photo count and supports horizontal swipes and arrow keys. Uploaded-photo thumbnails in contribution details, staff photo review and the animal editor open an accessible shared viewer. Previous/Next, arrow keys and touch swipes browse the full authorized group across thumbnail pages, with a current/total index. Photo review groups are paginated by animal in all statuses. Groups with more than three photos show a View all tile linking to the animal’s paginated queue for that status. Filenames have up to two lines on the card and appear in full in the viewer. Short rejection reasons are visible in the tile, and longer notes can be expanded in place. Removed contribution photos retain their place with an Image no longer available placeholder; missing image requests receive the same treatment. Only one processed image record is requested at a time; original downloads retain their staff-only authorization.
