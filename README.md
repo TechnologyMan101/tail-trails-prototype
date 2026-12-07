@@ -6,7 +6,7 @@ Database tables and permanent deceased-status safeguards are created by the init
 
 ## Release scope
 
-Account settings now uses a role badge, separate personal information and password sections, and a read-only hours summary for volunteers. Organization previews keep their selected layout and scale uniformly on resize. Crop stages stay within their containers when rotating, and staff-only profile tables visually separate the heading, labels, and values.
+Account settings places the volunteer hours summary above the form, spaces the role badge beside the title, and keeps Show and Hide password buttons the same size. Animal cards omit empty tags, and malformed photo selections are rejected before saving. Staff can accept a suggestion even when duplicate uploads are skipped. Organization previews keep their selected layout and scale uniformly on resize. Crop stages stay within their containers when rotating, and staff-only profile tables visually separate the heading, labels, and values.
 
 System information shows the last update time with seconds. Editors release their lock before following same-tab links, including the header and sidebar.
 

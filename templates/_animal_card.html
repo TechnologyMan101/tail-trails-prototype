@@ -8,12 +8,11 @@
   <div class="animal-card-body">
     <div class="card-title"><h3>{{ animal.name }}</h3>{% include '_sex_icon.html' %}</div>
     <p>{{ animal.breed }} · {{ animal.age|floatformat:"-1" }} {{ animal.age_unit }}</p>
-    <div class="chips">
-      {% if animal.is_archived %}<span>Archived</span>{% endif %}
-      {% if animal.species %}<span>{{ animal.species }}</span>{% endif %}
-      {% if animal.color %}<span>{{ animal.color }}</span>{% endif %}
-      {% if animal.held_at %}<span>{{ animal.held_at }}</span>{% endif %}
-    </div>
+    {% with tags=animal.card_tags %}
+      {% if tags %}<div class="chips">
+        {% for tag in tags %}<span>{{ tag }}</span>{% endfor %}
+      </div>{% endif %}
+    {% endwith %}
     <a class="text-link"{% if not preview %} href="{% url 'animal_profile' animal.pk %}{% querystring %}"{% endif %}>View profile {% include '_icon.html' with icon='right' only %}</a>
   </div>
 </article>

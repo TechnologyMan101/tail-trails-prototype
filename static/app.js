@@ -30,10 +30,17 @@ const initializePasswordControls = () => $$('input[type=password]').forEach((inp
   input.before(wrapper); wrapper.append(input);
   const button = document.createElement('button'); button.type = 'button'; button.className = 'password-toggle';
   const label = input.labels?.[0]?.textContent.replace(/:$/, '') || 'password';
-  button.textContent = 'Show'; button.setAttribute('aria-label', `Show ${label}`); button.setAttribute('aria-pressed', 'false');
+  // Both labels size the button. The hidden label is decorative.
+  for (const action of ['Show', 'Hide']) {
+    const text = document.createElement('span');
+    text.textContent = action;
+    text.setAttribute('aria-hidden', 'true');
+    button.append(text);
+  }
+  button.setAttribute('aria-label', `Show ${label}`); button.setAttribute('aria-pressed', 'false');
   button.addEventListener('click', () => {
     const reveal = input.type === 'password'; input.type = reveal ? 'text' : 'password';
-    button.textContent = reveal ? 'Hide' : 'Show'; button.setAttribute('aria-label', `${reveal ? 'Hide' : 'Show'} ${label}`);
+    button.setAttribute('aria-label', `${reveal ? 'Hide' : 'Show'} ${label}`);
     button.setAttribute('aria-pressed', String(reveal));
   });
   wrapper.append(button);

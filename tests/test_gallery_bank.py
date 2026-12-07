@@ -93,6 +93,9 @@ class GalleryBankTests(EditorTestCase):
             self.animal_form_data(publish_photo=ids[:6]),
             self.animal_form_data(publish_photo=ids[:2], primary_photo=ids[-1]),
             self.animal_form_data(publish_photo=[999999]),
+            self.animal_form_data(publish_photo=[ids[0], "²"]),
+            self.animal_form_data(publish_photo=ids[:2], primary_photo="9" * 20),
+            self.animal_form_data(publish_photo=ids[:2], remove_photo=[""]),
         ]:
             page = self.client.post(url, data)
             self.assertEqual(page.status_code, 200)
@@ -108,6 +111,42 @@ class GalleryBankTests(EditorTestCase):
         self.assertEqual(profile.context["profile_photos"][0], cover)
         self.assertContains(profile, f'data-gallery-main src="{cover.url}"')
         self.assertContains(profile, 'data-gallery-position>1</span> / 5 photos')
+
+    def test_malformed_photo_review_selection_leaves_candidates_pending(self):
+        candidate = self.candidate()
+        self.client.force_login(self.employee)
+        response = self.client.post(
+            reverse("review_photos"),
+            {"action": "reject", "photo": [candidate.pk, "²", "9" * 20]},
+            follow=True,
+        )
+        self.assertContains(response, "Select between one and 20 pending photos.")
+        candidate.refresh_from_db()
+        self.assertEqual(candidate.status, "Pending")
+        self.assertTrue(candidate.original_image)
+
+    def test_accepting_suggestion_with_only_duplicate_photos_still_archives_it(self):
+        suggestion = Submission.objects.create(
+            animal=self.available, user=self.volunteer, observations="Consider this note"
+        )
+        data = self.animal_form_data()
+        for field in (
+            "vaccination_status", "heartworm_status", "fleas_status", "house_trained", "leash_skills"
+        ):
+            setattr(self.available, field, data[field])
+        self.available.save()
+        self.client.force_login(self.employee)
+        published_ids = list(self.available.published_photos.values_list("pk", flat=True))
+        self.client.post(
+            reverse("animal_edit_suggestion", args=[self.available.pk, suggestion.pk]),
+            self.animal_form_data(
+                publish_photo=published_ids, primary_photo=published_ids[0],
+                photo_duplicates_skipped="1",
+            ),
+        )
+        suggestion.refresh_from_db()
+        self.assertEqual(suggestion.status, "Accepted")
+        self.assertEqual(self.available.photos.count(), len(published_ids))
 
     def test_rejection_deletes_files_but_keeps_readable_metadata(self):
         photo = self.candidate(observations="Written suggestion")

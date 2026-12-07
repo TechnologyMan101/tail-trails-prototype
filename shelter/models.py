@@ -319,6 +319,17 @@ class Animal(models.Model):
         return self.photos.filter(is_published=True).order_by("position", "id").first()
 
     @property
+    def card_tags(self):
+        labels = (
+            "Archived" if self.is_archived else "",
+            self.species,
+            self.color,
+            self.held_at,
+        )
+        trimmed = ((label or "").strip() for label in labels)
+        return [label for label in trimmed if label]
+
+    @property
     def published_photos(self):
         return self.photos.filter(is_published=True).order_by("position", "id")
 

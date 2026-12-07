@@ -433,12 +433,23 @@ def animal_edit(request, pk=None, suggestion_id=None):
         if transfer_error:
             form.add_error("photos", transfer_error)
         remove_ids = {
-            int(x) for x in request.POST.getlist("remove_photo") if x.isdigit()
+            parse_positive_pk(value) for value in request.POST.getlist("remove_photo")
         }
         publish_ids = {
-            int(x) for x in request.POST.getlist("publish_photo") if x.isdigit()
+            parse_positive_pk(value) for value in request.POST.getlist("publish_photo")
         }
         primary_photo_id = request.POST.get("primary_photo", "")
+        requested_cover = parse_positive_pk(primary_photo_id)
+        if (
+            None in remove_ids
+            or None in publish_ids
+            or (primary_photo_id and requested_cover is None)
+        ):
+            form.add_error(
+                "photos", "A photo selection is invalid. Check the photo bank and try again."
+            )
+            remove_ids.discard(None)
+            publish_ids.discard(None)
         if not lock_lost and form.is_valid():
             try:
                 with transaction.atomic():
@@ -466,9 +477,8 @@ def animal_edit(request, pk=None, suggestion_id=None):
                     obj = form.save(commit=False)
                     published = set(locked.photos.filter(is_published=True).values_list("pk", flat=True)) if animal else set()
                     cover = locked.primary_photo if animal else None
-                    requested_cover = int(primary_photo_id) if primary_photo_id.isdigit() else None
                     if (
-                        animal and duplicates and not uploads and not remove_ids
+                        animal and not suggestion and duplicates and not uploads and not remove_ids
                         and publish_ids == published and requested_cover in (None, cover.pk if cover else None)
                         and all(getattr(obj, field) == getattr(locked, field) for field in before)
                     ):
@@ -608,9 +618,7 @@ def animal_edit(request, pk=None, suggestion_id=None):
             "photo_duplicates_skipped": skipped,
             "max_photo_bytes": settings.MAX_PHOTO_SIZE_MB * 1024 * 1024,
             "selected_primary_id": selected_primary_id,
-            "selected_public_ids": {
-                int(x) for x in request.POST.getlist("publish_photo") if x.isdigit()
-            }
+            "selected_public_ids": publish_ids
             if request.method == "POST"
             else set(
                 animal.photos.filter(is_published=True).values_list("pk", flat=True)
@@ -1102,8 +1110,8 @@ def review_photos(request):
         queue_url, allowed_hosts=None, require_https=request.is_secure()
     ):
         queue_url = submissions_path + "?kind=photos"
-    ids = {int(x) for x in request.POST.getlist("photo") if x.isdigit()}
-    if not ids or len(ids) > 20:
+    ids = {parse_positive_pk(value) for value in request.POST.getlist("photo")}
+    if not ids or len(ids) > 20 or None in ids:
         messages.error(request, "Select between one and 20 pending photos.")
         return redirect(queue_url)
     try:

@@ -47,7 +47,7 @@
       results.dispatchEvent(new CustomEvent('results-replacing', {bubbles: true}));
       results.replaceChildren(...next.childNodes);
       if (viewInput) results.dataset.view = viewInput.value = next.dataset.view;
-      if (sortInput) sortInput.value = next.dataset.sort;
+      if (sortInput) results.dataset.sort = sortInput.value = next.dataset.sort;
       if (clearLink) {
         const clearUrl = new URL(clearLink.href);
         clearUrl.searchParams.set('view', next.dataset.view);

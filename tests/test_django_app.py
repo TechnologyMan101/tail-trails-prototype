@@ -692,19 +692,18 @@ class TailTrailsTests(EditorTestCase):
             sorted(Image.open(path).size for path in generated), [(32, 32), (180, 180)]
         )
 
-    def test_default_favicon_replaces_cached_pre_svg_heart(self):
-        import hashlib
+    def test_default_favicon_replaces_stale_generated_icon(self):
         from django.template.loader import render_to_string
 
         organization = Organization.current()
-        legacy_key = hashlib.sha256(
-            f"{organization.pk}|default-heart|{organization.primary_color}".encode()
-        ).hexdigest()[:12]
-        old_path = Path(settings.MEDIA_ROOT) / f"branding/generated/org-{organization.pk}-{legacy_key}-32.png"
+        old_path = (
+            Path(settings.MEDIA_ROOT)
+            / f"branding/generated/org-{organization.pk}-000000000000-32.png"
+        )
         old_path.parent.mkdir(parents=True, exist_ok=True)
         old_path.write_bytes(b"old icon")
         urls = favicon_urls(organization)
-        self.assertNotIn(legacy_key, urls["favicon_32_url"])
+        self.assertNotIn(old_path.name, urls["favicon_32_url"])
         self.assertFalse(old_path.exists())
         svg = render_to_string("default_favicon.svg", {"background": "#245c4a"})
         self.assertIn(render_to_string("_heart_path.html").strip(), svg)

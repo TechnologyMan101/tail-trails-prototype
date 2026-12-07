@@ -663,7 +663,7 @@ class OrganizationForm(forms.ModelForm):
             ):
                 raise ValueError
             return crop
-        except (TypeError, ValueError, json.JSONDecodeError):
+        except (TypeError, ValueError):
             raise forms.ValidationError("Choose a valid crop area.")
 
     def clean_logo_crop(self):

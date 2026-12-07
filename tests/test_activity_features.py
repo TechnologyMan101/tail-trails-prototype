@@ -143,7 +143,10 @@ class ActivityFeaturesTests(EditorTestCase):
         page = self.client.get(reverse("account"))
         self.assertContains(page, "Manual adjustment: -2.50 hours")
         self.assertContains(page, f'class="text-link" href="{reverse("my_activities")}"')
-        self.assertRegex(page.content.decode(), r'</form>\s*<section class="form-section account-hours"')
+        self.assertRegex(
+            page.content.decode(),
+            r'(?s)<section class="form-section account-hours"[^>]*>.*?</section>\s*<form class="account-grid"',
+        )
         self.client.force_login(self.employee)
         self.assertNotContains(self.client.get(reverse("account")), "Manual adjustment:")
 

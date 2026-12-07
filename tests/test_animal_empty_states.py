@@ -85,6 +85,15 @@ class AnimalEmptyStateTests(EditorTestCase):
                     )
                     self.assertNotContains(page, "Please check back soon.")
 
+    def test_card_tags_omit_whitespace_on_home_search_and_branding(self):
+        Animal.objects.filter(pk=self.available.pk).update(color=" \t ")
+        chips = '<div class="chips"><span>Dog</span><span>Kennel</span></div>'
+        self.assertContains(self.client.get(reverse("home")), chips, html=True)
+        self.client.force_login(self.admin)
+        for view in ("animals", "organization"):
+            with self.subTest(view=view):
+                self.assertContains(self.client.get(reverse(view)), chips, html=True)
+
     def test_invalid_search_explains_how_to_recover(self):
         page = self.client.get(reverse("animals"), {"age_min": "-1"})
         self.assertContains(page, "Correct the highlighted filters and search again.")

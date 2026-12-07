@@ -10,6 +10,16 @@
     <p>Update your contact information or password.</p>
   </div>
 </div>
+{% if user.role == 'Volunteer' %}
+  <section class="form-section account-hours" aria-labelledby="account-hours-heading">
+    <h2 id="account-hours-heading">Volunteer hours</h2>
+    <div class="account-hours-summary">
+      <div><strong>{{ user.total_hours|floatformat:2 }} hours</strong><span>Total volunteer hours</span></div>
+      <p>Manual adjustment: {{ user.manual_adjustment|floatformat:2 }} hours</p>
+      <a class="text-link" href="{% url 'my_activities' %}">My activities {% include '_icon.html' with icon='right' only %}</a>
+    </div>
+  </section>
+{% endif %}
 <form class="account-grid" method="post">
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="flash error account-form-wide" role="alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -28,14 +38,4 @@
   </section>
   <div class="form-footer account-form-wide"><a class="button ghost" href="{% url 'animals' %}">Cancel</a><button class="button primary">Save changes</button></div>
 </form>
-{% if user.role == 'Volunteer' %}
-  <section class="form-section account-hours" aria-labelledby="account-hours-heading">
-    <h2 id="account-hours-heading">Volunteer hours</h2>
-    <div class="account-hours-summary">
-      <div><strong>{{ user.total_hours|floatformat:2 }} hours</strong><span>Total volunteer hours</span></div>
-      <p>Manual adjustment: {{ user.manual_adjustment|floatformat:2 }} hours</p>
-      <a class="text-link" href="{% url 'my_activities' %}">My activities {% include '_icon.html' with icon='right' only %}</a>
-    </div>
-  </section>
-{% endif %}
 {% endblock %}

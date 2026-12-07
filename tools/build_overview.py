@@ -505,7 +505,7 @@ para("On a fresh install, the initial schema creates the tables and permanent de
 
 page("5. Animal photos and branding")
 para(
-    "Public cards and profiles use optimized images. Staff can download originals with their original filenames. Each bank holds 20 images, up to five public. Editor, contribution and review tiles share a primary-color tint without altering images. Galleries have a cover, thumbnails and a numbered viewer with keyboard and swipe controls."
+    "Cards skip blank tags. Public cards and profiles use optimized images. Staff can download originals with their original filenames. Each bank holds 20 images, up to five public. Editor, contribution and review tiles share a primary-color tint without altering images. Galleries have a cover, thumbnails and a numbered viewer with keyboard and swipe controls."
 )
 table(
     [
@@ -590,7 +590,7 @@ para(
 )
 head("Account controls")
 para(
-    "User management has dedicated add/edit pages and a searchable list with role/status filters, sorting and pagination. Activation requires confirmation. Volunteer account settings shows the adjustment and links to My activities. Signed-in navigation includes Home; sign-in defaults to Animal Search."
+    "User management has dedicated editors and a searchable, sortable list with role and status filters. Activation requires confirmation. Volunteers see total hours, the adjustment and My activities above the Account settings form. Show and Hide buttons share the same dimensions."
 )
 head("Role changes preserve volunteer records")
 para(
